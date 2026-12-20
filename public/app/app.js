@@ -126,7 +126,7 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?j:state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,esc(x.name)+(!h&&x.place?'<em class="rowPlace">'+esc(x.place)+'</em>':'')+(h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
+ return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&x.prio?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
  }).join('')
 }
 function agenda(short){if(short&&!tasks().length&&!state.habits.length)return '';return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section><section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
@@ -150,7 +150,7 @@ function render(motion=true){
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+(typeof Home!=='undefined'?Home.quick():''):'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+btn('area',1,face(1,32)+'Finanças')+btn('area',0,face(0,32)+'Saúde')+btn('area',4,face(4,32)+'Estudos')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
@@ -182,6 +182,29 @@ for(const eventName of ['input','change'])document.addEventListener(eventName,e=
 })
 const submit=(s='Salvar')=>'<button class="primary wide">'+s+'</button>'
 function update(msg){if(save()){if(view!==1&&location.hash)Desk.leave();dlg.close();render(false);if(msg)note(msg)}}
+// Detalhes da tarefa: repetir, aviso, prioridade e checklist.
+const REPEAT={'':'Não repete',day:'Todo dia',weekdays:'Seg a sex',week:'Toda semana',month:'Todo mês'}
+const REMIND={'':'Na hora',5:'5 min antes',10:'10 min antes',30:'30 min antes',60:'1 hora antes',1440:'1 dia antes',off:'Sem aviso'}
+function taskFields(x){
+ x=x||{};const subs=x.subs||[]
+ return '<div class="two"><label>Repetir<select name="repeat">'+Object.entries(REPEAT).map(([k,v])=>'<option value="'+k+'"'+((x.repeat||'')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+  '<label>Aviso<select name="remind">'+Object.entries(REMIND).map(([k,v])=>'<option value="'+k+'"'+(String(x.remind??'')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
+  '<label class="toggle prio"><input type="checkbox" name="prio"'+(x.prio?' checked':'')+'> Prioridade alta</label>'+
+  '<fieldset class="subs"><legend>Checklist</legend><div class="sublist">'+subs.map((s,k)=>subRow(k,s)).join('')+'</div>'+btn('sub-add',0,icon('plus',16)+'Adicionar item','link')+'</fieldset>'
+}
+function subRow(k,s={}){return '<div class="subrow"><input type="checkbox" name="sd'+k+'"'+(s.done?' checked':'')+' aria-label="Feito"><input type="text" name="st'+k+'" value="'+esc(s.t||'')+'" maxlength="80" placeholder="Item"></div>'}
+function taskExtras(d,obj){
+ const subs=[];for(let k=0;k<40;k++){if(d['st'+k]===undefined)continue;const t=d['st'+k].trim();if(t)subs.push({t,done:!!d['sd'+k]})}
+ return {repeat:d.repeat||undefined,remind:d.remind===''?undefined:d.remind==='off'?'off':+d.remind,prio:d.prio?true:undefined,subs:subs.length?subs:undefined,series:d.repeat?(obj?.series||Date.now().toString(36)):undefined}
+}
+// Ao concluir uma tarefa que repete, a próxima já entra na rotina.
+function nextDate(d,rule){const t=new Date(d+'T12:00');if(rule==='day')t.setDate(t.getDate()+1);else if(rule==='weekdays'){do t.setDate(t.getDate()+1);while([0,6].includes(t.getDay()))}else if(rule==='week')t.setDate(t.getDate()+7);else if(rule==='month'){const dd=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+1);t.setDate(Math.min(dd,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()))}return t.toISOString().slice(0,10)}
+function spawnNext(item){
+ if(!item.repeat)return
+ const nd=nextDate(item.date,item.repeat)
+ if(state.tasks.some(t=>t.series===item.series&&t.date>=nd))return
+ state.tasks.push({...item,date:nd,done:false,subs:item.subs?.map(s=>({t:s.t,done:false})),sample:false})
+}
 function habitFields(x={}){
  x=x||{};const freq=x.freq?.length?x.freq:[0,1,2,3,4,5,6]
  return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+l+'</span></label>').join('')+'</div>'+
@@ -199,7 +222,7 @@ function edit(kind,id,message,fromDay){
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64"'+(h?' placeholder="Ex.: Caminhar, ler, beber água"':''))+
  (h?habitFields(initial):'')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false}
  if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')
@@ -207,9 +230,10 @@ function edit(kind,id,message,fromDay){
  else{
   if(f){
    x.category=d.category||category(x.name)
+   if(d.rule&&d.category){const k=ruleKey(x.name);if(k){state.catRules=(state.catRules||[]).filter(r=>r.k!==k);state.catRules.push({k,c:d.category});for(const m of state.money)if(m!==obj&&ruleKey(m.name).startsWith(k))m.category=d.category}}
    let raw=d.amount.trim().replace(/\.(?=\d{3}(?:\.|,|$))/g,'')
    if(!/^\d{1,9}([,.]\d{1,2})?$/.test(raw)||!(x.amount=Number(d.type)*Math.round(Number(raw.replace(',','.'))*100)))return note('Digite um valor positivo, como 24,90.')
-  }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false},kind==='tasks'?{place:(d.place||'').trim()||undefined,notes:(d.notes||'').trim()||undefined}:{})
+  }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false},kind==='tasks'?{place:(d.place||'').trim()||undefined,notes:(d.notes||'').trim()||undefined,...taskExtras(d,obj)}:{})
   x.date=d.date
  }
  if(kind==='tasks'){
@@ -423,6 +447,7 @@ function toggleRoutine(kind,index,d){
  const prop=task?'done':'days',before=item[prop]
  const done=task?!before:!before.includes(d)
  item[prop]=task?done:done?[...before,d]:before.filter(s=>s!==d)
+ if(task&&done)spawnNext(item)
  if(!save()){item[prop]=before;return null}
  return done
 }
@@ -734,6 +759,7 @@ document.addEventListener('click',e=>{
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
  case 'back':Back.go();break
+ case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}
  case 'wd-all':case 'wd-week':case 'wd-end':{const set={'wd-all':[0,1,2,3,4,5,6],'wd-week':[1,2,3,4,5],'wd-end':[0,6]}[act];for(let k=0;k<7;k++)$('#inside [name=f'+k+']').checked=set.includes(k);break}
  case 'heroToggle':state.heroCompact=!state.heroCompact;save();render(false);break
  case 'homeEdit':Home.customize();break

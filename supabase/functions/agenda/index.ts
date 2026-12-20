@@ -35,14 +35,14 @@ Deno.serve(async (req) => {
   for (const t of tasks) {
     const who = NAMES[t.agent ?? 2] ?? "Unyo";
     lines.push("BEGIN:VEVENT", "UID:" + await uid(t.date + "|" + t.name + "|" + (t.created ?? "")), "DTSTAMP:" + stamp,
-      "SUMMARY:" + txt((t.done ? "✓ " : "") + t.name), "DESCRIPTION:" + txt((t.notes ? t.notes + "\n\n" : "") + who + " · Unyo" + (t.done ? " · concluída" : "")));
+      "SUMMARY:" + txt((t.done ? "✓ " : "") + (t.prio ? "❗ " : "") + t.name), "DESCRIPTION:" + txt((t.notes ? t.notes + "\n\n" : "") + (Array.isArray(t.subs) && t.subs.length ? t.subs.map((x: any) => (x.done ? "☑ " : "☐ ") + x.t).join("\n") + "\n\n" : "") + who + " · Unyo" + (t.done ? " · concluída" : "")));
     if (t.place) lines.push("LOCATION:" + txt(t.place));
     if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? "")) {
       const start = ymd(t.date) + "T" + t.time.replace(":", "") + "00";
       const [h, m] = t.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, h, m + 30));
       const endDay = end.getUTCDate() > 1 ? ymd(next(t.date)) : ymd(t.date);
       lines.push("DTSTART;TZID=America/Sao_Paulo:" + start, "DTEND;TZID=America/Sao_Paulo:" + endDay + "T" + end.toISOString().slice(11, 16).replace(":", "") + "00",
-        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(t.name), "TRIGGER:-PT10M", "END:VALARM");
+        ...(t.remind === "off" ? [] : ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(t.name), "TRIGGER:-PT" + (Number.isInteger(t.remind) ? Math.min(t.remind, 10080) : 10) + "M", "END:VALARM"]));
     } else {
       lines.push("DTSTART;VALUE=DATE:" + ymd(t.date), "DTEND;VALUE=DATE:" + ymd(next(t.date)), "TRANSP:TRANSPARENT");
     }

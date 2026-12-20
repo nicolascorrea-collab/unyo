@@ -215,3 +215,15 @@ html,body{overscroll-behavior-x:none}
 .qi{width:38px;height:38px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
 .dark .qi{background:color-mix(in srgb,var(--c) 28%,transparent);color:color-mix(in srgb,var(--c) 40%,#fff)}
 .tmood svg{width:30px;height:30px;display:block}.tmood{opacity:.6;transition:transform .15s,opacity .15s}.tmood.on{opacity:1;transform:scale(1.12)}
+
+/* Detalhes da tarefa */
+.prio{margin:2px 0 10px}
+.subs{border:0;padding:0;margin:0 0 12px}.subs legend{font-weight:600;padding:0;margin-bottom:6px}
+.subrow{display:flex;align-items:center;gap:10px;margin-bottom:6px}.subrow input[type=text]{flex:1;margin:0}
+.subrow input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent,#5a35c4)}
+.prioDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e0484f;margin-right:7px;vertical-align:middle}
+
+.tconfirm{display:flex;gap:8px}.tbtn.primary{background:var(--ink,#19191e);color:var(--surface,#fff)}
+.wsum{display:flex;align-items:baseline;gap:6px;margin:4px 0 8px}.wsum b{font-size:34px;letter-spacing:-.02em}.wsum span{color:var(--sub)}
+.wq{font-weight:600;margin:16px 0 8px}
+.wlog{display:grid;gap:4px}.wlog>div{display:flex;align-items:center;gap:12px;padding:6px 4px 6px 12px;border-radius:14px;background:var(--pale)}.wlog span{color:var(--sub);font-size:14px;width:48px}.wlog b{flex:1}

@@ -12,7 +12,9 @@
   }
   const out=spent.reduce((n,x)=>n+x,0)
   const bills=projected(m),pending=bills.reduce((n,x)=>n+x.amount,0)
-  const limits=categories.map((_,i)=>state.limits?.[m]?.[i]||0)
+  // Limite do mês; sem limite definido, vale o do último mês que teve (não precisa refazer todo mês).
+  const lastMonth=Object.keys(state.limits||{}).filter(k=>k<=m&&Object.values(state.limits[k]||{}).some(Boolean)).sort().at(-1)
+  const limits=categories.map((_,i)=>state.limits?.[m]?.[i]??state.limits?.[lastMonth]?.[i]??0)
   const free=balance(m+'-31')-pending
   return {items,income,out,spent,bills,pending,free,limits}
  }
@@ -71,10 +73,12 @@
    field('Buscar por descrição ou categoria','find','','search','id="ledgerSearch" placeholder="Ex. mercado"')+'<div id="entries">'+expenseRows(f.items)+'</div>',add)+'</div>'
   if(tab===2)return panel('Vencimentos',Desk.value(money(f.pending),'Em aberto neste mês · selecione para pagar')+reminder(f)+buttons(fixed,split))+
    panel('Contas fixas',(state.bills||[]).map((x,i)=>x.repeat&&!x.stop?row('bill',i,x.name,'Todo dia '+x.date.slice(-2)+' · '+money(x.amount)):'' ).join('')||line('Cadastre o primeiro vencimento e o Nico repete todo mês.'))
-  return panel('Limites mensais',line('Escolha uma categoria para definir ou editar o limite deste mês.')+
+  return panel('Limites mensais',line('Toque numa categoria para definir o limite. Ele continua valendo nos próximos meses até você mudar.')+
    categories.map((c,i)=>row('budget',i,c,f.limits[i]?money(f.spent[i])+' de '+money(f.limits[i]):money(f.spent[i])+' gastos',f.limits[i]?'<b>'+Math.round(f.spent[i]*100/f.limits[i])+'%</b>':icon('plus'))+(f.limits[i]?meter(100*f.spent[i]/f.limits[i]):'')).join(''))+
+   ((state.catRules||[]).length?panel('Regras de categoria',line('Criadas quando você corrige a categoria de um lançamento.')+(state.catRules||[]).map((r,k)=>row('dropRule',k,'“'+r.k+'”','Sempre '+r.c,icon('trash',16))).join('')):'')+
    panel('Projeção',banner('Saldo previsto no fim do mês',money(f.free),'Saldo acumulado até o fim do mês menos '+money(f.pending)+' a pagar neste mês.')+alerts(f).map(line).join('')+buttons(link('goalForm','','Criar meta de economia')))
  }
+ on('dropRule',k=>change(()=>{state.catRules.splice(+k,1)},'Regra removida'))
  document.addEventListener('input',e=>{
   if(e.target.id==='ledgerSearch')$('#entries').innerHTML=expenseRows(finances().items.filter(x=>plain(x.name+' '+(x.amount>0?'receita':x.category||category(x.name))).includes(plain(e.target.value))))
  })

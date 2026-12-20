@@ -1,6 +1,9 @@
 // Finance rules work in integer centavos; forecasts never affect the ledger.
 const categories=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Assinaturas','Outros']
+// Regras da pessoa: "sempre que aparecer X, é categoria Y" (criadas ao corrigir um lançamento).
+const ruleKey=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ')
 function category(name){
+ const rk=ruleKey(name),rule=(state.catRules||[]).find(r=>r.k&&rk.startsWith(r.k));if(rule&&categories.includes(rule.c))return rule.c
  const s=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  const i=[/almoco|jantar|mercado|restaurante|ifood|padaria|comida|cafe|lanche|pizza/,/aluguel|condominio|energia|luz|agua|internet|iptu/,/uber|gasolina|taxi|transporte|onibus|metro|combustivel/,/medic|farmacia|hospital|consulta|exame|terapia|saude|dentista/,/escola|curso|livro|faculdade/,/cinema|viagem|show|praia/,/netflix|spotify|assinatura|streaming/].findIndex(r=>r.test(s))
  return categories[i<0?7:i]

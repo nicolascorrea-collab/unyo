@@ -14,20 +14,26 @@ const Home=(()=>{
  const bar=(p,color)=>'<div class="tbar"><i style="width:'+Math.max(0,Math.min(100,p))+'%;'+(color?'background:'+color:'')+'"></i></div>'
  const moodFace=i=>{const y=[21,26,32,40,46][i];return '<svg aria-hidden="true" viewBox="0 0 50 50"><circle cx="25" cy="25" r="23" fill="'+['#f49187','#ffb580','#ffda6d','#8dddd4','#49d09a'][i]+'"/><path d="M17 17v4 M33 17v4 M15 31Q25 '+y+' 35 31" stroke="#272531" stroke-width="3.6" stroke-linecap="round" fill="none"/></svg>'}
  // Humor com um toque: grava o dia sem abrir o formulário.
- function setMood(i){state.diary??={};const d=state.diary[day()]??={};d.mood=i;if(save()){render(false);note('Humor de hoje: '+['Muito mal','Mal','Ok','Bem','Ótimo'][i])}}
+ let pendingMood=null
+ function setMood(i){state.diary??={};const d=state.diary[day()]??={};d.mood=i;pendingMood=null;if(save()){render(false);note('Humor de hoje: '+['Muito mal','Mal','Ok','Bem','Ótimo'][i])}}
  // Atalhos do topo do Início.
  function quick(){
   const cup=typeof Tracker!=='undefined'?Tracker.cup():250
   const items=[['editT',-1,'circle','Tarefa','#a13a11'],['editH',-1,'heart','Hábito','#036853'],['editM',-1,'wallet','Gasto','#204eb8'],['sip',cup,'water','+ Água','#2184e8'],['logSleep',0,'clock','Sono','#7655e0'],['stmt-pick',0,'download','Extrato','#204eb8'],['area',-1,'team','Equipe','#5634b5']]
   return '<div class="quickbar" role="toolbar" aria-label="Atalhos">'+items.map(([a,v,ic,l,c])=>btn(a,v,'<span class="qi" style="--c:'+c+'">'+icon(ic,20)+'</span>'+l,'qbtn')).join('')+'</div>'
  }
- document.addEventListener('click',e=>{const b=e.target.closest('[data-act="quickMood"]');if(b)setMood(+b.dataset.v)})
+ // Humor: escolhe a carinha e confirma (ou cancela).
+ const redrawMood=()=>{const el=document.querySelector('.t-mood');if(el)el.outerHTML=card('mood')}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="quickMood"],[data-act="moodOk"],[data-act="moodCancel"]');if(!b)return
+  if(b.dataset.act==='quickMood'){pendingMood=+b.dataset.v;redrawMood()}
+  else if(b.dataset.act==='moodOk'&&pendingMood!=null)setMood(pendingMood)
+  else{pendingMood=null;redrawMood()}})
  function card(k){
   const e=entry(),h=state.profile?.health||{}
   if(k==='water'){
    if(!h.goal)return tile(k,'#2184e8','Água','water','—','Conte seu peso para a Vivi calcular sua meta','','setupHealth',0)
    const w=e.water||0,cup=typeof Tracker!=='undefined'?Tracker.cup():250
-   return tile(k,'#2184e8','Água','water',Setup.liters(w).replace(' L','')+'<small> de '+Setup.liters(h.goal)+'</small>',w>=h.goal?'Meta cumprida!':'Faltam '+Setup.liters(h.goal-w),bar(w*100/h.goal)+btn('sip',cup,'+ copo ('+cup+' ml)','tbtn'))
+   return tile(k,'#2184e8','Água','water',Setup.liters(w).replace(' L','')+'<small> de '+Setup.liters(h.goal)+'</small>',w>=h.goal?'Meta cumprida!':'Faltam '+Setup.liters(h.goal-w),bar(w*100/h.goal)+btn('sip',0,icon('plus',15)+'Registrar','tbtn'),'sip',0)
   }
   if(k==='sleep'){
    if(e.sleep==null)return tile(k,'#7655e0','Sono','clock','—','Como você dormiu?',btn('logSleep',0,'Registrar','tbtn'))
@@ -46,7 +52,9 @@ const Home=(()=>{
   }
   if(k==='mood'){
    const moods=['Muito mal','Mal','Ok','Bem','Ótimo']
-   return tile(k,'#036853','Humor','heart',e.mood!=null?moods[e.mood]:'—',e.mood!=null?'Hoje · toque em outra carinha para mudar':'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(e.mood===i?' on':''),moods[i])).join('')+'</div>')
+   const pick=pendingMood??e.mood
+   return tile(k,'#036853','Humor','heart',pendingMood!=null?moods[pendingMood]+'?':e.mood!=null?moods[e.mood]:'—',pendingMood!=null?'Confirme para salvar':e.mood!=null?'Hoje':'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(pick===i?' on':''),moods[i])).join('')+'</div>'+
+    (pendingMood!=null?'<div class="tconfirm">'+btn('moodOk',0,'Confirmar','tbtn primary')+btn('moodCancel',0,'Cancelar','tbtn')+'</div>':''))
   }
   if(k==='weight'){
    return tile(k,'#036853','Peso','activity',h.weight?String(h.weight).replace('.',',')+'<small> kg</small>':'—',h.height?'Altura '+String(h.height).replace('.',',')+' cm':'Atualize quando quiser','','setupHealth',0)

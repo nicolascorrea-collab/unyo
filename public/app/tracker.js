@@ -2,14 +2,32 @@
 // "bebi 300 ml", "bebi 2 copos", "dormi 23h e acordei 7h", "dormi 7 horas", "caminhei 30 min".
 const Tracker=(()=>{
  const num=s=>+String(s).replace(',','.')
- const cup=()=>state.profile?.health?.cup||250
+ const cup=()=>state.profile?.health?.cup||250,cup_=cup
  function entryOf(d=day()){state.diary??={};return state.diary[d]??={}}
  // "23h", "23:30", "23h30", "7" -> minutos do dia
  function clock(s){const m=String(s).match(/(\d{1,2})(?:\s*(?:h|:)\s*(\d{2})?)?/i);if(!m)return null;const h=+m[1],mi=+(m[2]||0);return h<24&&mi<60?h*60+mi:null}
  function hours(bed,wake){let d=wake-bed;if(d<=0)d+=1440;return Math.round(d/60*100)/100}
  const dur=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0')+' min':'')}
  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
- function water(ml){const d=entryOf();d.water=(d.water||0)+ml;return d.water}
+ function water(ml){const d=entryOf();d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push([Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
+ // Janela da água: escolhe a quantidade, confirma, e dá para desfazer o que foi registrado hoje.
+ function waterSheet(pre){
+  const d=entryOf(),goal=state.profile?.health?.goal,cup=cup_(),w=d.water||0
+  const amounts=[...new Set([100,200,cup,300,500])].sort((a,b)=>a-b)
+  const sel=pre&&pre>0?pre:cup
+  const log=(d.sips||[]).slice().reverse()
+  modal('Água de hoje','<div class="wsum"><b>'+(w/1000).toFixed(w%1000?2:1).replace('.',',').replace(/0$/,'')+' L</b>'+(goal?'<span> de '+Setup.liters(goal)+'</span>':'')+'</div>'+
+   (goal?'<div class="waterbar"><i style="width:'+Math.min(100,Math.round(w*100/goal))+'%"></i></div>':'')+
+   '<p class="wq">Quanto você bebeu agora?</p><div class="flowchips wchips">'+amounts.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" data-ml="'+v+'">'+v+' ml'+(v===cup?' · copo':'')+'</button>').join('')+'</div>'+
+   '<form>'+field('Ou digite (ml)','ml',sel,'number','required min="10" max="3000" inputmode="numeric"')+'<button class="primary wide">Confirmar</button></form>'+
+   (log.length?'<p class="wq">Registrado hoje</p><div class="wlog">'+log.map(([ts,ml])=>'<div><span>'+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+ml+' ml</b>'+btn('sip-undo',ts,icon('x',16),'round mini','Apagar '+ml+' ml')+'</div>').join('')+'</div>':''),f=>{
+   const ml=Math.round(+f.ml);if(!(ml>0))return
+   water(ml);if(save()){dlg.close();render(false);note('+'+ml+' ml de água')}
+  })
+  $('#inside').addEventListener('click',e=>{const b=e.target.closest('[data-ml]');if(!b)return;$('#inside form').ml.value=b.dataset.ml;$('#inside .wchips .on')?.classList.remove('on');b.classList.add('on')})
+ }
+ function undoSip(ts){const d=entryOf(),k=(d.sips||[]).findIndex(s=>s[0]==ts);if(k<0)return;const [,ml]=d.sips.splice(k,1)[0];d.water=Math.max(0,(d.water||0)-ml);if(save()){render(false);waterSheet();note('Apagado: '+ml+' ml')}}
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-act="sip-undo"]');if(b)undoSip(+b.dataset.v)})
  function sleep(h,bed,wake,date=day()){const d=entryOf(date);d.sleep=h;if(bed!=null){d.bed=hm(bed);d.wake=hm(wake)}else{delete d.bed;delete d.wake};return d}
  function move(min){const d=entryOf();d.move=(d.move||0)+min
   // Metas da Vivi em minutos (ex.: caminhar na semana) andam junto.
@@ -60,5 +78,5 @@ const Tracker=(()=>{
   })
   $('#inside').addEventListener('click',e=>{const b=e.target.closest('[data-cup]');if(b){$('#inside form').cup.value=b.dataset.cup;$('#inside form').requestSubmit()}})
  }
- return {dur,read,cup,sleepForm,cupForm,water}
+ return {waterSheet,dur,read,cup,sleepForm,cupForm,water}
 })()
