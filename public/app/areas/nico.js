@@ -43,7 +43,7 @@
   return Desk.value(money(n),max?(n>max?'Acima do limite em ':'Restam ')+money(Math.abs(max-n)):'Gastos no mês')
  }
  function reminder({bills}){
-  return bills.map(x=>row('pay',x.i,x.name,short(x.when)+(x.when<day()?' · Vencida':'')+' · Registrar','<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
+  return bills.map(x=>row('pay',x.i,x.name,short(x.when)+(x.when<day()?' · Vencida':'')+(x.cardId?' · Ver fatura':' · Registrar'),'<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
  }
  function alerts(f){
   const notes=[]
@@ -123,4 +123,117 @@
  Desk.register(1,{tabs:['Visão geral','Extrato','Contas','Orçamento'],page,finances,alerts,shares,query,
   summary:()=>{const n=finances((view===1&&Desk.index===1?date:day()).slice(0,7)).bills.length;return n?n+(n===1?' conta em aberto':' contas em aberto'):'Nenhuma conta em aberto no mês'},
   before:()=>'<div class="period">'+link('period',-1,icon('left'),'')+link('period',0,fmt(date,{month:'long',year:'numeric'}),'')+link('period',1,icon('right'),'')+'</div>'})
+})()
+
+// A card installment is a single forecast. Its reference connects the invoice and ledger.
+;(()=>{
+ const {panel,link,buttons,row,on,line,form,change,moneyField,dateField,stats,short,meter}=Desk
+ const cards=()=>state.creditCards||[]
+ const parts=card=>(state.bills||[]).filter(b=>b.cardId===card.id)
+ const payment=b=>state.money.find(m=>m.ref===b.id+':'+b.date.slice(0,7))
+ const sum=a=>a.reduce((n,b)=>n+b.amount,0)
+ const monthOf=(d,offset)=>{
+  const first=new Date(d.slice(0,7)+'-01T12:00')
+  first.setMonth(first.getMonth()+offset)
+  return day(first).slice(0,7)
+ }
+ function schedule(card,purchase,total,count){
+  const at=(n,m)=>dueDate('2000-01-'+pad(n),m)
+  const closing=monthOf(purchase,purchase>at(card.close,purchase.slice(0,7))?1:0)
+  const cents=Desk.modules[1].shares(total,count)
+  return cents.map((amount,j)=>({date:at(card.due,monthOf(closing,j+(card.due<=card.close?1:0))),amount}))
+ }
+ function invoice(card,m){
+  const all=parts(card)
+  const current=all.filter(b=>b.date.startsWith(m))
+  const open=current.filter(b=>!payment(b))
+  const used=sum(all.filter(b=>!payment(b)))
+  return {current,open,used,total:sum(current),pending:sum(open)}
+ }
+ function visual(title,caption,amount,used,limit){
+  return '<div class="plastic">'+icon('credit',32)+'<span>'+esc(title)+'</span><small>'+esc(caption)+'</small><strong>'+esc(money(amount))+'</strong>'+
+   meter(limit?100*used/limit:0)+'<small>'+esc(limit?(used>limit?'Acima do limite em '+money(used-limit):money(limit-used)+' livres de '+money(limit)):'Fechamento, limite e parcelas')+'</small></div>'
+ }
+ function page(){
+  const m=date.slice(0,7)
+  if(!cards().length)return panel('Meu primeiro cartão',visual('Nico','Fatura do mês',0,0,0)+buttons(link('creditCard',-1,icon('plus',17)+'Adicionar cartão'))+
+   line('Informe um apelido e as datas da fatura. Nunca digite número do cartão, código ou senha.'))+
+   panel('Como funciona',line('O Nico prevê cada parcela em Contas. Quando você registra o pagamento, as compras aparecem no extrato nas suas categorias.')+line('Você controla os registros. Nenhum banco é acessado.'))
+  return cards().map((c,i)=>{
+   const f=invoice(c,m)
+   return panel('Fatura · '+fmt(date,{month:'long'}),visual(c.name,'A pagar até '+short(dueDate('2000-01-'+pad(c.due),m)),f.pending,f.used,c.limit)+
+    buttons(link('charge',i,'Nova compra'),f.pending?link('invoice',i,'Pagar fatura','soft'):'')+
+    stats(['Total',money(f.total)],['Pago',money(f.total-f.pending)])+
+    (f.current.map(b=>row('cardPart',state.bills.indexOf(b),b.name,b.category+' · '+(payment(b)?'Pago':'Em aberto'),'<b>'+money(b.amount)+'</b>')).join('')||line('Sem compras para esta fatura.'))+
+    line('Fecha dia '+c.close+' · vence dia '+c.due+' · o limite considera todas as parcelas em aberto.'),link('creditCard',i,'Editar','soft'))
+  }).join('')+panel('Mais cartões',buttons(link('creditCard',-1,'Adicionar cartão'))+line('Só os pagamentos registrados alteram o saldo.'))
+ }
+ on('creditCard',v=>{
+  const old=cards()[v]
+  const dayField=(title,k,n)=>field(title,k,old?.[k]||n,'number','required min="1" max="31"')
+  form(old?'Editar cartão':'Novo cartão',line('Use só um apelido. Não informe dados bancários.')+
+   field('Apelido','name',old?.name||'','text','required maxlength="28" placeholder="Ex. Cartão pessoal"')+
+   moneyField('Limite em reais','limit',old?.limit)+dayField('Dia de fechamento','close',25)+dayField('Dia de vencimento','due',5)+
+   line('Compras no fechamento entram na fatura atual. Se o vencimento for no mesmo dia ou antes, ele fica para o mês seguinte. As datas valem para novas compras.'),'Salvar cartão',d=>{
+   const limit=amountOf(d.limit)
+   if(!limit)return note('Confira o limite.')
+   if(/\d{12,}/.test(d.name.replace(/\D/g,'')))return note('Use um apelido sem o número do cartão.')
+   const data={name:d.name.trim(),limit,close:+d.close,due:+d.due}
+   change(()=>{if(old)Object.assign(old,data);else (state.creditCards??=[]).push({...data,id:crypto.randomUUID()})})
+  },old&&!parts(old).length?link('eraseCredit',v,'Excluir cartão','danger'):'')
+ })
+ on('eraseCredit',v=>Desk.remove('Excluir cartão?',cards()[v].name,()=>state.creditCards.splice(+v,1)))
+ on('charge',v=>{
+  const c=cards()[v]
+  form('Compra no crédito',line(c.name)+field('Descrição','name','','text','required maxlength="46"')+moneyField('Total em reais','total')+
+   dateField('Data da compra')+field('Parcelas','count',1,'number','required min="1" max="60"')+categoryField(),'Revisar faturas',d=>{
+   const total=amountOf(d.total)
+   if(total<+d.count)return note('Confira o total e a quantidade de parcelas.')
+   const rows=schedule(c,d.date,total,+d.count)
+   if(rows.at(-1).date>'2200-12-31')return note('Escolha uma data anterior.')
+   const used=invoice(c,date.slice(0,7)).used
+   form('Previsão de faturas',line(c.name+' · '+d.name+' · '+money(total))+
+    (used+total>c.limit?line('Atenção, esta compra supera o limite cadastrado em '+money(used+total-c.limit)+'.'):'')+
+    rows.map((x,j)=>'<div class="workRow"><span>'+(j+1)+' · '+fmt(x.date,{dateStyle:'short'})+'</span><b>'+money(x.amount)+'</b></div>').join('')+
+    line('As parcelas entram em Contas. Você confirma cada fatura quando pagar.'),'Confirmar compra',()=>{
+    change(()=>{
+     const purchaseId=crypto.randomUUID()
+     for(const [j,x] of rows.entries())(state.bills??=[]).push({...x,id:crypto.randomUUID(),cardId:c.id,purchaseId,purchaseDate:d.date,
+      name:d.name.trim()+(rows.length>1?' · '+(j+1)+'/'+rows.length:''),category:d.category||category(d.name)})
+     date=rows[0].date
+    },'Compra incluída nas faturas')
+   })
+  })
+ })
+ on('invoice',v=>{
+  const c=cards()[v],m=date.slice(0,7),f=invoice(c,m)
+  if(!f.pending)return note('Fatura já paga.')
+  form('Registrar pagamento',line(c.name+' · '+fmt(date,{month:'long',year:'numeric'}))+Desk.value(money(f.pending),f.open.length+' lançamentos no extrato pessoal')+
+   field('Data de pagamento','date',day(),'date','required min="1900-01-01" max="'+day()+'"')+line('Registre quando já tiver pago a fatura integral. Nenhum dinheiro será transferido.'),'Confirmar pagamento',d=>{
+   change(()=>{
+    for(const b of f.open)if(!payment(b))state.money.push({name:b.name,category:b.category,date:d.date,amount:-b.amount,ref:b.id+':'+m,cardId:c.id})
+   },'Pagamento registrado')
+  })
+ })
+ on('cardPart',v=>{
+  const b=state.bills[v],paid=payment(b)
+  const rows=state.bills.filter(x=>x.purchaseId===b.purchaseId&&!payment(x))
+  modal('Detalhes da compra',line(b.name+' · '+b.category)+Desk.value(money(b.amount),'Compra em '+fmt(b.purchaseDate,{dateStyle:'medium'}))+
+   (paid?line('Pago em '+fmt(paid.date,{dateStyle:'medium'}))+link('reversePart',v,'Desfazer este lançamento','danger'):
+    line('Vence em '+fmt(b.date,{dateStyle:'medium'}))+link('dropCharge',v,'Remover parcelas em aberto ('+rows.length+')','danger')))
+ })
+ on('reversePart',v=>{
+  const b=state.bills[v],x=payment(b)
+  if(x)Desk.remove('Desfazer lançamento?','Devolve '+money(b.amount)+' à fatura em aberto e remove este pagamento do extrato.',()=>state.money.splice(state.money.indexOf(x),1))
+ })
+ on('dropCharge',v=>{
+  const id=state.bills[v].purchaseId
+  Desk.remove('Remover compra?','As parcelas em aberto serão removidas de todas as faturas. Pagamentos registrados permanecem.',()=>{
+   state.bills=state.bills.filter(b=>b.purchaseId!==id||payment(b))
+  })
+ })
+ Desk.addTool(1,{label:'Cartões',page,schedule,invoice,match:/\bfaturas?\b|cartao (de )?credito|cartoes de credito/,describe:()=>{
+  const value=cards().reduce((a,c)=>a+invoice(c,day().slice(0,7)).pending,0)
+  return cards().length?'Faturas em aberto neste mês · '+money(value)+'. Posso mostrar as compras de cada cartão.':'Cadastre o apelido, limite e datas do cartão para prever as faturas. Não envie dados bancários.'
+ }})
 })()

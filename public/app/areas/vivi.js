@@ -60,3 +60,32 @@
   if(/diario|meus habitos|minhas consultas|meu humor|hidratacao/.test(q))return response(0,summary()+'. Veja seu histórico em Saúde.')
  }})
 })()
+
+;(()=>{
+ const {panel,link,line,buttons,on,form,change,stats,artStat,taskRow}=Desk
+ const sessions=days=>state.tasks.filter(t=>t.workout&&days.includes(t.date)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ function progress(days){
+  const items=sessions(days),completed=items.filter(t=>t.done)
+  const minutes=completed.reduce((n,t)=>n+t.duration,0)
+  return {items,completed,minutes}
+ }
+ function page(){
+  const days=Desk.week(date),{items,completed,minutes}=progress(days)
+  const goal=state.exerciseGoal
+  const series=days.map(d=>({label:fmt(d,{weekday:'short'}).slice(0,3),val:completed.filter(t=>t.date===d).reduce((s,t)=>s+t.duration,0)}))
+  const remaining=items.reduce((s,t)=>s+t.duration,0)-minutes
+  return panel('Treinos da semana',artStat('activity','Minutos concluídos',minutes+' min',goal?(minutes>=goal?'Meta alcançada':'Faltam '+(goal-minutes)+' min para a sua meta'):'Defina uma meta pessoal se quiser.',goal?Desk.meter(minutes*100/goal):'')+
+   stats(['Sessões',completed.length+' de '+items.length],['A fazer',remaining+' min'])+
+   buttons(link('workout','','Planejar treino'),link('exerciseGoal','',goal?'Editar meta':'Definir meta','soft'))+
+   Desk.bars(series,'#00a680')+line('O gráfico soma a duração dos treinos marcados como concluídos. O movimento anotado no diário fica separado.'))+
+   panel('Na agenda',items.map(t=>taskRow(t)).join('')||line('Nenhum treino nesta semana. Combine horários com o Lume para reservar os próximos dias.'),
+    Desk.launch(2,'Lume'))
+ }
+ on('workout',()=>Desk.series('training'))
+ on('exerciseGoal',()=>form('Minha meta semanal',field('Minutos por semana','goal',state.exerciseGoal||'','number','required min="0" max="10080"')+line('A meta é a mesma em todas as semanas. Use zero para remover.'),'Salvar meta',d=>change(()=>{state.exerciseGoal=+d.goal})))
+ Desk.modules[0].before=tab=>tab===Desk.modules[0].tool.tab?Desk.weekHeader():''
+ Desk.addTool(0,{label:'Treinos',page,progress,match:/\btreinos?\b|\btreinar\b|atividade fisica|exercicios/,describe:()=>{
+  const {minutes,items,completed}=progress(Desk.week(day()))
+  return items.length?'Nesta semana você completou '+completed.length+' de '+items.length+' treinos, com '+minutes+' minutos.':'Posso colocar treinos na agenda com o Lume e acompanhar os minutos da semana.'
+ }})
+})()

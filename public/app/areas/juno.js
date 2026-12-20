@@ -92,6 +92,7 @@ Desk.unlink=t=>{
    const duration=t.duration||30
    for(let j=0;j<7&&!slot;j++){
     const d=shift(day(),j)
+    if(t.project&&d>state.projects.find(p=>p.id===t.project)?.date)break
     const now=new Date()
     const start=j?480:Math.max(480,Math.ceil((now.getHours()*60+now.getMinutes())/15)*15)
     for(let n=start;n+duration<=1200;n+=15){
@@ -107,7 +108,7 @@ Desk.unlink=t=>{
  }
  on('autoPlan',()=>{
   const {moves,skipped}=schedule()
-  if(!moves.length)return note(skipped.length?'Sem espaço nos próximos 7 dias.':'Não há tarefas pendentes sem horário até hoje.')
+  if(!moves.length)return note(skipped.length?'Sem horários antes do prazo ou nos próximos 7 dias.':'Não há tarefas pendentes sem horário até hoje.')
   Desk.form('Plano de Juno e Lume',line('Tarefas até hoje, por prioridade. Desmarque o que não deseja mover. Sem duração informada, usamos 30 min.')+moves.map((m,i)=>Desk.check('item'+i,short(m.date)+' · '+m.time+' · '+m.t.name,true)).join('')+
    (skipped.length?line(skipped.length+' sem horário disponível.'):''),
    'Aplicar horários',d=>{
@@ -120,4 +121,56 @@ Desk.unlink=t=>{
    })
  })
  Desk.register(6,{tabs:['Hoje','Semana','Planos'],summary,page,schedule,query:q=>/organizar (o |meu )?dia|planejar meu dia|o que tenho essa semana/.test(q)?response(6,summary()+'. Posso sugerir horários com o Lume.'):null})
+})()
+
+// Read-only rollup. Each destination owns the records it contributes.
+;(()=>{
+ const {modules,link,panel,line,stats,buttons,artStat,week}=Desk
+ const total=(a,k)=>a.reduce((sum,x)=>sum+x[k],0)
+ function report(days){
+  const within=a=>(a||[]).filter(x=>days.includes(x.date))
+  const tasks=within(state.tasks)
+  const focus=total(within(state.sessions),'minutes')
+  const movements=within(state.money)
+  const out=-total(movements.filter(m=>m.amount<0),'amount')
+  const income=total(movements.filter(m=>m.amount>0),'amount')
+  const quizzes=within(state.quizzes),questions=total(quizzes,'total')
+  const training=modules[0].tool.progress(days)
+  const business=modules[3].tool.totals(within(state.cashbook))
+  const groupSpend=modules[5].plans().reduce((n,p)=>n+total(within(p.expenses).filter(x=>x.to==null),'amount'),0)
+  return {tasks,done:tasks.filter(t=>t.done).length,focus,out,income,training,questions,correct:total(quizzes,'correct'),business,groupSpend}
+ }
+ function page(){
+  const days=week(date),r=report(days),prev=report(days.map(d=>shift(d,-7)))
+  const diff=r.out-prev.out
+  const heads=[r.tasks.filter(t=>t.project&&t.done).length+' etapas concluídas',r.training.completed.length+' de '+r.training.items.length+' treinos',diff===0?'Igual à semana anterior':money(Math.abs(diff))+(diff>0?' a mais':' a menos')+' que na semana anterior']
+  const tiles=[
+   [2,'Foco',r.focus+' min',heads[0],2],
+   [0,'Treinos',r.training.minutes+' min',heads[1],modules[0].tool.tab],
+   [1,'Despesas',money(r.out),heads[2],1],
+   [4,'Simulados',r.questions?Math.round(100*r.correct/r.questions)+'%':'—',r.correct+' acertos em '+r.questions+' questões',modules[4].tool.tab],
+   [5,'Lazer',money(r.groupSpend),'Gastos reais do grupo',modules[5].tool.tab],
+   [3,'Empresa',money(r.business.net),'Resultado de caixa',modules[3].tool.tab]
+  ]
+  const active=days.filter(d=>d<=day())
+  const chart=Desk.bars(days.map(d=>({label:fmt(d,{weekday:'short'}).slice(0,3),val:d>day()?null:habits(d)})),'#865aec',Math.max(1,state.habits.length))
+  const count=active.reduce((sum,d)=>sum+habits(d),0)
+  return panel('Balanço da semana',artStat('chart','Tarefas concluídas',r.done+' de '+r.tasks.length,(r.tasks.length-r.done)+' em aberto na agenda',Desk.meter(100*r.done/(r.tasks.length||1)))+
+   stats(['Entradas pessoais',money(r.income)],['Saídas pessoais',money(r.out)])+
+   '<h3>Hábitos concluídos</h3>'+chart+line(count+' registros em '+active.length+' dias da semana. As tarefas contam pela data na agenda.')+
+   buttons(link('reportLink','2,0','Ver agenda','soft'),link('section',2,'Criar plano')))+
+   panel('Por área','<div class="weekResults">'+tiles.map(([i,title,value,caption,n])=>link('reportLink',i+','+n,
+    face(i,41)+icon('up',16)+'<span>'+title+'</span><strong>'+esc(value)+'</strong><small>'+esc(caption)+'</small>','weekResult ag'+i)).join('')+'</div>'+
+    line('Os valores do grupo e da empresa não entram no saldo pessoal. Toque para abrir a ferramenta.'))
+ }
+ Desk.on('weeklyReport',d=>Desk.open(6,'pushState',d>day()?day():d,modules[6].tool.tab))
+ Desk.on('reportLink',v=>{
+  const [i,n]=v.split(',').map(Number)
+  Desk.open(i,'pushState',date,n)
+ })
+ modules[6].before=tab=>tab===modules[6].tool.tab?Desk.weekHeader(true):''
+ Desk.addTool(6,{label:'Balanço',page,report,match:/balanco|resumo (da semana|semanal)|relatorio (da semana|semanal)|minha semana/,describe:()=>{
+  const r=report(week(day()))
+  return 'Nesta semana você concluiu '+r.done+' de '+r.tasks.length+' tarefas, registrou '+r.focus+' minutos de foco e gastou '+money(r.out)+'.'
+ }})
 })()

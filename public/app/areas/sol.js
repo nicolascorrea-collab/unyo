@@ -23,7 +23,7 @@
    body+=stats(['Pessoas',p.people],['Minha parte',money(shares[0])])
    body+=line('Divisão igual por parada. Quando sobram centavos, as primeiras pessoas pagam um centavo a mais.')+
     '<details><summary>Ver divisão completa</summary>'+shares.map((n,j)=>line((j?'Pessoa '+(j+1):'Você')+' · '+money(n))).join('')+'</details>'+
-    line('Adicione sua parte como previsão ao criar cada parada. Pagamentos ficam nas contas do Nico.')+Desk.launch(1)
+    line('Adicione sua parte como previsão ao criar cada parada. Pagamentos ficam nas contas do Nico.')+buttons(link('section',3,'Registrar gastos'))+Desk.launch(1)
   }
   return panel(esc(p.name),body,link('trip',i,'Editar','soft'))
  }
@@ -57,7 +57,7 @@
  on('trip',v=>{
   const current=plans()[v]
   form(current?'Editar roteiro':'Novo roteiro',field('Nome','name',current?.name||'','text','required maxlength="46"')+Desk.dateField('Primeiro dia',current?.date)+
-   field('Total de pessoas','people',current?.people||2,'number','required min="1" max="100" '+(current&&stops(current).length?'readonly':''))+moneyField('Orçamento do grupo','limit',current?.limit??0)+line('O número de pessoas é fixado ao incluir a primeira parada.'),'Salvar roteiro',d=>{
+   field('Total de pessoas','people',current?.people||2,'number','required min="1" max="100" '+(current&&(stops(current).length||current.expenses?.length||current.members)?'readonly':''))+moneyField('Orçamento do grupo','limit',current?.limit??0)+line('O número de pessoas fica fixo quando você adiciona paradas, nomes ou gastos.'),'Salvar roteiro',d=>{
    const limit=amountOf(d.limit)
    if(!limit&&!/^0([,.]00?)?$/.test(d.limit))return note('Confira o orçamento.')
    if(current&&stops(current).some(t=>t.date<d.date))return note('Há paradas anteriores ao início escolhido.')
@@ -65,7 +65,7 @@
    change(()=>{if(current)Object.assign(current,x);else (state.outings??=[]).push({...x,id:crypto.randomUUID()})})
   },current?link('removeTrip',v,'Excluir roteiro','danger'):'')
  })
- on('removeTrip',v=>Desk.remove('Excluir roteiro?','Remove as paradas e as previsões vinculadas. Pagamentos registrados permanecem no extrato.',()=>{
+ on('removeTrip',v=>Desk.remove('Excluir roteiro?','Remove as paradas, os gastos, os acertos e as previsões vinculadas. Pagamentos registrados permanecem no extrato.',()=>{
   const p=plans()[v]
   for(const t of stops(p))Desk.unlink(t)
   state.tasks=state.tasks.filter(x=>x.trip!==p.id)
@@ -88,4 +88,81 @@
  })
  Desk.register(5,{tabs:['Passeios','Roteiro','Divisão'],page,summary,plans,totals,
   query:q=>/quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Monte as paradas do roteiro. Lume verifica os horários e Nico pode prever sua parte.'):null})
+})()
+
+// The settlement uses actual expenses and transfers, independent from planned stops.
+;(()=>{
+ const {on,form,option,line,buttons,link,panel,row,stats,change,moneyField,short,artStat}=Desk
+ const plans=Desk.modules[5].plans
+ const names=p=>Array.from({length:p.people},(_,j)=>p.members?.[j]||(j?'Pessoa '+(j+1):'Você'))
+ const records=p=>p.expenses||[]
+ function split(p){
+  const balances=Array(p.people).fill(0),paid=balances.slice(),share=balances.slice()
+  let total=0
+  for(const x of records(p)){
+   balances[x.from]+=x.amount
+   if(x.to!=null){balances[x.to]-=x.amount;continue}
+   paid[x.from]+=x.amount
+   total+=x.amount
+   Desk.modules[1].shares(x.amount,p.people).forEach((n,i)=>{balances[i]-=n;share[i]+=n})
+  }
+  const rest=balances.slice(),moves=[]
+  let to=0
+  for(let from=0;from<rest.length;from++){
+   while(rest[from]<0){
+    while(rest[to]<=0)to++
+    const amount=Math.min(-rest[from],rest[to])
+    moves.push({from,to,amount})
+    rest[from]+=amount;rest[to]-=amount
+   }
+  }
+  return {balances,share,paid,total,moves}
+ }
+ function page(){
+  const info=line('Informe quem pagou cada gasto. O Sol divide igualmente e sugere como acertar. As paradas planejadas e o saldo do Nico ficam separados.')
+  if(!plans().length)return panel('Acertos em grupo',artStat('arrows','Depois do passeio','Quem paga quem?','Registre os gastos e divida os centavos entre amigos.')+buttons(link('trip',-1,'Criar roteiro'))+info)
+  return plans().map((p,i)=>{
+   const group=names(p),f=split(p),my=f.balances[0]
+   return panel(esc(p.name),artStat('arrows','Gastos do grupo',money(f.total),my?(my<0?'Falta você pagar ':'Você tem a receber ')+money(Math.abs(my)):'Sua parte está em dia')+
+    stats(['Você pagou',money(f.paid[0])],['Sua parte',money(f.share[0])])+
+    buttons(link('groupCost',i,'Novo gasto'),link('members',i,'Pessoas','soft'))+
+    (f.moves.length?'<h3>Quem paga quem</h3>'+f.moves.map((m,j)=>row('settle',i+','+j,group[m.from]+' → '+group[m.to],'Registrar acerto','<b>'+money(m.amount)+'</b>')).join(''):line(records(p).length?'Todos os acertos em dia.':'Insira o primeiro gasto para ver os acertos.'))+
+    '<details><summary>Por pessoa</summary>'+group.map((n,j)=>line(n+' · pagou '+money(f.paid[j])+' · parte '+money(f.share[j]))).join('')+'</details>'+
+    '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?'':' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,link('trip',i,'Editar','soft'))
+  }).join('')+panel('Outro grupo',buttons(link('trip',-1,'Novo roteiro')))
+ }
+ on('members',i=>{
+  const p=plans()[i]
+  form('Quem participou?',line('Você é a primeira pessoa do grupo.')+names(p).map((n,j)=>field(j?'Pessoa '+(j+1):'Seu nome','person'+j,n,'text','required maxlength="22"')).join(''),'Salvar nomes',d=>{
+   const a=Object.values(d).map(s=>s.trim())
+   if(a.some(s=>!s)||new Set(a.map(Desk.plain)).size!==a.length)return note('Use nomes diferentes e preencha todos os campos.')
+   change(()=>{p.members=a})
+  })
+ })
+ on('groupCost',i=>{
+  const p=plans()[i]
+  form('Gasto do grupo',field('Descrição','name','','text','required maxlength="52"')+moneyField('Total em reais','amount')+
+   option('Quem pagou?','from',names(p),0)+field('Data','date',day(),'date','min="1900-01-01" required max="'+day()+'"')+
+   line('Divisão entre '+p.people+' pessoas. Os primeiros pagam um centavo a mais quando há sobra.'),'Dividir gasto',d=>{
+   const amount=amountOf(d.amount)
+   if(!amount)return note('Confira o valor.')
+   change(()=>{(p.expenses??=[]).push({name:d.name,date:d.date,amount,from:+d.from})})
+  })
+ })
+ on('settle',v=>{
+  const [i,j]=v.split(','),p=plans()[i],m=split(p).moves[j],group=names(p)
+  form('Registrar acerto',line(group[m.from]+' → '+group[m.to])+moneyField('Valor transferido em reais','amount',m.amount)+line('Registre uma transferência já feita, parcial ou total. A Unyo não envia dinheiro.'),'Registrar',d=>{
+   const amount=amountOf(d.amount)
+   if(!amount||amount>m.amount)return note('Use um valor de até '+money(m.amount)+'.')
+   change(()=>p.expenses.push({...m,date:day(),amount}))
+  })
+ })
+ on('eraseCost',v=>{
+  const [i,j]=v.split(','),p=plans()[i],x=records(p)[j]
+  Desk.remove('Excluir registro?',(x.name||'Acerto')+' · '+money(x.amount)+'. Os valores serão recalculados.',()=>p.expenses.splice(+j,1))
+ })
+ Desk.addTool(5,{label:'Acertos',page,split,match:/quem (deve|paga)|acerto[s]?\b|dividir (a )?conta/,describe:()=>{
+  const n=plans().reduce((s,p)=>s+split(p).moves.length,0)
+  return n?'Há '+n+' acertos pendentes nos seus roteiros. Confira os valores por pessoa.':'Informe quem pagou cada despesa do passeio e eu calculo a divisão.'
+ }})
 })()

@@ -57,7 +57,9 @@
  function start(n,name='Sessão livre'){
   if(state.timer)return note('Já existe uma sessão de foco.')
   change(()=>{state.timer={name,minutes:n,end:Date.now()+60000*n}})
-  Desk.select(2);tick()
+  if(Desk.index===2)Desk.select(2)
+  else Desk.open(2,'pushState',day(),2)
+  tick()
  }
  on('timerStart',n=>start(+n))
  on('timerCancel',()=>change(()=>delete state.timer))
@@ -72,6 +74,7 @@
   const t=state.tasks[i]
   form('Organizar tarefa',line(t.name)+Desk.dateField('Dia',t.date)+field('Horário','time',t.time||'','time')+field('Duração em minutos','duration',t.duration||30,'number','min="1" max="720" required')+
    Desk.option('Prioridade','priority',priorities,t.priority||0),'Salvar na agenda',d=>{
+   if(t.project&&d.date>state.projects.find(p=>p.id===t.project)?.date)return note('Confira a data de entrega do projeto.')
    if(t.trip&&d.date<state.outings.find(p=>p.id===t.trip)?.date)return note('A parada não pode vir antes do roteiro.')
    if(d.time&&mins(d.time)+ +d.duration>1440)return note('O bloco precisa terminar no mesmo dia.')
    if(busy(d.date,d.time,+d.duration,t))return note('Este horário coincide com outra tarefa.')
@@ -93,4 +96,97 @@
  Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,
   before:tab=>tab===0?'<div class="period">'+link('lumeDate',-1,icon('left'),'')+link('lumeDate',0,date===day()?'Hoje':short(date),'')+link('lumeDate',1,icon('right'),'')+'</div>':'',
   query:q=>/horario livre|tempo livre|preciso de foco|prioridades|pendencias/.test(q)?response(2,summary()+'. '+(suggest(day())?'Bloco livre às '+suggest(day())+'.':'Nenhuma janela livre até 20h.')):null})
+})()
+
+// Projects and training plans use the same tasks as the main agenda.
+;(()=>{
+ const {panel,on,form,line,link,buttons,change,dateField,short,stats,artStat,meter,taskRow,option}=Desk
+ const projects=()=>state.projects||[]
+ const steps=p=>state.tasks.filter(t=>t.project===p.id).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ function page(){
+  const list=projects()
+  const count=list.filter(p=>steps(p).some(t=>!t.done)).length
+  const late=state.tasks.filter(t=>t.project&&!t.done&&t.date<day()).length
+  return panel('Meus projetos',artStat('folder','Em andamento',count+(count===1?' projeto':' projetos'),late?late+' etapas em atraso':'Divida uma entrega em etapas com horários próprios.')+
+   buttons(link('project',-1,icon('plus',18)+'Novo projeto'),link('section',0,'Agenda','soft'))+
+   line('Cada etapa entra na agenda. Toque no círculo para concluir ou no título para alterar o horário.'))+
+   list.map((p,i)=>{
+    const a=steps(p),done=a.filter(t=>t.done).length
+    const remaining=a.filter(t=>!t.done)
+    const time=remaining.reduce((s,t)=>s+t.duration,0)
+    return panel(esc(p.name),stats(['Etapas',done+' de '+a.length],['Restam',time+' min'])+
+     meter(a.length?100*done/a.length:0)+
+     line((p.date<day()&&remaining.length?'Prazo vencido · ':'Entrega · ')+fmt(p.date,{dateStyle:'medium'}))+
+     buttons(link('step',i,'Adicionar etapa'))+a.map(t=>taskRow(t)).join(''),link('project',i,'Editar','soft'))
+   }).join('')
+ }
+ on('project',v=>{
+  const p=projects()[v]
+  form(p?'Editar projeto':'Novo projeto',field('Nome','name',p?.name||'','text','required maxlength="48" placeholder="Ex. Lançar minha loja"')+
+   dateField('Data de entrega',p?.date||shift(day(),7)),'Salvar projeto',d=>{
+    if(p&&steps(p).some(t=>!t.done&&t.date>d.date))return note('Há etapas pendentes após essa entrega.')
+    change(()=>{
+     if(p)Object.assign(p,d)
+     else (state.projects??=[]).unshift({...d,id:crypto.randomUUID()})
+    },'Projeto salvo')
+   },p?link('removeProject',v,'Excluir projeto','danger'):'')
+ })
+ on('removeProject',v=>{
+  const p=projects()[v]
+  form('Excluir projeto?',line('Por padrão, as etapas ficam como tarefas avulsas na rotina.')+
+   Desk.check('erase','Também excluir as '+steps(p).length+' etapas da rotina'),'Confirmar exclusão',d=>{
+    change(()=>{
+     if(d.erase)state.tasks=state.tasks.filter(t=>t.project!==p.id)
+     else steps(p).forEach(t=>delete t.project)
+     state.projects.splice(+v,1)
+    })
+   })
+ })
+ // Check every occurrence before inserting any, then let the user review the dates.
+ Desk.series=(kind,project)=>{
+  const workout=kind==='training'
+  const name=workout?'Treino':'Etapa'
+  const start=workout?date:day()
+  form(workout?'Planejar treinos':'Etapa do projeto',line(workout?'Use dados fictícios. Escolha sua atividade e a duração.':project.name+' · entrega em '+short(project.date))+
+   field(name,'name','','text','required maxlength="60" placeholder="'+(workout?'Ex. Caminhada':'Ex. Preparar apresentação')+'"')+
+   dateField('Primeira data',start)+field('Início','time','','time',workout?'required':'')+
+   field('Duração em minutos','duration',30,'number','required min="1" max="720"')+
+   option('Repetir','interval',['Uma vez','Diariamente','Toda semana','A cada duas semanas'],0)+
+   '<div id="seriesCount" hidden>'+field('Número de sessões, incluindo a primeira','count',3,'number','required min="2" max="26"')+'</div>'+
+   '<div id="seriesDates" aria-live="polite"></div>','Adicionar à rotina',d=>{
+    const list=occurrences(d)
+    if(!list.length||list.some(t=>t.date>'2200-12-31'))return note('Confira as datas.')
+    if(d.time&&+d.time.slice(0,2)*60+ +d.time.slice(3)+ +d.duration>1440)return note('Cada sessão precisa terminar no mesmo dia.')
+    if(project&&list.some(t=>t.date>project.date))return note('A última etapa passa da data de entrega.')
+    const clash=list.find(t=>Desk.modules[2].busy(t.date,t.time,t.duration))
+    if(clash)return note('Conflito em '+short(clash.date)+'. Ajuste o horário ou a data.')
+    change(()=>{
+     state.tasks.push(...list)
+     if(workout)date=d.date
+    },list.length===1?'Adicionado à rotina':list.length+' sessões na rotina')
+   })
+  function occurrences(d){
+   if(!d.date)return []
+   const interval=[0,1,7,14][d.interval]
+   const n=interval?Math.min(26,Math.max(0,Number(d.count))):1
+   return Array.from({length:n},(_,i)=>({
+    agent:workout?0:2,name:d.name.trim(),date:shift(d.date,i*interval),time:d.time,duration:+d.duration,done:false,
+    ...(workout?{workout:true}:{project:project.id})
+   }))
+  }
+  const f=dlg.querySelector('form')
+  f.oninput=f.onchange=()=>{
+   const repeat=f.elements.interval.value!=='0'
+   $('#seriesCount').hidden=!repeat
+   f.elements.count.disabled=!repeat
+   const a=occurrences(Object.fromEntries(new FormData(f)))
+   $('#seriesDates').innerHTML=repeat&&a.length?line(a.length+' sessões · '+short(a[0].date)+' a '+fmt(a.at(-1).date,{dateStyle:'medium'})):line('O Lume verifica conflitos de horário antes de salvar.')
+  }
+  f.oninput()
+ }
+ on('step',i=>Desk.series('project',projects()[i]))
+ Desk.addTool(2,{label:'Projetos',page,match:/\bprojetos?\b|subtarefas|etapas do/,describe:()=>{
+  const n=state.tasks.filter(t=>t.project&&!t.done).length
+  return n?'Você tem '+n+' etapas em aberto. Posso ajudar a reservar tempo para elas.':'Crie um projeto e distribua as etapas na agenda. Vou conferir os horários.'
+ }})
 })()

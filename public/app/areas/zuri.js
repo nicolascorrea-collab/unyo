@@ -24,6 +24,9 @@
  on('breakEven',business)
  on('deal',v=>{
   const old=deals()[v]
+  if(old&&state.cashbook?.some(x=>x.deal===old.id)){
+   return modal('Venda recebida',Desk.value(money(old.amount),old.name)+line('Para alterar esta venda, primeiro desfaça o recebimento no caixa.')+link('receivedSale',v,'Ver recebimento','wide primary'))
+  }
   form('Oportunidade',field('Cliente ou projeto','name',old?.name||'','text','required maxlength="45"')+moneyField('Valor da venda','amount',old?.amount)+
    Desk.option('Etapa','stage',steps,old?.stage||0)+
    '<div id="followFields">'+Desk.dateField('Próximo contato',old?.next||day())+field('Hora opcional','time',old?.time||'','time')+
@@ -49,4 +52,59 @@
  }))
  Desk.register(3,{tabs:['Funil','Contatos','Resultados'],summary,page,active,
   query:q=>/funil|oportunidades|minhas vendas|meus clientes|quero vender/.test(q)?response(3,active().length+' oportunidades abertas, no total de '+money(total(active()))+'.'):null})
+})()
+
+// Only recorded receipts affect company cash, regardless of the sales stage.
+;(()=>{
+ const {panel,form,link,buttons,moneyField,row,on,stats,change,line,short,artStat,option}=Desk
+ const entries=()=>state.cashbook||[]
+ const pending=()=> (state.deals||[]).filter(x=>x.stage===3&&!entries().some(e=>e.deal===x.id))
+ function totals(items){
+  const income=items.reduce((s,x)=>s+Math.max(0,x.amount),0)
+  const out=items.reduce((s,x)=>s+Math.max(0,-x.amount),0)
+  return {income,out,net:income-out}
+ }
+ function page(){
+  const m=date.slice(0,7),a=entries().filter(x=>x.date.startsWith(m)).sort((x,y)=>y.date.localeCompare(x.date))
+  const {income,out,net}=totals(a),base=Math.max(1,income,out)
+  const chart=[['Entradas',income,'#00ae86'],['Saídas',out,'#ed7150']].map(([k,n,color])=>
+   '<div class="cashBar"><span>'+k+'</span><div><i style="width:'+100*n/base+'%;background:'+color+'"></i></div></div>').join('')
+  return panel('Caixa da empresa',artStat('wallet','Resultado do mês',money(net),'Saldo acumulado até este mês · '+money(totals(entries().filter(x=>x.date<=m+'-31')).net))+
+   stats(['Entradas',money(income)],['Saídas',money(out)])+chart+buttons(link('cashEntry',1,'Entrada'),link('cashEntry',-1,'Saída','soft'))+
+   line('O caixa considera valores recebidos ou pagos. Ele fica separado do saldo pessoal do Nico.'))+
+   panel('Vendas a receber',Desk.value(money(pending().reduce((s,x)=>s+x.amount,0)),'Vendas ganhas sem recebimento · todos os meses')+
+    pending().map(x=>row('receipt',state.deals.indexOf(x),x.name,'Confirmar recebimento','<b>'+money(x.amount)+'</b>')).join('')+
+    line('Para uma venda do funil, registre o recebimento aqui uma única vez.'),link('section',0,'Funil','soft'))+
+   '<div class="widePanel">'+panel('Movimentações',a.map(x=>row('cashDetail',entries().indexOf(x),x.name,short(x.date)+' · '+x.category,'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum movimento registrado neste mês.'))+'</div>'
+ }
+ function register(sign,deal){
+  const categories=sign===1?['Vendas','Serviços','Aporte','Outras entradas']:['Fornecedores','Pessoal','Marketing','Impostos','Operação','Outras saídas']
+  const title=deal?'Receber venda':sign===1?'Nova entrada':'Nova saída'
+  form(title,(deal?Desk.value(money(deal.amount),deal.name):field('Descrição','name','','text','required maxlength="64"')+moneyField('Valor em reais','amount')+option('Categoria','category',categories,0))+
+   field('Data do movimento','date',day(),'date','required min="1900-01-01" max="'+day()+'"')+
+   line(deal?'Confirme apenas se o valor integral já entrou no caixa.':'Para uma venda do funil, use Vendas a receber.'),'Registrar',d=>{
+   if(deal&&!pending().includes(deal))return note('Esta venda já foi recebida.')
+   const amount=deal?deal.amount:amountOf(d.amount)
+   if(!amount)return note('Confira o valor.')
+   change(()=>{
+    date=d.date
+    ;(state.cashbook??=[]).push({date:d.date,amount:sign*amount,deal:deal?.id,name:deal?.name||d.name,category:deal?'Venda do funil':categories[d.category]})
+   },'Caixa atualizado')
+  })
+ }
+ on('receivedSale',v=>{
+  const item=entries().find(x=>x.deal===state.deals[v].id)
+  Desk.open(3,'pushState',item.date,Desk.modules[3].tool.tab)
+ })
+ on('cashEntry',v=>register(+v))
+ on('receipt',v=>register(1,state.deals[v]))
+ on('cashDetail',v=>{
+  const x=entries()[v]
+  Desk.remove('Excluir movimentação?',x.name+' · '+money(x.amount)+(x.deal?'. A venda voltará para a lista de valores a receber.':''),()=>entries().splice(+v,1))
+ })
+ Desk.modules[3].before=tab=>tab===Desk.modules[3].tool.tab?Desk.period('period',fmt(date,{month:'long',year:'numeric'})):''
+ Desk.addTool(3,{label:'Caixa',page,totals,pending,match:/\bcaixa\b|vendas a receber|receita da empresa/,describe:()=>{
+  const f=totals(entries().filter(x=>x.date.startsWith(day().slice(0,7))))
+  return 'Caixa da empresa neste mês · entradas de '+money(f.income)+', saídas de '+money(f.out)+' e resultado de '+money(f.net)+'.'
+ }})
 })()

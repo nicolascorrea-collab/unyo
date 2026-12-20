@@ -4,6 +4,23 @@ const Desk=(()=>{
  const titles=['Saúde','Finanças','Produtividade','Negócios','Estudos','Lazer','Meu plano']
  const themes=['#036853','#204eb8','#a13a11','#6535be','#af225a','#875100','#5634b5']
  const modules=[],actions=new Map()
+ const symbols=[
+  ['heart','book','chart','date','activity'],['chart','list','date','wallet','credit'],
+  ['date','list','clock','folder'],['funnel','team','chart','wallet'],
+  ['date','book','stack','circle','quiz'],['sun','pin','team','arrows'],
+  ['home','date','list','chart']
+ ]
+ function addTool(i,tool){
+  const m=modules[i]
+  m.tool=tool
+  tool.tab=m.tabs.push(tool.label)-1
+ }
+ function nav(m,i){
+  return '<div class="subnav" aria-label="Ferramentas">'+m.tabs.map((t,j)=>{
+   const label=({ 'Visão geral':'Resumo',Orçamento:'Limites' })[t]||t
+   return '<button type="button" data-act="section" data-v="'+j+'" aria-label="'+esc(t===label?t:label+' · '+t)+'" aria-pressed="'+(j===tab)+'" class="'+(j===tab?'active':'')+'">'+icon(symbols[i][j],19)+esc(label)+'</button>'
+  }).join('')+'</div>'
+ }
  let current=-1,tab=0
  const register=(i,engine)=>{modules[i]=engine}
  const on=(action,handler)=>actions.set(action,handler)
@@ -61,6 +78,10 @@ const Desk=(()=>{
   $('.subnav .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
  }
  on('section',v=>select(+v))
+ on('tool',v=>{
+  const i=+v
+  if(modules[i]?.tool)open(i,'pushState',day(),modules[i].tool.tab)
+ })
  function teamPage(){
   if(current===-1)return '<h1>Minha equipe</h1><p>Escolha uma área para ver seus dados e ferramentas.</p><div class="areasGrid">'+order.map(i=>{
    const m=modules[i]
@@ -70,8 +91,8 @@ const Desk=(()=>{
   return '<div class="workspace" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
    '<div class="workNav">'+link('area',-1,icon('left',16)+'Equipe','back')+'<select aria-label="Trocar área" id="swapAgent">'+order.map(n=>'<option value="'+n+'" '+(n===i?'selected':'')+'>'+titles[n]+'</option>').join('')+'</select></div>'+
    '<section class="workHero"><div><b>'+names[i]+(i===3?' · Demo Premium':'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
-   '<div class="subnav">'+m.tabs.map((t,j)=>link('section',j,t,j===tab?'active':'')).join('')+'</div>'+
-   (m.before?.(tab)||'')+'<div class="workGrid">'+m.page(tab)+'</div></div>'
+   nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
+   (m.tool.tab===tab?m.tool.page():m.page(tab))+'</div></div>'
  }
  document.addEventListener('change',e=>{if(e.target.id==='swapAgent')open(+e.target.value)})
  document.addEventListener('click',e=>{
@@ -86,11 +107,15 @@ const Desk=(()=>{
  function interpretArea(text,i){
   const q=plain(text).replace(/^(juno|vivi|nico|lume|sol|pipa|zuri)[, ]+/,'')
   for(const j of new Set([i,...order])){
+   const tool=modules[j].tool
+   if(tool.match.test(q))return [{agent:j,text:tool.describe(),tool:j,ts:Date.now(),local:true}]
+  }
+  for(const j of new Set([i,...order])){
    const answer=modules[j].query?.(q,text)
    if(answer)return answer
   }
  }
- return {select,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
+ return {addTool,select,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
 })()
 Desk.buttons=(...items)=>'<div class="workBtns">'+items.join('')+'</div>'
 Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(title)+'</small><strong>'+esc(number)+'</strong>'+Desk.line(text)+extra+'</div>'
@@ -108,4 +133,26 @@ Desk.art=i=>{
   '<ellipse cx="238" cy="124" rx="195" ry="61" transform="rotate(-24 238 124)"/><ellipse cx="238" cy="124" rx="179" ry="81" transform="rotate(20 238 124)" stroke-dasharray="4 12"/><circle cx="85" cy="184" r="15" fill="#fff"/><circle cx="367" cy="36" r="13" fill="#fff"/>'
  ]
  return '<svg aria-hidden="true" viewBox="0 0 440 235" class="scenery" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+scenes[i]+'</svg>'
+}
+Desk.artStat=(symbol,title,value,hint,extra='')=>'<div class="toolArt">'+icon(symbol,32)+'<small>'+esc(title)+'</small><strong>'+esc(value)+'</strong><p>'+esc(hint)+'</p>'+extra+'</div>'
+Desk.week=d=>{
+ const monday=shift(d,-((new Date(d+'T12:00').getDay()+6)%7))
+ return Array.from({length:7},(_,i)=>shift(monday,i))
+}
+Desk.period=(act,label,canNext=true)=>'<div class="period">'+btn(act,-1,icon('left'),'','Anterior')+Desk.link(act,0,esc(label),'')+
+ '<button type="button" data-act="'+act+'" data-v="1" aria-label="Próximo" '+(canNext?'':'disabled')+'>'+icon('right')+'</button></div>'
+Desk.on('weekShift',v=>{
+ const next=+v?shift(date,7*Number(v)):day()
+ if(next<'1900-01-01'||next>'2200-12-31')return
+ date=next;render(false)
+})
+Desk.weekHeader=(pastOnly=false)=>{
+ const days=Desk.week(date)
+ const label=days[0].slice(0,7)===days[6].slice(0,7)?String(+days[0].slice(-2))+' a '+fmt(days[6],{dateStyle:'medium'}):fmt(days[0],{dateStyle:'short'}).slice(0,5)+' – '+fmt(days[6],{dateStyle:'short'})
+ return Desk.period('weekShift',label,!pastOnly||days[6]<day())
+}
+Desk.taskRow=(t,act='schedule')=>{
+ const i=state.tasks.indexOf(t)
+ return '<div class="toolTask"><button class="taskCheck" data-act="finishTask" data-v="'+i+'" aria-pressed="'+!!t.done+'" aria-label="'+esc((t.done?'Reabrir ':'Concluir ')+t.name)+'">'+
+ icon(t.done?'check':'circle',19)+'</button>'+Desk.row(act,i,t.name,[Desk.short(t.date),t.time,t.duration+' min'].filter(Boolean).join(' · '))+'</div>'
 }

@@ -47,6 +47,7 @@ function billForm(i){
 function pay(i){
  const b=projected(date.slice(0,7)).find(x=>x.i===i)
  if(!b)return finance()
+ if(b.cardId)return Desk.run('invoice',state.creditCards.findIndex(c=>c.id===b.cardId))
  modal('Registrar pagamento','<h3>'+esc(b.name)+'</h3><p>Vencimento em '+fmt(b.when,{dateStyle:'short'})+'. Registre apenas pagamentos já realizados.</p><form>'+
  field('Valor pago','amount',(b.amount/100).toFixed(2),'text','inputmode="decimal" required')+
  field('Data do pagamento','date',day(),'date','required max="'+day()+'"')+submit('Confirmar pagamento')+'</form>'+

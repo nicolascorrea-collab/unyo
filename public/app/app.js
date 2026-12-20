@@ -1,5 +1,11 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),main=$('main')
 const paths={
+chart:'M4 19V9M12 19V4M20 19v-6',list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',
+activity:'M2 12h5l3-9 4 18 3-9h5',credit:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
+folder:'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2Z',funnel:'M3 5h18l-7 9v5l-4 2v-7Z',
+stack:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',quiz:'M9 5H5v16h14V5h-4M9 3h6v4H9ZM9 14l2 2 4-5',
+pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
+arrows:'M3 7h17l-4-4M21 17H4l4 4',
 home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',
 team:'M10 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8M3 21v-2q0-5 7-5t7 5v2M17 4q6 4 0 7M19 15q3 1 3 6',
 chat:'M21 11a9 8 0 0 1-12 8L3 21l1-6a9 8 0 1 1 17-4Z',
@@ -158,6 +164,7 @@ function update(msg){if(save()){if(view!==1&&location.hash)Desk.leave();dlg.clos
 function edit(kind,id,message,fromDay){
  const draft=message?.draft, origin=talk
  let h=kind==='habits',f=kind==='money',list=state[kind],obj=list[id],title=h?'hábito':f?'lançamento':'tarefa'
+ if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field('Descrição','name',initial?.name||'','text','required maxlength="64" autofocus')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
@@ -174,6 +181,8 @@ function edit(kind,id,message,fromDay){
   x.date=d.date
  }
  if(kind==='tasks'){
+  if(x.project&&x.date>state.projects.find(p=>p.id===x.project)?.date)return note('Confira a data de entrega do projeto.')
+  if(x.time&&+x.time.slice(0,2)*60+ +x.time.slice(3)+(x.duration||30)>1440)return note('O bloco precisa terminar no mesmo dia.')
   if(x.trip&&x.date<state.outings.find(p=>p.id===x.trip)?.date)return note('A parada não pode vir antes do roteiro.')
   if(x.time&&Desk.modules[2].busy(x.date,x.time,x.duration||30,obj)&&(!obj||x.time!==obj.time||x.date!==obj.date))return note('Já existe uma tarefa neste horário.')
   Desk.syncLink(x)
@@ -272,6 +281,12 @@ function interpret(message){
   return answer(2,label+' · '+(pending.map(x=>[x.time,x.name].filter(Boolean).join(' ')).join(' • ')||'Nenhuma tarefa pendente.'))
  }
  const clean=s=>s.replace(/\b(?:hoje|ontem|(?:depois de )?amanh[ãa])(?=\s|$)/ig,'').trim().replace(/^(?:com|no|na|de|em|para|por)\s+/i,'').replace(/\s+/g,' ')
+ // Avoid posting a credit purchase or business receipt directly to personal cash.
+ const subject=Desk.plain(text)
+ if(/^(gastei|paguei|recebi|ganhei|despesa|receita)\b/.test(subject)){
+  if(/\b(credito|fatura|parcelad[oa]|cartao de credito)\b/.test(subject))return [{agent:1,tool:1,local:true,ts:Date.now(),text:'Confira o cartão e registre a compra ou o pagamento da fatura. Assim você evita lançar o mesmo valor duas vezes.'}]
+  if(/\b(da empresa|pela empresa|no caixa da empresa)\b/.test(subject))return [{agent:3,tool:3,local:true,ts:Date.now(),text:'Vamos revisar essa movimentação no caixa da empresa, separado do seu saldo pessoal.'}]
+ }
  const cost=text.match(/^(gastei|paguei|recebi|ganhei|despesa|receita)\s*:?\s*(?:r\$\s*)?([\d.,]+)(?:\s*reais)?(?:\s+(.+))?$/i)
  if(cost){
   const income=/^(recebi|ganhei|receita)$/i.test(cost[1])
@@ -366,7 +381,8 @@ function summaryHTML(d){
  const total=amounts.reduce((sum,n)=>sum+n,0)
  const funds='<section class="dailyBlock cash">'+btn('dayFunds',0,agent(1,'Saldo')+'<strong>'+money(balance(d))+'</strong>'+icon('right',18),'dailyTitle')+
   '<div class="dailyNet">'+(amounts.length?'Movimento do dia · '+(total>0?'+':'')+money(total):'Sem lançamentos no dia')+'</div></section>'
- return head+'<div class="dailyLead" role="status">'+lead+'</div>'+group(false,list,completed)+group(true,h,k)+funds
+ return head+'<div class="dailyLead" role="status">'+lead+'</div>'+group(false,list,completed)+group(true,h,k)+funds+
+  btn('weeklyReport',d,icon('chart')+'Balanço da semana'+icon('right',16),'soft wide')
 }
 function toggleRoutine(kind,index,d){
  const item=state[kind+'s'][index]
@@ -397,7 +413,7 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
- modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios')+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios')+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
@@ -411,7 +427,7 @@ function messages(){
  const log=state.logs[talk]||[],area=$('.history')
  area.innerHTML='<div class="bubble">'+greetings[talk]+'</div>'+log.map(({agent,text})=>agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+'</div>').join('')
  const last=log.at(-1)
- $('#suggest').innerHTML=last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
+ $('#suggest').innerHTML=last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }
 function send(s){
