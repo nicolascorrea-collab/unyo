@@ -25,25 +25,9 @@ function projected(month){
   return state.money.some(x=>x.ref===ref)?[]:[{...b,i,when,ref}]
  }).sort((a,b)=>a.when.localeCompare(b.when))
 }
-function finance(month=date.slice(0,7),filter=''){
- const transactions=state.money.filter(x=>x.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date))
- const gains=transactions.filter(x=>x.amount>0).reduce((n,x)=>n+x.amount,0)
- const expenses=transactions.filter(x=>x.amount<0)
- const spent=-expenses.reduce((n,x)=>n+x.amount,0)
- const bills=projected(month)
- const pendingCost=bills.reduce((n,b)=>n+b.amount,0)
- const totals=categories.map(c=>-expenses.filter(x=>(x.category||category(x.name))===c).reduce((n,x)=>n+x.amount,0))
- const monthName=fmt(month+'-01',{month:'long',year:'numeric'})
- const rows=transactions.filter(x=>!filter||x.amount<0&&(x.category||category(x.name))===filter)
- modal('Finanças','<div class="dailyDate">'+btn('month',-1,icon('left'),'','Mês anterior')+btn('month',0,monthName)+btn('month',1,icon('right'),'','Próximo mês')+'</div>'+
- '<div class="ledger"><small>Saldo até '+fmt(date,{dateStyle:'short'})+'</small><strong>'+money(balance(date))+'</strong><div>Entradas '+money(gains)+' · Saídas '+money(spent)+'</div></div>'+
- btn('editM',-1,icon('plus')+'Novo lançamento','primary wide')+btn('bill',-1,icon('date')+'Despesa fixa mensal','link wide')+
- '<h3>A pagar · '+money(pendingCost)+'</h3>'+
- (bills.map(b=>btn('pay',b.i,'<span>'+esc(b.name)+'<small>'+fmt(b.when,{day:'numeric',month:'short'})+' · '+esc(b.category)+(b.repeat?' · Mensal':'')+'</small></span><b>'+money(b.amount)+'</b>','transaction')).join('')||'<small>Nada previsto neste mês.</small>')+
- ((state.bills||[]).some(b=>b.repeat&&!b.stop)?btn('manage',0,'Gerenciar contas fixas','wide link'):'')+
- (spent?'<h3>Gastos por categoria</h3>'+totals.map((n,i)=>n?btn('filter',i,'<span>'+categories[i]+'</span><b>'+money(n)+'</b><i style="width:'+n/spent*100+'%"></i>','expenseBar'):'').join(''):'')+
- '<h3>Extrato · '+(filter||'Mês')+'</h3>'+(filter?btn('filter',-1,'Limpar filtro','link'):'')+
- (rows.map(x=>btn('editM',state.money.indexOf(x),'<span>'+esc(x.name)+'<small>'+fmt(x.date,{dateStyle:'short'})+' · '+(x.amount>0?'Receita':esc(x.category||category(x.name)))+'</small></span><b>'+money(x.amount)+'</b>','transaction')).join('')||'<small>Sem lançamentos.</small>'))
+function finance(section=0){
+ if(view===1&&Desk.index===1){dlg.close();render(false);return}
+ Desk.open(1,'pushState',date,section)
 }
 function billForm(i){
  const b=state.bills?.[i]
@@ -74,15 +58,9 @@ function pay(i){
   date=d.date;save();render(false);finance()
  })
 }
-function health(){
- const visits=state.tasks.filter(x=>x.visit).sort((a,b)=>a.date.localeCompare(b.date))
- modal('Saúde e bem-estar','<div class="ledger wellness">'+face(0,61)+'<strong>Vivi</strong>Hábitos e consultas</div>'+
- btn('chat',0,icon('chat')+'Conversar com Vivi','primary wide')+btn('visit',0,icon('plus')+'Planejar consulta','wide link')+
- '<h3>Consultas planejadas</h3>'+(visits.map(x=>btn('jump',x.date,'<span>'+esc(x.name)+'<small>'+fmt(x.date,{dateStyle:'medium'})+' · '+esc(x.time)+'</small></span>'+icon(x.done?'check':'right'),'transaction')).join('')||'<small>Ainda não há consultas.</small>')+
- '<h3>Hábitos de hoje</h3>'+state.habits.map(x=>'<div class="transaction">'+esc(x.name)+icon(x.days.includes(day())?'check':'clock')+'</div>').join('')+btn('editH',-1,'Criar hábito','link wide'))
-}
 function careRequest(s){
- if(!/torci|torção|machuquei|lesionei|quebrei|dor (?:no|na|de)|dói|doendo|desloquei|fratura|planejar consulta/i.test(s))return
+ if(/^planejar consulta[.!?]?$/i.test(s))return [{agent:0,text:'Escolha o horário e, se quiser, adicione uma previsão de custo ao seu planejamento.',local:true,visit:true,ts:Date.now()}]
+ if(!/\b(?:dor forte|dor intensa|falta de ar|dormência|não consigo mexer|mão fria|torci|torção|machuquei|lesionei|quebrei|dor (?:no|na|de)|dói|doendo|desloquei|fratura)/i.test(s))return
  const reply=(agent,text)=>({agent,text,local:true,ts:Date.now()})
  const warning='Se houver dor intensa, deformidade, dormência, mão fria ou pálida, dificuldade de mexer ou ferida aberta, procure urgência agora. Em emergência, ligue 192 no Brasil.'
  if(/deform|dor (forte|intensa)|dor no peito|falta de ar|dormência|não consigo mexer|fratura|quebrei|sangr|mão fria/i.test(s))
@@ -99,7 +77,7 @@ function visit(){
  '<small>Cria uma tarefa e uma previsão em Saúde. Não agenda com a clínica nem desconta o saldo.</small>'+submit('Adicionar à rotina')+'</form>',d=>{
   const amount=amountOf(d.amount)
   if(d.amount&&!amount)return note('Confira o valor ou deixe vazio.')
-  if(state.tasks.some(x=>x.visit&&x.date===d.date&&x.time===d.time))return note('Já existe uma consulta nesse horário.')
+  if(Desk.modules[2].busy(d.date,d.time))return note('O Lume encontrou outro compromisso nesse horário.')
   const id=crypto.randomUUID()
   state.tasks.push({name:d.name,date:d.date,time:d.time,done:false,agent:0,visit:id})
   if(amount)(state.bills??=[]).push({id,amount,date:d.date,name:d.name,category:'Saúde'})
@@ -109,7 +87,7 @@ function visit(){
 
 const shortcuts=['Saúde e consultas','Abrir finanças','Organizar meu dia','Calcular ponto de equilíbrio','Montar plano de estudos','Planejar um passeio','']
 function specialize(i){
- if(i===0)return health()
+ if(i===0)return Desk.open(0)
  if(i===1)return finance()
  if(i===2)return chat(6,day())
  if(i===3)return business()
@@ -130,7 +108,7 @@ function study(){
  modal('Plano de estudos','<form>'+field('Matéria','name','','text','required maxlength="30"')+field('Dia da prova','exam','','date','required min="'+shift(day(),1)+'"')+
  field('Minutos por sessão','minutes','25','number','required min="5" max="180"')+submit('Prévia do plano')+'</form>',d=>{
   const slots=[['Revisar conceitos',7],['Resolver exercícios',3],['Revisar erros',1]].map(([action,before])=>({
-    name:action+' · '+d.name+' · '+d.minutes+' min',date:shift(d.exam,-before),agent:4,time:'',done:false
+    name:action+' · '+d.name+' · '+d.minutes+' min',duration:+d.minutes,date:shift(d.exam,-before),agent:4,time:'',done:false
   })).filter(x=>x.date>=day())
   modal('Revisões da Pipa',slots.map(x=>'<p>'+fmt(x.date,{dateStyle:'short'})+' · '+esc(x.name)+'</p>').join('')+'<form>'+submit('Adicionar à rotina')+'</form>',()=>{
    for(const x of slots)if(!state.tasks.some(t=>t.date===x.date&&t.name===x.name))state.tasks.push(x)

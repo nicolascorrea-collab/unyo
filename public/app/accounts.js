@@ -51,13 +51,13 @@ function access(mode='login'){
      if(d.focus==='Criar uma rotina de leitura')d.state.habits.push({name:'Ler 10 minutos',days:[]})
      else if(d.focus)d.state.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
     }
-    try{enter(await request(mode,d))}
+    try{enter(await request(mode,d));if(location.hash)Desk.restore()}
     catch(e){button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha ou código.',409:'E-mail já cadastrado. Tente entrar.',400:'Verifique os campos.',429:'Aguarde um minuto e tente novamente.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
 }
 async function signOut(){
  if(pending)return syncNow()
- try{await request('logout');location.reload()}catch{note('Reconecte para sair com segurança.')}
+ try{await request('logout');Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
 }
 async function boot(){
  try{enter(await request('session'))}

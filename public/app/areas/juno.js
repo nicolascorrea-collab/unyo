@@ -1,0 +1,123 @@
+// A forecast belongs to one routine item. A recorded payment remains in the ledger.
+Desk.attachBill=(t,amount,category)=>{
+ t.forecast=crypto.randomUUID()
+ ;(state.bills??=[]).push({id:t.forecast,date:t.date,name:t.name,amount,category})
+}
+Desk.syncLink=t=>{
+ const id=t.visit||t.forecast
+ if(id){
+  const bill=state.bills?.find(b=>b.id===id)
+  if(bill&&!state.money.some(m=>m.ref?.startsWith(id+':')))Object.assign(bill,{date:t.date,name:t.name})
+ }
+ if(t.deal){
+  const d=state.deals.find(x=>x.id===t.deal)
+  if(d)Object.assign(d,{next:t.date,time:t.time})
+ }
+}
+Desk.unlink=t=>{
+ if(t.visit||t.forecast)state.bills=state.bills?.filter(b=>b.id!==(t.visit||t.forecast))
+ if(t.deal){
+  const d=state.deals.find(x=>x.id===t.deal)
+  if(d){d.next='';d.time=''}
+ }
+}
+;(()=>{
+ const {modules,on,link,banner,panel,line,short,stats,change,row,buttons,response}=Desk
+ function timeline(){
+  const today=day(),events=[]
+  for(let j=0;j<7;j++){
+   const d=shift(today,j)
+   const list=tasks(d).filter(x=>!x.done)
+   for(const t of list)events.push({agent:t.agent,date:d,label:t.name,time:t.time,action:'jump',v:d})
+   for(const b of projected(d.slice(0,7)).filter(b=>b.when===d))
+    events.push({agent:1,date:d,label:b.name+' · '+money(b.amount),time:'A pagar',action:'viewBill',v:b.i})
+  }
+  return events
+ }
+ on('viewBill',i=>{
+  const b=timeline().find(x=>x.action==='viewBill'&&x.v===+i)
+  if(!b)return
+  date=b.date;pay(+i)
+ })
+ function summary(){
+  const n=modules[2].pendingTasks().length
+  return n?n+' tarefas em aberto até hoje':'Veja o que a equipe separou para você'
+ }
+ function insights(){
+  const finance=modules[1].finances(day().slice(0,7))
+  const cards=modules[4].due().length
+  const arr=[]
+  const add=(i,text)=>arr.push(link('area',i,face(i,40)+'<span><b>'+names[i]+'</b><small>'+esc(text)+'</small></span>'+icon('right',16),'workRow recap'))
+  if(cards)add(4,cards+' cartões para revisar')
+  const alert=modules[1].alerts(finance)[0]
+  if(alert||finance.pending)add(1,alert||money(finance.pending)+' a pagar neste mês')
+  const visit=modules[0].visits().find(x=>!x.done&&x.date>=day())
+  if(visit)add(0,'Consulta em '+short(visit.date)+' · '+visit.time)
+  else if(state.habits.length>habits(day()))add(0,(state.habits.length-habits(day()))+' hábitos para concluir')
+  const returns=modules[3].active().filter(x=>x.next&&x.next<=day()&&state.tasks.some(t=>t.deal===x.id&&!t.done))
+  if(returns.length)add(3,returns.length+' retornos pendentes')
+  for(const trip of modules[5].plans()){
+   if(modules[5].totals(trip).remaining<0)add(5,'O roteiro '+trip.name+' passou do orçamento.')
+  }
+  const urgent=modules[2].pendingTasks()[0]
+  if(urgent)add(2,'Próxima prioridade · '+urgent.name)
+  return arr.join('')||line('Nada pendente por aqui. Crie um plano com sua equipe.')
+ }
+ function page(tab){
+  const plans=panel('Planejar em equipe',[
+   ['visit','Planejar consulta','Vivi, Lume e Nico · horário e custo'],
+   ['goalForm','Juntar dinheiro','Nico e Lume · meta e parcelas'],
+   ['exam','Estudar para prova','Pipa e Lume · revisões na rotina'],
+   ['startTrip','Organizar passeio','Sol, Nico e Lume · paradas e custos'],
+   ['deal','Acompanhar venda','Zuri e Lume · retorno ao cliente']
+  ].map(([a,title,hint])=>row(a,-1,title,hint)).join(''))
+  if(tab===2)return plans+panel('Abrir uma área',[0,1,2,3,4,5].map(i=>Desk.launch(i)).join(''))
+  if(tab===1){
+   const events=timeline()
+   return '<div class="widePanel">'+panel('Próximos 7 dias',events.map(x=>link(x.action,x.v,face(x.agent,36)+'<span>'+esc(x.label)+'<small>'+short(x.date)+' · '+esc(x.time||'Sem horário')+'</small></span>'+icon('right'),'workRow recap')).join('')||line('Nenhuma tarefa ou conta nos próximos dias.'))+'</div>'
+  }
+  const tasksToday=tasks(day()),done=tasksToday.filter(x=>x.done).length,free=modules[2].suggest(day())
+  const ring=(n,total,label,color)=>'<div class="junoRing"><div style="--angle:'+(total?n/total*360:0)+'deg;--arc:'+color+'">'+n+'/'+total+'</div><small>'+label+'</small></div>'
+  const rings='<div class="junoRings">'+ring(done,tasksToday.length,'Tarefas','#ff762e')+ring(habits(day()),state.habits.length,'Hábitos','#00b58a')+'</div>'
+  return panel('Hoje',rings+banner('Primeiro horário livre para 30 min',free||'Sem horário','Entre 8h e 20h, segundo sua rotina.')+
+
+   buttons(link('todayBrief',0,'Meu resumo'),link('autoPlan','','Distribuir tarefas','soft')))+panel('Recados da equipe',insights())+plans
+ }
+ on('todayBrief',()=>chat(6,day()))
+ on('startTrip',()=>{Desk.open(5);Desk.run('trip','-1')})
+ function schedule(){
+  const moves=[],skipped=[]
+  for(const t of modules[2].pendingTasks().filter(t=>!t.time)){
+   let slot
+   const duration=t.duration||30
+   for(let j=0;j<7&&!slot;j++){
+    const d=shift(day(),j)
+    const now=new Date()
+    const start=j?480:Math.max(480,Math.ceil((now.getHours()*60+now.getMinutes())/15)*15)
+    for(let n=start;n+duration<=1200;n+=15){
+     const time=pad(Math.floor(n/60))+':'+pad(n%60)
+     if(!modules[2].busy(d,time,duration,t)&&!moves.some(m=>m.date===d&&m.n<n+duration&&n<m.n+m.duration)){
+      slot={n,time,duration,t,date:d};break
+     }
+    }
+   }
+   if(slot)moves.push(slot);else skipped.push(t)
+  }
+  return {moves,skipped}
+ }
+ on('autoPlan',()=>{
+  const {moves,skipped}=schedule()
+  if(!moves.length)return note(skipped.length?'Sem espaço nos próximos 7 dias.':'Não há tarefas pendentes sem horário até hoje.')
+  Desk.form('Plano de Juno e Lume',line('Tarefas até hoje, por prioridade. Desmarque o que não deseja mover. Sem duração informada, usamos 30 min.')+moves.map((m,i)=>Desk.check('item'+i,short(m.date)+' · '+m.time+' · '+m.t.name,true)).join('')+
+   (skipped.length?line(skipped.length+' sem horário disponível.'):''),
+   'Aplicar horários',d=>{
+    if(!Object.keys(d).length)return note('Escolha ao menos uma tarefa.')
+    change(()=>{
+     moves.forEach((m,i)=>{
+      if(d['item'+i]){Object.assign(m.t,{date:m.date,time:m.time});Desk.syncLink(m.t)}
+     })
+    },'Rotina organizada')
+   })
+ })
+ Desk.register(6,{tabs:['Hoje','Semana','Planos'],summary,page,schedule,query:q=>/organizar (o |meu )?dia|planejar meu dia|o que tenho essa semana/.test(q)?response(6,summary()+'. Posso sugerir horários com o Lume.'):null})
+})()

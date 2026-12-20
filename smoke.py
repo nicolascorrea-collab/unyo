@@ -11,7 +11,7 @@ with sync_playwright() as p:
  def synced():t.wait_for_function('!pending && !writing')
  email=uuid.uuid4().hex+'@example.org'
  pw=uuid.uuid4().hex
- t.goto('http://localhost:3010/app/')
+ t.goto('http://localhost:3010/app/#financas')
  def register(mail):
   t.wait_for_selector('[data-v=register]')
   t.tap('[data-v=register]');fill('email',mail);fill('name','Bia');fill('password',pw);save()
@@ -19,19 +19,21 @@ with sync_playwright() as p:
  code=register(email)
  print('registered')
  assert t.evaluate('dueDate("2028-01-31","2028-02")')=='2028-02-29'
- hit('finance');hit('bill');fill('name','Aluguel');fill('amount','1500');save()
+ assert t.inner_text('main h1')=='Finanças'
+ hit('bill');fill('name','Aluguel');fill('amount','1500');save()
  hit('pay');save();synced()
  assert t.evaluate('state.money.length===1&&projected(date.slice(0,7)).length===0')
- hit('close');hit('health');hit('chat')
+ t.tap('#logo');t.tap('.toolbox [data-v="0"]');hit('chat')
  fill('name','Acho que torci o braço');save()
  t.wait_for_selector('[data-act=visit]');t.screenshot(path='/tmp/care.png')
  hit('visit');fill('time','16:00');fill('amount','180');save();synced()
  assert t.evaluate('state.tasks.length===1 && state.money.length===1 && state.bills.length===2')
- t.reload();t.wait_for_selector('.toolbox');hit('finance')
+ t.reload();t.wait_for_selector('.toolbox');t.tap('.toolbox [data-v="1"]');t.tap('[data-act=section][data-v="2"]')
  t.screenshot(path='/tmp/finance.png')
- print(t.inner_text('dialog'))
- assert 'Moradia' in t.inner_text('dialog') and 'Consulta médica' in t.inner_text('dialog')
- hit('close');hit('profile');hit('logout')
+ assert 'Consulta médica' in t.inner_text('.workspace')
+ t.tap('[data-act=section][data-v="1"]')
+ assert 'Moradia' in t.inner_text('.workspace')
+ hit('profile');hit('logout')
  register('other'+email)
  assert t.evaluate('state.tasks.length===0 && !state.money.length')
  hit('profile');hit('logout')

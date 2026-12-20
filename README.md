@@ -15,3 +15,9 @@ O Juno coordena regras locais e o resumo. A Vivi organiza consultas e hábitos, 
 ## Testes
 
 Instale Playwright para Python e Chromium em /usr/bin/chromium. Inicie uma instância separada com `PORT=3010 UNYO_PRIVATE=/tmp/unyo-test python server.py`. Em outro terminal execute `python smoke.py`. O teste cria contas fictícias. Não aponte para o banco de uso normal.
+
+## Áreas individuais
+
+Consulte [o estudo de referências e o guia das sete áreas](AGENTES.md). Os módulos ficam em `public/app/areas/`. Abra `/app/#equipe` para entrar pelo catálogo ou use os atalhos `#financas`, `#saude`, `#estudos`, `#produtividade`, `#negocios`, `#lazer` e `#juno`. Os arquivos de estudo são locais. O texto digital é extraído com [PDF.js 5.4.624](https://www.npmjs.com/package/pdfjs-dist/v/5.4.624), sob [Apache 2.0](public/app/vendor/pdfjs/LICENSE). A biblioteca não envia anexos ao Crossref.
+
+Para verificar as áreas rode `python area_test.py` com o servidor de testes na porta 3010. Para checar o layout móvel use `UNYO_TEST_URL=http://localhost:3010/app/ python mobile_test.py`. Não inclua os arquivos de uso pessoal ou as bases de testes nos commits.
