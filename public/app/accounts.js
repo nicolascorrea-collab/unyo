@@ -1,8 +1,50 @@
+// Contas pela Supabase (Auth + tabela public.states protegida por RLS).
 let user=null,revision=0,pending=false,writing=false,conflict=false
-async function request(action,data={}){
- const r=await fetch('./api/'+action,{method:'POST',headers:{'X-Unyo':'1','Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(12000)})
+const sessionKey='unyo.supabase.session',draftKey='unyo.supabase.draft'
+let session=null
+try{session=JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{}
+let returning=null
+// Links de confirmação e de redefinição de senha voltam com o token no hash.
+if(/[#&](access_token|error)=/.test(location.hash)){
+ const p=new URLSearchParams(location.hash.slice(1))
+ if(p.get('access_token'))keep({access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),expires_at:Number(p.get('expires_at'))||Math.floor(Date.now()/1000)+Number(p.get('expires_in')||3600)})
+ returning=p.get('error')?'error':p.get('type')
+ history.replaceState(null,'',location.pathname+location.search)
+}
+function keep(s){session=s;try{s?localStorage.setItem(sessionKey,JSON.stringify(s)):localStorage.removeItem(sessionKey)}catch{}}
+const here=()=>location.origin+location.pathname
+async function call(path,{method='POST',body,auth=true,timeout=12000}={}){
+ if(auth&&!session)throw 401
+ if(auth&&session.expires_at-60<Date.now()/1000)await refresh()
+ const headers={apikey:SUPABASE_KEY,'Content-Type':'application/json'}
+ if(auth)headers.Authorization='Bearer '+session.access_token
+ const r=await fetch(SUPABASE_URL+path,{method,headers,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(timeout)})
+ const text=await r.text(),data=text?JSON.parse(text):null
+ if(!r.ok){
+  if(data?.code==='40001')throw 409
+  if(data?.error_code==='user_already_exists')throw 409
+  if(data?.error_code==='email_not_confirmed')throw 'confirm'
+  if(data?.error_code==='weak_password')throw 'weak'
+  if(r.status===401||data?.error_code==='invalid_credentials'||data?.error==='invalid_grant')throw 401
+  throw r.status
+ }
+ return data
+}
+async function refresh(){
+ const r=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:session.refresh_token}),signal:AbortSignal.timeout(12000)})
+ if(r.status===400||r.status===401){keep(null);throw 401}
  if(!r.ok)throw r.status
- return r.json()
+ keep(await r.json())
+}
+async function load(){
+ const me=await call('/auth/v1/user',{method:'GET'})
+ const rows=await call('/rest/v1/states?select=payload,rev&user_id=eq.'+me.id,{method:'GET'})
+ let data,draft=null
+ try{draft=JSON.parse(localStorage.getItem(draftKey)||'null')}catch{}
+ if(rows.length)data={state:rows[0].payload,rev:rows[0].rev}
+ else data={state:draft?.email===me.email?draft.state:fresh((me.user_metadata?.name||'').slice(0,16)||'Você'),rev:0,first:true}
+ try{localStorage.removeItem(draftKey)}catch{}
+ return {id:me.id,email:me.email,...data}
 }
 function syncStatus(){
  const b=$('#sync')
@@ -13,8 +55,7 @@ async function flush(){
  writing=true;syncStatus()
  const copy=JSON.stringify(state)
  try{
-  await request('save',{id:user.id,rev:revision,state})
-  revision++
+  revision=await call('/rest/v1/rpc/save_state',{body:{p_rev:revision,p_state:state}})
   pending=copy!==JSON.stringify(state)
  }catch(e){
   conflict=[401,403,409].includes(e)
@@ -31,37 +72,58 @@ function syncNow(){
 function enter(data){
  user={id:data.id,email:data.email};revision=data.rev
  state=data.state;view=0;date=day();dlg.close();render()
- if(data.code)modal('Código de recuperação','<p>Guarde este código em um lugar seguro. Ele substitui o e-mail de recuperação nesta versão e só aparece uma vez.</p><code class="backup">'+esc(data.code)+'</code>'+btn('close',0,'Guardei meu código','primary wide'))
+ if(data.first){pending=true;flush()}
 }
 function access(mode='login'){
  const reg=mode==='register',reset=mode==='recover'
  modal(reg?'Criar conta':reset?'Recuperar acesso':'Entrar na Unyo',
-  '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>Versão de teste em servidor temporário. Use dados fictícios e uma senha exclusiva.</p><form>'+
+  '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>'+(reset?'Enviaremos um link para você criar uma nova senha.':'Versão de teste. Use dados fictícios e uma senha exclusiva.')+'</p><form>'+
   (reg?field('Como quer ser chamado?','name','','text','required maxlength="16" autocomplete="given-name"')+
   '<label>Por onde começar?<select name="focus"><option value="">Escolher depois</option><option>Organizar meus gastos</option><option>Criar uma rotina de leitura</option><option>Planejar o dia</option></select></label>':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+
-  (reset?field('Código de recuperação','code','','text','required autocapitalize="none"'):'')+
-  field(reset?'Nova senha':'Senha','password','','password','required minlength="10" maxlength="256" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"')+
-  '<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Redefinir senha':'Entrar')+'</form>'+
+  (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"'))+
+  '<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
   (mode==='login'?btn('access','register','Criar conta','wide link')+btn('access','recover','Esqueci minha senha','wide link'):btn('access','login','Já tenho conta','wide link')),async d=>{
     const form=$('#inside form'),button=form.querySelector('button'),error=$('#authError')
     button.disabled=true;error.textContent='Aguarde…'
-    if(reg){
-     d.state=fresh(d.name.trim())
-     if(d.focus==='Criar uma rotina de leitura')d.state.habits.push({name:'Ler 10 minutos',days:[]})
-     else if(d.focus)d.state.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
-    }
-    try{enter(await request(mode,d));if(location.hash)Desk.restore()}
-    catch(e){button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha ou código.',409:'E-mail já cadastrado. Tente entrar.',400:'Verifique os campos.',429:'Aguarde um minuto e tente novamente.'})[e]||'Servidor indisponível. Confira a conexão.'}
+    const email=d.email.trim().toLowerCase()
+    try{
+     if(reset){
+      await call('/auth/v1/recover?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email}})
+      return modal('Confira seu e-mail','<p>Se houver uma conta com '+esc(email)+', você vai receber um link para criar uma nova senha. Abra o link neste aparelho.</p>')
+     }
+     if(reg){
+      const st=fresh(d.name.trim())
+      if(d.focus==='Criar uma rotina de leitura')st.habits.push({name:'Ler 10 minutos',days:[]})
+      else if(d.focus)st.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
+      try{localStorage.setItem(draftKey,JSON.stringify({email,state:st}))}catch{}
+      const r=await call('/auth/v1/signup?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email,password:d.password,data:{name:d.name.trim()}}})
+      if(!r.access_token)return modal('Confirme seu e-mail','<p>Enviamos um link para '+esc(email)+'. Abra o link para ativar a conta e entrar. Se não chegar em alguns minutos, confira o spam.</p>')
+      keep(r)
+     }else keep(await call('/auth/v1/token?grant_type=password',{auth:false,body:{email,password:d.password}}))
+     enter(await load());if(location.hash)Desk.restore()
+    }catch(e){button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
+}
+function newPassword(){
+ modal('Nova senha','<p>Escolha a nova senha da sua conta.</p><form>'+field('Nova senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="new-password"')+'<div role="alert" id="authError"></div>'+submit('Salvar senha')+'</form>',async d=>{
+  const button=$('#inside form button'),error=$('#authError')
+  button.disabled=true;error.textContent='Aguarde…'
+  try{await call('/auth/v1/user',{method:'PUT',body:{password:d.password}});await call('/auth/v1/logout?scope=others').catch(()=>{});dlg.close();note('Senha alterada.')}
+  catch(e){button.disabled=false;error.textContent=e==='weak'?'Escolha uma senha mais forte.':e===422?'Use uma senha diferente da anterior.':'Não foi possível salvar. Tente de novo.'}
+ })
 }
 async function signOut(){
  if(pending)return syncNow()
- try{await request('logout');Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
+ try{await call('/auth/v1/logout').catch(e=>{if(e!==401)throw e});keep(null);Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
 }
 async function boot(){
- try{enter(await request('session'))}
- catch{render();if(!localStorage.getItem(key)&&!sessionStorage.guest)welcome()}
+ if(session){
+  try{enter(await load())}
+  catch(e){if(e===401)keep(null);render();if(e!==401)note('Não foi possível carregar a conta. Confira a conexão.')}
+ }else{render();if(returning!=='error'&&!localStorage.getItem(key)&&!sessionStorage.guest)welcome()}
+ if(returning==='recovery'&&user)newPassword()
+ else if(returning==='error')note('Link expirado ou inválido. Peça um novo.')
 }
 function welcome(){
  modal('Boas-vindas à Unyo','<div class="welcome">'+[2,6,0,1].map(i=>face(i,65)).join('')+'</div><p>Organize seus hábitos, sua rotina e suas finanças com a sua equipe.</p>'+btn('access','register','Criar conta','wide primary')+btn('access','login','Entrar','wide link')+btn('guest',0,'Explorar com exemplos','wide link'))

@@ -4,9 +4,9 @@ PWA de teste em português. Python 3.11+ com SQLite e scrypt. Execute `python se
 
 ## Dados e contas
 
-O modo visitante usa o navegador. Uma conta começa sem importar os dados de visitante. O servidor salva o estado por usuário no diretório privado fora da raiz web. Não use dados reais nesta prévia. Não há validação do endereço de e-mail, login social ou envio de e-mail. Guarde o código de recuperação fornecido na criação da conta. A recuperação troca o código e invalida as sessões. O banco armazena dados do aplicativo em claro. Não use para produção sem revisão de segurança, privacidade, LGPD, backups e infraestrutura permanente.
+O app é estático e fica no GitHub Pages (`.github/workflows/pages.yml` publica a pasta `public/` a cada push na `main`). As contas usam a Supabase: login por e-mail e senha, recuperação por link no e-mail e o estado de cada usuário na tabela `public.states`, protegida por RLS para que cada pessoa leia e grave só os próprios dados. A gravação passa pela função `save_state`, que recusa escritas com revisão desatualizada. O endereço do projeto e a chave publicável ficam em `public/app/config.js`.
 
-A sessão dura sete dias. Aguarde “Salvo na conta” antes de sair. Reabra para carregar mudanças de outro dispositivo. Escritas concorrentes desatualizadas são recusadas. As alterações da conta ainda não sincronizadas ficam em memória. Use o modo visitante para testar offline.
+O modo visitante continua usando só o navegador. Não use dados reais nesta prévia. O `server.py` ainda serve os arquivos localmente, mas as contas passam a depender da Supabase.
 
 ## Módulos
 
