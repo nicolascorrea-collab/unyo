@@ -1,275 +1,69 @@
 <!doctype html>
-<html lang="pt-BR"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unyo · Sua vida, uma equipe.</title>
-<meta name="description" content="Assistentes pessoais que trabalham juntos para organizar sua rotina, suas finanças e seus projetos.">
-<meta name="theme-color" content="#f9f8f4">
-<link rel="icon" type="image/png" href="app/192.png"><link rel="apple-touch-icon" href="app/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f9f8f4;--ink:#18181c;--sub:#5d5d66;--line:#e4e3de;--card:#fff;--lilac:#e8e1ff;--gx:0px;--gy:0px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.015em;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-a{color:inherit}.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
-em{font-family:"Instrument Serif","Liberation Serif",Georgia,serif;font-style:italic;font-weight:400;letter-spacing:-.02em}
-h2{font-size:clamp(40px,8vw,64px);line-height:1;margin:0 0 16px;font-weight:740;letter-spacing:-.055em}h2 em{font-size:1.06em}
-.lead{color:var(--sub);font-size:19px;margin:0;max-width:560px}
-.eyebrow{font-size:14px;font-weight:650;color:var(--sub);margin-bottom:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:15px 24px;border-radius:999px;font-weight:650;font-size:17px;text-decoration:none;border:1.5px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;font-family:inherit;transition:transform .15s,background .2s}
-.btn:active{transform:scale(.96)}.btn.ghost{background:#fff;color:var(--ink);border-color:#d6d5d0}.btn.light{background:#fff;color:var(--ink);border-color:#fff}
-/* Rostos: os mesmos movimentos do app (flutuar, pular ao entrar, piscar e seguir o dedo) */
-.face{display:block;flex:none;animation:float var(--t,2.6s) ease-in-out infinite alternate;animation-delay:calc(var(--i,0)*-.71s)}
-.face svg{display:block;width:100%;height:100%;overflow:visible}
-.in .face svg{animation:jump .93s cubic-bezier(.18,.84,.24,1.32) backwards;animation-delay:calc(.05s * var(--i,0))}
-.face g{translate:var(--gx) var(--gy);transition:translate .24s ease-out}
-.face rect:not(:first-child){transform-origin:center;transform-box:fill-box;animation:blink 4.5s infinite;animation-delay:calc(-.37s * var(--i,0))}
-@keyframes float{from{transform:translateY(2%) rotate(-3deg)}to{transform:translateY(var(--bob,-4%)) rotate(var(--lean,4deg))}}
-@keyframes jump{from{transform:translateY(120%) scale(.6)}}
-@keyframes blink{0%,41%,45%,100%{scale:1}43%{scale:1 .1}}
-@keyframes bounce{to{transform:translateY(-7px) scale(.98,1.05) rotate(5deg)}}
-@keyframes enter{from{opacity:0;transform:translateY(24px)}}
-.reveal{opacity:0}.reveal.in{opacity:1;animation:enter .7s cubic-bezier(.22,1,.36,1) backwards}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.reveal{opacity:1}}
-</style></head>
+<meta name="description" content="Conheça os sete assistentes pessoais da Unyo e experimente montar um plano para o seu dia.">
+<link rel="icon" href="marca/vetores/Juno.svg">
+<link rel="stylesheet" href="site.css">
 <body>
-
-<style>
-header{position:sticky;top:0;z-index:20;background:rgba(249,248,244,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.bar{display:flex;align-items:center;justify-content:space-between;height:72px}
-.bar img{height:36px;display:block}.bar nav{display:flex;gap:24px;align-items:center}
-.bar .btn{padding:11px 18px;font-size:15px}.bar a.l{text-decoration:none;color:var(--sub);font-weight:550;font-size:15px}
-@media(max-width:720px){.bar a.l{display:none}}
-</style>
-<header><div class="wrap bar"><a href="#topo" aria-label="Unyo, topo"><img src="app/logo.svg" alt="unyo."></a>
-<nav><a class="l" href="#equipe">Equipe</a><a class="l" href="#demo">Demonstração</a><a class="l" href="#business">Business</a><a class="l" href="#planos">Planos</a>
-<a class="btn" href="app/">Abrir o app <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 12L12 4M5.5 4H12v6.5"/></svg></a></nav></div></header>
-
-<style>
-.hero{text-align:center;padding:56px 0 0;overflow:hidden}
-.hero h1{font-size:clamp(58px,14vw,132px);line-height:.94;margin:0;font-weight:760;letter-spacing:-.065em}
-.hero h1 em{display:block;font-size:1.06em;letter-spacing:-.03em;line-height:1}
-.hero p{max-width:560px;margin:26px auto 0;color:var(--sub);font-size:clamp(18px,3.4vw,22px);line-height:1.4}
-.ctas{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:30px}
-.pile{position:relative;height:clamp(250px,52vw,430px);max-width:720px;margin:36px auto 0}
-.pile .face{position:absolute}
-.spark{position:absolute;fill:var(--ink);animation:twinkle 2.4s ease-in-out infinite alternate}
-@keyframes twinkle{to{transform:scale(.7) rotate(20deg);opacity:.6}}
-.dash{position:absolute;stroke:var(--ink);stroke-width:3;stroke-linecap:round;fill:none}
-</style>
-<section class="hero" id="topo"><div class="wrap">
-<h1 class="reveal">Sua vida,<em>uma equipe.</em></h1>
-<p class="reveal">Assistentes pessoais que trabalham juntos para organizar sua rotina, suas finanças e seus projetos.</p>
-<div class="ctas reveal"><a class="btn" href="app/">Experimentar <svg width="26" height="14" viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1 7h27M22 1l6 6-6 6"/></svg></a>
-<button class="btn ghost" data-film="Equipe"><svg width="16" height="16" viewBox="0 0 18 18"><path d="M3 1.5v15l13-7.5z" fill="currentColor"/></svg>Ver filme</button></div>
-<div class="pile reveal" id="pile" aria-hidden="true">
-<svg class="spark" style="left:1%;top:20%;width:30px" viewBox="0 0 40 40"><path d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="spark" style="right:2%;top:10%;width:34px;animation-delay:-1s" viewBox="0 0 40 40"><path d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="spark" style="left:62%;top:0;width:20px;animation-delay:-.5s" viewBox="0 0 40 40"><path d="M20 0Q22 18 40 20Q22 22 20 40Q18 22 0 20Q18 18 20 0"/></svg>
-<svg class="dash" style="left:28%;top:2%;width:60px;height:60px" viewBox="0 0 60 60"><path d="M30 6l8 18M10 22l18 12M6 44l20 2"/></svg>
-<svg class="dash" style="right:6%;top:30%;width:44px;height:44px" viewBox="0 0 44 44"><path d="M34 8L18 20M36 30L16 34"/></svg>
+<header class="wrap">
+<a class="logo" href="#inicio"><img src="app/logo.svg" alt="Unyo"></a>
+<nav id="menu"><a href="#equipe">Assistentes</a><a href="#demonstracao">Como funciona</a><a href="#planos">Planos</a><a href="#business">Business</a><a href="#duvidas">Dúvidas</a></nav>
+<a class="btn mini" href="app/">Abrir o app <span class="arrow"><svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></span></a>
+<button id="hamb" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M2 8H22M2 16H22"/></svg></button>
+</header>
+<main id="inicio">
+<section class="hero">
+<h1>Sua vida,<br><em>uma equipe.</em></h1>
+<p>Assistentes de IA que trabalham juntos para organizar<br class="desk"> sua rotina, suas finanças e seus projetos.</p>
+<div class="actions"><a class="btn" href="#demonstracao">Experimentar <span class="arrow">→</span></a><button class="btn ghost" id="watch"><i class="play"></i> Ver filme</button></div>
+<div class="cast" id="cast">
+<svg class="decor" viewBox="0 0 1200 320" aria-hidden="true">
+<path d="M77 91Q80 128 109 130Q78 134 77 173Q74 134 45 130Q74 126 77 91M1107 58Q1109 91 1137 93Q1110 96 1107 128Q1104 96 1079 93Q1104 90 1107 58M786 31Q788 51 806 54Q788 56 786 77Q784 56 768 54Q784 51 786 31"/>
+<path fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" d="M420 86l-34 -31M446 65l-13 -36M397 116l-36 -12M1032 162l29 -22M1042 186l35 -7"/>
+</svg>
+</div>
+</section>
+<section id="equipe" class="full">
+<div class="wrap pad"><div class="heading"><h2>Conheça <em>sua equipe.</em></h2><a href="unyo/">Ver os 7 filmes <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></div>
+<div id="choices"></div>
+<div id="profile">
+<div id="art"></div>
+<div class="bio" aria-live="polite"><div id="special"></div><h3 id="name"></h3><p id="description"></p>
+<div class="actions"><button class="btn" id="listen">Ouvir voz</button><button class="btn ghost" id="short"><i class="play"></i> Ver filme</button></div><small id="notice"></small></div>
 </div></div></section>
-
-<style>
-.team{padding:72px 0 80px;background:linear-gradient(var(--bg),var(--lilac) 18%,var(--lilac) 82%,var(--bg))}
-.films{display:inline-flex;gap:6px;align-items:center;font-weight:650;font-size:15px;text-decoration:none;margin-bottom:22px}
-.pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:#fff;border:1.5px solid transparent;font:600 15px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer;transition:transform .15s,border-color .2s}
-.pill .face{width:28px;height:28px}.pill[aria-pressed=true]{border-color:var(--ink)}.pill:active{transform:scale(.95)}
-.stage{background:#fff;border-radius:32px;padding:40px 24px 32px;text-align:center;min-height:430px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.stage .face{width:150px;height:150px}.stage.talk .face{animation:bounce .45s ease-in-out infinite alternate}
-.stage small{display:block;margin-top:18px;font-weight:650;font-size:14px;color:var(--sub)}
-.stage h3{font-size:clamp(44px,9vw,64px);letter-spacing:-.055em;margin:0 0 8px;line-height:1}
-.stage p{max-width:420px;margin:0 auto 22px;color:var(--sub)}.stage .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-.stage .row .btn{padding:12px 20px;font-size:15px}
-.swap{animation:enter .45s cubic-bezier(.22,1,.36,1)}
-</style>
-<section class="team" id="equipe"><div class="wrap">
-<div class="reveal"><h2>Conheça <em>sua equipe.</em></h2>
-<a class="films" href="unyo/">Ver os 7 filmes <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12L12 4M5.5 4H12v6.5"/></svg></a></div>
-<div class="pills reveal" id="pills" role="group" aria-label="Escolha um assistente"></div>
-<div class="stage reveal" id="stage" aria-live="polite"></div>
+<section class="wrap pad grid" id="demonstracao">
+<div><div class="kicker">Demonstração interativa</div><h2>Um pedido.<br><em>Um plano.</em></h2>
+<p>Escolha um objetivo. Juno chama os assistentes e você decide o que entra na sua rotina.</p>
+<div id="goals"></div></div>
+<div class="conversation">
+<div id="chat" aria-live="polite"></div>
+<button class="btn" id="save">Adicionar plano à rotina</button>
+<div id="tasks" hidden><strong id="progress"></strong><div id="items"></div><button id="back">Voltar à conversa</button></div>
 </div></section>
-
-<style>
-.demo{padding:88px 0}
-.demo .grid{display:grid;grid-template-columns:1fr 1.1fr;gap:48px;align-items:start}
-@media(max-width:820px){.demo .grid{grid-template-columns:1fr;gap:26px}}
-.tabs{display:flex;gap:8px;margin-top:24px}
-.tab{padding:10px 16px;border-radius:999px;border:1.5px solid #d6d5d0;background:#fff;font:600 15px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer}
-.tab[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.chat{background:#fff;border:1px solid var(--line);border-radius:30px;padding:22px;display:grid;gap:12px;min-height:390px;align-content:start}
-.me{justify-self:end;background:var(--ink);color:#fff;border-radius:20px 20px 6px 20px;padding:12px 18px;font-weight:550;animation:enter .4s ease-out backwards}
-.msg{display:flex;gap:12px;align-items:flex-start;border-radius:18px;padding:12px 16px;animation:enter .5s cubic-bezier(.22,1,.36,1) backwards}
-.msg .face{width:34px;height:34px}.msg b{display:block;font-size:14px}.msg span{font-size:16px}
-.typing{display:flex;gap:5px;padding:14px 18px;background:#f2f1ee;border-radius:18px;justify-self:start}
-.typing i{width:7px;height:7px;border-radius:50%;background:#9a99a2;animation:bounce .45s ease-in-out infinite alternate}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
-.add{margin-top:6px;width:100%;animation:enter .5s ease-out backwards}.add.done{background:#00845f;border-color:#00845f}
-</style>
-<section class="demo" id="demo"><div class="wrap grid">
-<div class="reveal"><div class="eyebrow">Demonstração interativa</div><h2>Um pedido.<br><em>Um plano.</em></h2>
-<p class="lead">Escolha um objetivo. Juno chama os assistentes e você decide o que entra na rotina.</p>
-<div class="tabs" role="tablist" id="tabs"></div></div>
-<div class="chat reveal" id="chat" aria-live="polite"></div>
-</div></section>
-
-<style>
-.biz{background:#0c0d12;color:#fff;padding:80px 0 70px;overflow:hidden;position:relative}
-.biz::before{content:"";position:absolute;right:-30vw;top:-20vw;width:80vw;height:80vw;border-radius:50%;background:#2a2142;opacity:.7}
-.biz .wrap{position:relative}.biz .lead{color:#c9c6d6}.biz h2 em{color:#bca6ff}
-.brand{display:flex;align-items:center;gap:14px;margin-bottom:22px}.brand img{height:34px;filter:invert(1)}.brand span{border-left:1.5px solid #555;padding-left:14px;font-size:22px;font-weight:600}
-.net{width:100%;max-width:720px;display:block;margin:34px auto 6px}
-.net .link{stroke:#4b4466;stroke-width:1.5;stroke-dasharray:5 6;animation:flow 1.2s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-22}}
-.net .hub{animation:pulse 2.6s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.06)}}
-.net .hub,.net .tiny{transform-box:fill-box;transform-origin:center}
-.net .tiny{animation:float var(--t) ease-in-out infinite alternate}
-.cap{text-align:center;color:#c9c6d6;font-size:15px;margin:0}
-</style>
-<section class="biz" id="business"><div class="wrap">
-<div class="reveal"><div class="brand"><img src="app/logo.svg" alt="unyo."><span>Business</span></div>
+<section id="business"><div class="wrap grid pad">
+<div><div class="bizmark"><img class="neg" src="app/logo.svg" alt="Unyo"> Business</div>
 <h2>Do tamanho<br><em>da sua equipe.</em></h2>
-<p class="lead">Do trabalho individual a uma empresa inteira. No Business, a proposta é que cada pessoa tenha sua família de agentes, com a Zuri incluída.</p>
-<div class="ctas" style="justify-content:flex-start"><a class="btn light" href="#planos">Ver o conceito</a></div></div>
-<svg class="net reveal" id="net" viewBox="0 0 720 420" role="img" aria-label="Três famílias de agentes ligadas entre si"></svg>
-<p class="cap">As famílias conversam entre si para alinhar pedidos, estoque e entregas. Conceito em desenvolvimento.</p>
+<p>Do trabalho individual a uma empresa inteira. No Business, a proposta é que cada pessoa tenha sua família de agentes, com a Zuri incluída.</p><button class="btn" id="bizfilm">Ver os planos</button></div>
+<div><div class="network" id="network"></div><p class="caption">As famílias conversam entre si para alinhar pedidos, estoque e entregas.</p></div>
 </div></section>
-
-<style>
-.plans{padding:88px 0}
-.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px}
-@media(max-width:880px){.tiers{grid-template-columns:1fr}}
-.tier{background:#fff;border:1px solid var(--line);border-radius:30px;padding:28px;display:flex;flex-direction:column;gap:6px}
-.tier .faces{display:flex;margin-bottom:12px}.tier .faces .face{width:54px;height:54px;margin-right:-6px}
-.tier h3{margin:0;font-size:34px;letter-spacing:-.05em}.tier>p{margin:0 0 6px;color:var(--sub)}
-.tier ul{margin:10px 0 22px;padding-left:20px;display:grid;gap:6px}.tier .btn{margin-top:auto;width:100%;padding:13px;font-size:15px}
-.tier.prem{background:var(--lilac);border-color:var(--lilac)}.tier.dark{background:#0c0d12;color:#fff;border-color:#0c0d12}.tier.dark>p{color:#c9c6d6}
-</style>
-<section class="plans" id="planos"><div class="wrap">
-<div class="reveal"><h2>Escolha <em>seu plano.</em></h2><p class="lead">Compare as modalidades previstas. A demonstração é gratuita e não pede cartão.</p></div>
-<div class="tiers">
-<div class="tier reveal"><div class="faces" data-faces="6"></div><h3>Unyo</h3><p>Para organizar o dia.</p>
-<ul><li>Juno e cinco especialistas</li><li>Conversas por texto e voz</li><li>Planos e tarefas na rotina</li></ul>
-<a class="btn" href="app/">Testar o app ↗</a></div>
-<div class="tier prem reveal"><div class="faces" data-faces="3"></div><h3>Premium</h3><p>Para tirar ideias do papel.</p>
-<ul><li>Tudo do Unyo</li><li>Zuri, agente de negócios</li><li>Testes de ideias com clientes</li></ul>
-<a class="btn" href="#equipe" data-pick="3">Conhecer a Zuri ↑</a></div>
-<div class="tier dark reveal"><div class="faces" data-faces="3,6,1"></div><h3>Business</h3><p>Para você e sua equipe.</p>
-<ul><li>Zuri incluída</li><li>Uma família por pessoa</li><li>Colaboração entre famílias</li></ul>
-<a class="btn light" href="#business">Explorar Business ↑</a></div>
-</div></div></section>
-
-<style>
-.faq{padding:60px 0 90px}
-details{border-bottom:1px solid var(--line);padding:20px 0}
-summary{list-style:none;display:flex;justify-content:space-between;gap:16px;font-weight:650;font-size:19px;cursor:pointer}
-summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:24px;line-height:1;transition:transform .25s}
-details[open] summary::after{transform:rotate(45deg)}details p{margin:12px 0 0;color:var(--sub);max-width:640px;animation:enter .35s ease-out}
-footer{background:var(--lilac);padding:40px 0 48px}
-footer .wrap{display:grid;grid-template-columns:1fr auto;gap:28px;align-items:start}
-footer img{height:32px}footer nav{display:grid;grid-template-columns:auto auto;gap:12px 40px;font-weight:600;font-size:15px}footer nav a{text-decoration:none}
-footer small{grid-column:1/-1;color:var(--sub)}
-@media(max-width:600px){footer .wrap{grid-template-columns:1fr}}
-.filmbox{position:fixed;inset:0;z-index:50;background:rgba(10,10,14,.88);display:none;place-items:center;padding:20px}
-.filmbox.on{display:grid;animation:enter .3s ease-out}.filmbox video{max-height:86vh;max-width:100%;border-radius:22px;background:#000}
-.filmbox button{position:absolute;top:16px;right:16px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
-</style>
-<section class="faq"><div class="wrap">
-<h2 class="reveal">Ficou com <em>dúvidas?</em></h2>
-<details open><summary>Já posso usar a Unyo?</summary><p>Sim. O app está em beta por convite, e qualquer pessoa pode <a href="app/">abrir o app</a> e explorar com exemplos, sem conta. Algumas funções ainda são demonstrações e estão em desenvolvimento.</p></details>
-<details><summary>Como funcionam as vozes?</summary><p>Cada assistente tem uma voz própria. Por enquanto são falas gravadas de demonstração. A conversa por voz em tempo real está nos próximos passos.</p></details>
-<details><summary>Onde ficam os meus dados?</summary><p>Sem conta, só no seu navegador. Com conta, em servidores em São Paulo, e só você acessa os seus registros. Em Meu perfil você exporta ou exclui tudo. Veja a <a href="app/privacidade.html">política de privacidade</a>.</p></details>
-<details><summary>Quanto custa a assinatura?</summary><p>Durante o beta, nada. Os preços do Premium e do Business serão anunciados antes do lançamento.</p></details>
-<details><summary>O Business já conecta funcionários?</summary><p>Ainda não. As famílias de agentes que conversam entre si são um conceito em desenvolvimento.</p></details>
+<section id="planos" class="wrap pad"><h2>Escolha <em>seu plano.</em></h2>
+<p>Compare as modalidades previstas. A demonstração é gratuita e não exige cartão.</p>
+<div class="plans">
+<article><img src="marca/vetores/Juno.svg" alt=""><h3>Unyo</h3><p>Para organizar o dia.</p><ul><li>Juno e cinco especialistas</li><li>Conversas por texto e voz</li><li>Planos e tarefas na rotina</li></ul><a href="app/" class="btn">Testar o app <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
+<article><img src="marca/vetores/Zuri.svg" alt=""><h3>Premium</h3><p>Para tirar ideias do papel.</p><ul><li>Tudo do Unyo</li><li>Zuri, agente de negócios</li><li>Testes de ideias com clientes</li></ul><a href="#equipe" id="zuri" class="btn">Conhecer a Zuri <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
+<article><div class="trio" id="trio"></div><h3>Business</h3><p>Para você e sua equipe.</p><ul><li>Zuri incluída</li><li>Uma família por pessoa</li><li>Colaboração entre famílias</li></ul><a href="#business" class="btn">Explorar Business <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
 </div></section>
-<footer><div class="wrap"><img src="app/logo.svg" alt="unyo.">
-<nav><a href="unyo/">Filmes ↗</a><a href="app/">Abrir o app ↗</a><a href="unyo/instagram/Unyo-Instagram.zip" download>Kit de imprensa ↓</a><a href="#topo">Topo ↑</a></nav>
-<small>© 2026 Unyo · Versão beta · <a href="app/privacidade.html">Privacidade</a></small></div></footer>
-<div class="filmbox" id="filmbox" role="dialog" aria-label="Filme"><button aria-label="Fechar">×</button><video playsinline controls preload="none"></video></div>
-
-<script src="app/faces.js"></script>
-<script>
-const names=['Vivi','Nico','Lume','Zuri','Pipa','Sol','Juno']
-const roles=['Saúde e bem-estar','Finanças','Produtividade','Negócios · Premium','Estudos','Lazer','Coordenação']
-const about=['Acolhe sem cobrar. Sugere passos pequenos para cuidar do corpo e da mente, sem diagnósticos.','Dá clareza aos números. Separa gastos reais de previsões e soma o mês com você.','Tira a ideia do papel. Uma prioridade por vez, em blocos de foco que cabem no dia.','Investiga antes de propor. Pergunta sobre cliente, custo e prazo antes de sugerir um teste.','Ensina com perguntas. Monta revisões a partir do que você já sabe.','Abre espaço para o lazer. Programas que cabem no seu tempo e no seu orçamento.','Conte o que você quer fazer. Juno reúne os agentes certos para montar um plano com você.']
-const tints=['#d7f9eb','#deebff','#ffe4d1','#eee6ff','#ffe3ef','#fff0c4','#e8e1ff']
-const order=[6,0,1,2,4,5,3]
-const face=(i,w,n=i)=>'<span class="face" style="width:'+w+'px;height:'+w+'px;--i:'+n+';--t:'+(2.1+.24*n)+'s">'+faces[i]+'</span>'
-const $=id=>document.getElementById(id)
-
-// Topo: pilha de personagens [rosto, esquerda %, topo %, largura %]
-const pile=[[6,10,22,30],[3,36,4,29],[0,62,24,29],[2,-3,62,27],[1,20,64,29],[4,46,66,27],[5,71,60,29]]
-$('pile').insertAdjacentHTML('beforeend',pile.map(([i,x,y,w],n)=>'<span class="face" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;aspect-ratio:1;--i:'+n+';--t:'+(2.1+.24*n)+'s">'+faces[i]+'</span>').join(''))
-
-// Equipe: seletor, voz e filme de cada agente
-const voice=new Audio()
-function showAgent(i,first){
- voice.pause()
- $('pills').querySelectorAll('.pill').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===i)))
- const s=$('stage');s.classList.remove('talk','swap');void s.offsetWidth;if(!first)s.classList.add('swap')
- s.style.background=tints[i]
- s.innerHTML=face(i,150)+'<small>'+roles[i]+'</small><h3>'+names[i]+'</h3><p>'+about[i]+'</p><div class="row"><button class="btn" data-voice="'+i+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9zM17 8a5 5 0 0 1 0 8"/></svg>Ouvir voz</button><button class="btn ghost" data-film="'+names[i]+'"><svg width="14" height="14" viewBox="0 0 18 18"><path d="M3 1.5v15l13-7.5z" fill="currentColor"/></svg>Ver filme</button></div>'
-}
-$('pills').innerHTML=order.map(i=>'<button class="pill" data-i="'+i+'" aria-pressed="false">'+face(i,28)+names[i]+'</button>').join('')
-showAgent(6,true)
-voice.onended=voice.onpause=()=>$('stage').classList.remove('talk')
-
-// Demonstração: um pedido vira um plano
-const demos={Viajar:['Quero viajar em julho.',[[5,'Escolher dois destinos para comparar.'],[1,'Calcular transporte e hospedagem.'],[2,'Reservar uma noite para decidir o roteiro.']]],
- Estudar:['Tenho prova amanhã.',[[4,'Liste três dúvidas.'],[2,'Reserve 25 minutos.'],[0,'Faça uma pausa depois.']]],
- Economizar:['Quero juntar R$ 1.200 até junho.',[[1,'Dividir a meta em seis partes.'],[2,'Lembrar no dia do pagamento.'],[5,'Trocar um passeio pago por um grátis.']]]}
-let run=0
-function demo(k){
- const id=++run,[ask,steps]=demos[k],c=$('chat')
- $('tabs').querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',String(t.dataset.k===k)))
- c.innerHTML='<div class="me">'+ask+'</div>'
- const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
- const later=(ms,fn)=>setTimeout(()=>{if(id===run)fn()},reduce?0:ms)
- steps.forEach(([i,t],n)=>{
-  later(350+n*800,()=>c.insertAdjacentHTML('beforeend','<div class="typing" data-t><i></i><i></i><i></i></div>'))
-  later(850+n*800,()=>{c.querySelector('[data-t]')?.remove();c.insertAdjacentHTML('beforeend','<div class="msg" style="background:'+tints[i]+'">'+face(i,34)+'<div><b>'+names[i]+'</b><span>'+t+'</span></div></div>')})
- })
- later(850+steps.length*800,()=>c.insertAdjacentHTML('beforeend','<button class="btn add" data-add>Adicionar plano à rotina</button>'))
-}
-$('tabs').innerHTML=Object.keys(demos).map(k=>'<button class="tab" role="tab" data-k="'+k+'">'+k+'</button>').join('')
-let demoStarted=false
-
-// Business: três famílias de agentes ligadas
-;(()=>{
- const hubs=[[200,150,'A'],[520,140,'B'],[360,310,'C']]
- const spot=(x,y,a,k)=>{const ang=k/6*2*Math.PI+a,r=78+(k%2)*16;return [x+Math.cos(ang)*r,y+Math.sin(ang)*r*.8]}
- let h=''
- hubs.forEach(([x,y],a)=>hubs.slice(a+1).forEach(([x2,y2])=>h+='<line class="link" x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'"/>'))
- hubs.forEach(([x,y],a)=>{for(let k=0;k<6;k++){const [tx,ty]=spot(x,y,a,k);h+='<line class="link" x1="'+x+'" y1="'+y+'" x2="'+tx+'" y2="'+ty+'"/>'}})
- hubs.forEach(([x,y,l],a)=>{
-  for(let k=0;k<6;k++){const [tx,ty]=spot(x,y,a,k),fi=[0,1,2,4,5,3][(k+a)%6]
-   h+='<g class="tiny" style="--t:'+(2+k*.3)+'s"><svg x="'+(tx-15)+'" y="'+(ty-15)+'" width="30" height="30" viewBox="0 0 100 100">'+faces[fi].replace(/^<svg[^>]*>|<\/svg>$/g,'')+'</svg></g>'}
-  h+='<g class="hub" style="animation-delay:'+(-a*.8)+'s"><circle cx="'+x+'" cy="'+y+'" r="38" fill="#fff"/><text x="'+x+'" y="'+(y+12)+'" text-anchor="middle" font-size="34" font-weight="700" fill="#0c0d12" font-family="-apple-system,Arial,sans-serif">'+l+'</text></g>'
- })
- $('net').innerHTML=h
-})()
-document.querySelectorAll('[data-faces]').forEach(el=>el.innerHTML=el.dataset.faces.split(',').map((i,n)=>face(+i,54,n)).join(''))
-
-// Filmes
-const box=$('filmbox'),video=box.querySelector('video')
-function film(name){video.src='unyo/'+name+'.mp4';box.classList.add('on');video.play().catch(()=>{})}
-const close=()=>{video.pause();box.classList.remove('on')}
-box.querySelector('button').onclick=close;box.onclick=e=>{if(e.target===box)close()};addEventListener('keydown',e=>{if(e.key==='Escape')close()})
-
-document.addEventListener('click',e=>{
- const t=e.target.closest('button,a');if(!t)return
- if(t.dataset.i)showAgent(+t.dataset.i)
- else if(t.dataset.film)film(t.dataset.film)
- else if(t.dataset.voice){const i=+t.dataset.voice;voice.src='app/'+i+'.mp3';voice.play().then(()=>$('stage').classList.add('talk')).catch(()=>{})}
- else if(t.dataset.k)demo(t.dataset.k)
- else if(t.dataset.pick)showAgent(+t.dataset.pick)
- else if(t.dataset.add!==undefined&&!t.classList.contains('done')){t.classList.add('done');t.textContent='Plano adicionado ✓';setTimeout(()=>{t.outerHTML='<a class="btn add" href="app/">Montar o seu no app ↗</a>'},1600)}
-})
-
-// Entradas ao rolar e olhos que seguem o dedo, como no app
-const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);if(en.target.id==='chat'&&!demoStarted){demoStarted=true;demo('Viajar')}}}),{threshold:.15})
-document.querySelectorAll('.reveal').forEach(el=>io.observe(el))
-addEventListener('pointermove',e=>{const x=(e.clientX/innerWidth-.5)*6,y=(e.clientY/innerHeight-.5)*5;document.documentElement.style.setProperty('--gx',x.toFixed(1)+'px');document.documentElement.style.setProperty('--gy',y.toFixed(1)+'px')},{passive:true})
-</script>
+<section class="wrap pad grid" id="duvidas"><h2>Ficou com<br><em>dúvidas?</em></h2><div>
+<details open><summary>Já posso usar a Unyo?</summary><p>Você pode <a href="app/">abrir o app</a> no navegador e explorar com exemplos. Contas estão em beta fechado, por convite. As respostas ainda são simuladas, e a versão completa e as assinaturas estão em desenvolvimento.</p></details>
+<details><summary>Como funcionam as vozes?</summary><p>Cada agente tem uma voz própria. Na seção Assistentes, escolha um personagem e toque em Ouvir voz. O ditado no app depende do navegador e da permissão para o microfone.</p></details>
+<details><summary>Onde ficam os meus dados?</summary><p>Sem conta, tudo fica só neste navegador. Com conta, seus dados ficam em servidores em São Paulo, e só você acessa. Em Meu perfil você exporta ou exclui tudo. Veja a <a href="app/privacidade.html">política de privacidade</a>. A demonstração desta página guarda as escolhas só até você recarregar.</p></details>
+<details><summary>Quanto custa a assinatura?</summary><p>Os preços ainda não foram definidos. Na aba Equipe, escolha a Zuri para testar a demonstração sem cobrança.</p></details>
+<details><summary>O Business já conecta funcionários?</summary><p>O filme mostra o conceito em desenvolvimento. O protótipo atual é individual e não compartilha conversas entre pessoas.</p></details>
+</div></section>
+</main>
+<footer><div class="wrap"><a class="logo" href="#inicio"><img src="app/logo.svg" alt="Unyo"></a><a href="unyo/">Filmes <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a><a href="app/privacidade.html">Privacidade</a><a href="unyo/instagram/Unyo-Instagram.zip" download>Kit de imprensa <svg class="dir" aria-hidden="true" style="transform:rotate(90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a><a href="#inicio">Topo <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></div></footer>
+<dialog><button id="close" aria-label="Fechar vídeo">×</button><video controls playsinline></video><div id="status" role="status"></div></dialog>
+<script src="site.js"></script>
 </body></html>

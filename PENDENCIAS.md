@@ -12,7 +12,9 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 ## Para o ChatGPT (Codex): movimento e animação
 
 - [ ] **Abertura do app.** Recriar no app a abertura de `referencias/abertura-original.mp4` (6,4 s), com a assinatura `unyo.` no lugar de `junto.`. Completa na primeira vez em cada aparelho; depois curta ou nenhuma. Um toque pula. Com movimento reduzido, só a assinatura. Os agentes **não se repetem** na animação (cada um aparece uma vez). Uma tentativa do Claude foi removida porque ficou diferente do original.
-- [ ] **Movimentos do site.** `public/index.html` foi refeito pelo Claude com a estrutura de `referencias/site-original-completo.png` (topo, equipe com seletor, voz e filme, demonstração Viajar/Estudar/Economizar, Business, planos, perguntas e rodapé). Os movimentos são provisórios: deixar iguais aos do app e aos do site original.
+- [x] **Site.** O site original do ChatGPT (`index.html`, `site.css`, `site.js`) voltou para `public/`, com o nome Unyo e os caminhos do repositório. Os movimentos são os originais.
+- [ ] **Arquivos do site que faltam no repositório.** `junto-leve.mp4` (filme do topo, hoje usa `unyo/Equipe.mp4`), `business-mobile.mp4` (filme "Ver o conceito", hoje o botão leva aos planos), `capa-completo.jpg` e `capa-empresa.jpg`. Subir com a marca Unyo e religar em `public/site.js`.
+- [ ] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business).
 - [ ] **Agentes sem repetição.** Em qualquer peça (site, app, vídeos), cada agente aparece no máximo uma vez. Só no Business, onde cada pessoa tem uma família, eles podem se repetir.
 
 ## Para o Claude: infraestrutura, contas e dados
