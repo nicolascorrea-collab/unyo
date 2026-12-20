@@ -2,7 +2,7 @@ from pathlib import Path as P
 import subprocess,base64,sys,os
 from playwright.sync_api import sync_playwright
 os.chdir(P(__file__).resolve().parent)
-src=P('../index.html').read_text()
+src=P('shapes.txt').read_text()
 init=''
 for var,tag in zip(['palette','paths','centers'],['const color=','const outline=','const [cx,cy]=']):
  init+='const '+var+'='+src.split(tag)[1].split('][i]')[0]+'];\n'

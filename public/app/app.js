@@ -37,8 +37,7 @@ function seed(){
  return s
 }
 let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
-function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
-save()
+function save(){if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
 function note(msg){let t=$('#toast');(dlg.open?dlg:document.body).append(t);t.textContent=msg;if(msg.startsWith('Tudo feito'))t.insertAdjacentHTML('afterbegin',face(6,53));t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2400)}
 const tasks=(d=date)=>state.tasks.filter(x=>x.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
 const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
@@ -111,7 +110,7 @@ function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia':'M
 function team(logs=false){
  if(!logs)return '<h1>Minha equipe</h1><p>Toque em um assistente para conversar.</p><div class="roster">'+order.map(i=>btn('chat',i,face(i,119)+'<span><b>'+names[i]+'</b><small>'+roles[i]+'</small></span>'+icon('up'),'agent ag'+i)).join('')+'</div>'
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
- return '<section class="inbox"><h1>Conversas</h1><p>Histórico local · Respostas simuladas</p><div class="logs card">'+ids.map(i=>{
+ return '<section class="inbox"><h1>Conversas</h1><p>Respostas simuladas</p><div class="logs card">'+ids.map(i=>{
   const last=state.logs[i]?.at(-1)
   const stamp=last?.ts?new Date(last.ts):null
   const time=stamp?(day(stamp)===day()?stamp.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):fmt(day(stamp),{day:'numeric',month:'short'})):''
@@ -127,7 +126,8 @@ function render(motion=true){
  $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(state.tasks.some(x=>!x.done&&x.date<=day())?'red':''),'Pendências')+btn('profile',0,esc(state.name.slice(0,2).toUpperCase()),'avatar','Perfil e instalação')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero():'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+'<div class="foot">'+(state.seed?btn('examples',0,'Remover dados de exemplo'):'Dados neste dispositivo')+btn('install',0,icon('download',16)+'Instalar app')+'</div>'
+ main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+btn('finance',0,face(1,32)+'Finanças')+btn('health',0,face(0,32)+'Saúde')+(user?btn('profile',0,icon('team')+'Conta'):btn('access','login',icon('team')+'Entrar'))+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+'<div class="foot">'+(user?'<button id="sync" data-act="sync"></button>':state.seed?btn('examples',0,'Remover dados de exemplo'):'Dados neste dispositivo')+btn('install',0,icon('download',16)+'Instalar app')+'</div>'
+ syncStatus()
  if(old&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
 function modal(title,html,submit){
@@ -149,16 +149,21 @@ function edit(kind,id,message,fromDay){
  const initial=obj||draft
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field('Descrição','name',initial?.name||'','text','required maxlength="64" autofocus')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"'):field('Horário opcional','time',initial?.time||'','time')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category):field('Horário opcional','time',initial?.time||'','time')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false}
  if(h)x.days=obj?.days||[]
  else{
   if(f){
+   x.category=d.category||category(x.name)
    let raw=d.amount.trim().replace(/\.(?=\d{3}(?:\.|,|$))/g,'')
    if(!/^\d{1,9}([,.]\d{1,2})?$/.test(raw)||!(x.amount=Number(d.type)*Math.round(Number(raw.replace(',','.'))*100)))return note('Digite um valor positivo, como 24,90.')
   }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false})
   x.date=date=d.date
+ }
+ if(obj?.visit){
+  const bill=state.bills?.find(b=>b.id===obj.visit)
+  if(bill&&!state.money.some(m=>m.ref?.startsWith(bill.id+':')))Object.assign(bill,{date:x.date,name:x.name})
  }
  if(obj)list[id]=x;else list.push(x)
  if(draft){
@@ -167,7 +172,7 @@ function edit(kind,id,message,fromDay){
   delete message.draft
   if(!save()){list.pop();message.text=old;message.draft=draft;return}
   date=x.date||day()
-  go(0);chat(origin);note('Salvo no dispositivo')
+  go(0);chat(origin);note((user?'Salvando na conta…':'Salvo no dispositivo'))
   return
  }
  if(fromDay){
@@ -175,16 +180,11 @@ function edit(kind,id,message,fromDay){
   date=x.date||fromDay
   render(false);chat(6,date);return
  }
- update('Salvo no dispositivo')
+ update((user?'Salvando na conta…':'Salvo no dispositivo'))
  if(f)finance()
  })
 }
-function finance(){
- const a=state.money.filter(x=>x.date<=date).sort((x,y)=>y.date.localeCompare(x.date))
- const gain=a.filter(x=>x.amount>0).reduce((n,x)=>n+x.amount,0)
- modal('Finanças','<p>Saldo até '+fmt(date,{dateStyle:'medium'})+'</p><h1>'+money(balance(date))+'</h1><p>Receitas '+money(gain)+' · Despesas '+money(gain-balance(date))+'</p>'+btn('editM',-1,icon('plus')+'Novo lançamento','primary wide')+a.map(x=>btn('editM',state.money.indexOf(x),'<span>'+esc(x.name)+'<small>'+fmt(x.date,{dateStyle:'short'})+'</small></span><b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>','transaction')).join(''))
-}
-const prompts=[['Hábito: caminhar 15 minutos','Quero me movimentar','Melhorar meu sono'],['Meu saldo','Quero juntar R$ 1.200 em 4 meses','Gastei 24,90 no almoço','Recebi 150 de um cliente','Economizar','Revisar gastos'],['Tarefas de hoje','Tarefa: ligar para Ana amanhã às 14h','Preciso de foco','Organizar o dia'],['Testar uma ideia','Quero vender mais'],['Tenho prova','Praticar inglês'],['Quero viajar','Quero relaxar'],['Tarefas de hoje','Quero juntar R$ 1.200 em 4 meses','Meu saldo','Tarefa: ligar para Ana amanhã às 14h','Hábito: ler 10 minutos','Gastei 24,90 no almoço','Planejar meu dia','Economizar','Quero viajar','Estudar']]
+const prompts=[['Planejar consulta','Hábito: caminhar 15 minutos','Quero me movimentar','Melhorar meu sono'],['Meu saldo','Quero juntar R$ 1.200 em 4 meses','Gastei 24,90 no almoço','Recebi 150 de um cliente','Economizar','Revisar gastos'],['Tarefas de hoje','Tarefa: ligar para Ana amanhã às 14h','Preciso de foco','Organizar o dia'],['Testar uma ideia','Quero vender mais'],['Tenho prova','Praticar inglês'],['Quero viajar','Quero relaxar'],['Tarefas de hoje','Quero juntar R$ 1.200 em 4 meses','Meu saldo','Tarefa: ligar para Ana amanhã às 14h','Hábito: ler 10 minutos','Gastei 24,90 no almoço','Planejar meu dia','Economizar','Quero viajar','Estudar']]
 const ideas=['Caminhar por 15 minutos','Revisar os gastos desta semana','Focar por 25 minutos na prioridade do dia','Entrevistar um possível cliente','Revisar a última aula','Ouvir um álbum novo']
 // Money only moves through the ledger. A savings plan creates dated tasks.
 function savingsRequest(text){
@@ -266,7 +266,7 @@ function interpret(message){
   if(!/^\d{1,9}([,.]\d{1,2})?$/.test(raw)||!Number(raw.replace(',','.'))||/\d+\s*reais|r\$|\b(?:gastei|recebi|paguei)\b/i.test(cost[3]||''))return answer(1,'Envie um valor por vez, como “Gastei 24,90 no almoço”.')
   const amount=Math.round(Number(raw.replace(',','.'))*100)*(income?1:-1)
   const name=clean(cost[3]||'')||type
-  return answer(1,[type,money(Math.abs(amount)),name===type?'':name,label].filter(Boolean).join(' · '),{kind:'money',name,amount,date:target})
+  return answer(1,[type,money(Math.abs(amount)),name===type?'':name,income?'':category(name),label].filter(Boolean).join(' · '),{kind:'money',name,amount,category:category(name),date:target})
  }
  const habit=text.match(/^(?:(?:criar|adicionar|novo|crie)\s+(?:um )?)?h[áa]bito(?: de)?[: ]+(.+)$/i)||text.match(/^(?:quero )?(.+?) (?:todos os dias|todo dia|diariamente)$/i)
  if(habit){
@@ -308,7 +308,7 @@ function summaryControls(){
 function showMode(d){
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
- $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':'Dados neste dispositivo'):'Simulação local · Use exemplos fictícios'
+ $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):'Simulação local · Use exemplos fictícios'
  for(const b of dlg.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String((b.dataset.v==='day')===!!d))
  const box=$('#brief')
  box.hidden=!d
@@ -318,7 +318,7 @@ function showMode(d){
  }else{
   box.replaceChildren()
   const area=$('.history')
-  area.scrollTop=area.scrollHeight
+  scrollReplies(area)
  }
  dlg.scrollTop=0
 }
@@ -383,16 +383,22 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
- modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios')+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios')+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
+}
+function scrollReplies(area){
+ const log=state.logs[talk]||[]
+ const last=log.at(-1)
+ const first=last?.visit?area.children[log.length-2]:null
+ area.scrollTop=first?first.offsetTop:area.scrollHeight
 }
 function messages(){
  const log=state.logs[talk]||[],area=$('.history')
  area.innerHTML='<div class="bubble">'+greetings[talk]+'</div>'+log.map(({agent,text})=>agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+'</div>').join('')
  const last=log.at(-1)
- $('#suggest').innerHTML=last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
- area.scrollTop=area.scrollHeight
+ $('#suggest').innerHTML=last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
+ scrollReplies(area)
 }
 function send(s){
  let text=s.trim();if(!text)return
@@ -406,7 +412,7 @@ function send(s){
  }
  if(summaryDay)showMode(null)
  let log=state.logs[talk]??=[]
- const replies=savingsRequest(text)||interpret(text)||plan(text,talk).map(([agent,text])=>({agent,text,ts:Date.now()}))
+ const replies=careRequest(text)||savingsRequest(text)||interpret(text)||plan(text,talk).map(([agent,text])=>({agent,text,ts:Date.now()}))
  log.push({agent:-1,text,ts:Date.now()},...replies)
  save();messages();$('.compose input').value=''
  ;[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.23)+'s';b.classList.add('reply')})
@@ -434,7 +440,7 @@ function celebrate(b){
 }
 function go(i){view=i;render();window.scrollTo({top:0,behavior:"instant"})}
 function profile(){
- modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form><p>Os dados ficam apenas neste navegador. Sem conta ou sincronização. Use dados fictícios para testar.</p>'+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+btn('reset',0,'Apagar dados locais','danger'),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
+ modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+(user?'<p>'+esc(user.email)+'</p>'+btn('logout',0,'Sair da conta','wide link'):btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
 }
 async function installApp(){
  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return note('A Unyo já está instalada.')
@@ -446,6 +452,27 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return
  const act=b.dataset.act,v=b.dataset.v,i=Number(v)
  switch(act){
+ case 'access':access(v);break
+ case 'guest':sessionStorage.guest='1';dlg.close();break
+ case 'logout':signOut();break
+ case 'sync':syncNow();break
+ case 'reload':location.reload();break
+ case 'special':specialize(i);break
+ case 'visit':visit();break
+ case 'bill':billForm(i);break
+ case 'pay':pay(i);break
+ case 'filter':finance(date.slice(0,7),categories[i]);break
+ case 'month':{
+  const d=new Date(date.slice(0,7)+'-01T12:00')
+  d.setMonth(d.getMonth()+i+1,0)
+  date=i?day(d):day();render(false);finance();break}
+ case 'manage':modal('Contas fixas',state.bills.map((x,j)=>x.repeat&&!x.stop?btn('bill',j,esc(x.name)+' · dia '+x.date.slice(-2)+icon('edit'),'transaction'):'').join(''));break
+ case 'stop':modal('Encerrar despesa?',btn('endBill',i,'Encerrar a partir de '+fmt(date,{month:'long',year:'numeric'}),'wide primary'));break
+ case 'endBill':state.bills[i].stop=date.slice(0,7);save();finance();break
+ case 'cancelBill':modal('Remover previsão?',btn('removeBill',i,'Remover do financeiro','primary wide'));break
+ case 'removeBill':state.bills.splice(i,1);save();finance();break
+ case 'finance':finance();break
+ case 'health':health();break
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
  case 'profile':profile();break
@@ -463,7 +490,7 @@ document.addEventListener('click',e=>{
  case 'editT':edit('tasks',i);break
  case 'editH':edit('habits',i);break
  case 'delete':modal('Excluir este item?','<p>Essa ação é permanente.</p>'+btn('remove',v,'Excluir','primary wide'));break
- case 'remove':{let [k,n]=v.split(',');state[k].splice(+n,1);update('Excluído');if(k==='money')finance();break}
+ case 'remove':{let [k,n]=v.split(',');const removed=state[k].splice(+n,1)[0];if(removed.visit)state.bills=state.bills?.filter(b=>b.id!==removed.visit);update('Excluído');if(k==='money')finance();break}
  case 'task':case 'habit':{
  const done=toggleRoutine(act,i,date)
  if(done===null)break
@@ -516,5 +543,5 @@ function rollover(){
  render(false)
 }
 setInterval(rollover,30000);document.addEventListener('visibilitychange',rollover)
-render()
+boot()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>note('Modo offline indisponível neste navegador.'))

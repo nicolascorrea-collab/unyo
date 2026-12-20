@@ -1,0 +1,21 @@
+.welcome{display:flex;align-items:center;justify-content:center;padding:19px;background:#e6dfff;border-radius:23px}
+.welcome .face{animation:float var(--t) ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.4s);margin-inline:-3px}
+#authError{color:#bf4242;margin-top:10px}
+.backup{display:block;overflow-wrap:anywhere;padding:16px;background:var(--pale);border-radius:14px;user-select:all}
+.toolbox{display:flex;gap:10px;margin:18px 0 5px}
+.toolbox button{flex:1;min-height:54px;border-radius:18px;font-weight:600;font-size:15px;padding:8px;background:var(--surface);border:1px solid var(--line)}
+.toolbox .face{flex:none}
+@media(max-width:500px){.toolbox button{flex-direction:column;font-size:13px;gap:4px}}
+.ledger{border-radius:22px;padding:19px;background:#dceaff;color:#183571;font-size:14px;overflow-wrap:anywhere}
+.ledger strong{font-size:31px;font-weight:650;letter-spacing:-.05em;display:block}
+.wellness{background:#d6f7e9;color:#064937}
+.wellness .face{float:right}
+.expenseBar{display:flex;position:relative;width:100%;justify-content:space-between;padding:12px 0;border-bottom:4px solid var(--pale)}
+.expenseBar i{position:absolute;bottom:-4px;left:0;height:4px;background:#4583fc;border-radius:5px;animation:growX .4s;transform-origin:left}
+.transaction span{overflow-wrap:anywhere}
+.history{position:relative}
+.chips .special{background:#e6dfff;color:#362260;font-weight:600}
+.ledger{margin-top:10px}
+#inside .expenseBar{padding:13px 0}
+#inside .transaction[data-act=pay]{background:var(--pale);border-radius:17px;padding:12px 16px;margin-bottom:7px;gap:10px}
+#inside .transaction[data-act=pay] b::after{content:'Registrar ›';color:var(--accent);display:block;font-size:13px;text-align:right}

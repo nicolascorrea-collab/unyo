@@ -1,5 +1,5 @@
-const cache='junto-app-11'
-const files=['./','./index.html','./style.css','./app.js','./faces.js','./logo.svg','./icon.svg','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
+const cache='junto-app-13'
+const files=['./','./index.html','./style.css','./app.js','./accounts.js','./features.css','./engines.js','./faces.js','./logo.svg','./icon.svg','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('junto-app-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{
