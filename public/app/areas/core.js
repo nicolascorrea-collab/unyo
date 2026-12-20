@@ -55,8 +55,10 @@ const Desk=(()=>{
  }
  function open(i,historyMode='pushState',when=day(),section=0){
   if(dlg.open)dlg.close()
+  // Sem histórico do navegador: o gesto de arrastar para voltar fica desligado e o botão Voltar do app usa esta trilha.
+  if(historyMode==='pushState'&&typeof Back!=='undefined')Back.push()
   current=i;tab=section;view=1;date=when
-  if(historyMode)history[historyMode](null,'','#'+(ids[i]||'equipe')+(tab?'/'+tab:''))
+  if(historyMode)history.replaceState(null,'','#'+(ids[i]||'equipe')+(tab?'/'+tab:''))
   render();window.scrollTo(0,0)
   if(typeof Setup!=='undefined')Setup.maybe(i)
  }

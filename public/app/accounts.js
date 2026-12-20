@@ -145,7 +145,7 @@ function access(mode='login'){
       keep(r)
      }else keep(await call('/auth/v1/token?grant_type=password',{auth:false,body:{email,password:d.password}}))
      enter(await load());if(location.hash)Desk.restore()
-    }catch(e){if(e==='invite')return askInvite();busy(button,false);error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
+    }catch(e){if(e==='invite')return askInvite();busy(button,false);error.textContent=({401:'E-mail ou senha incorretos. Se não lembra a senha, toque em “Esqueci minha senha”.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
 }
 function newPassword(){

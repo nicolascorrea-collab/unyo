@@ -129,6 +129,7 @@ function render(motion=true){
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
  $('nav').innerHTML=['Início','Equipe','Conversas','Rotina'].map((s,i)=>btn('go',i,icon(['home','team','chat','date'][i])+s,i===view?'selected':'')).join('')
+ $('#backBtn').hidden=!Back.show()
  $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
@@ -579,7 +580,13 @@ function celebrate(b){
   dot.animate([{transform:'scale(.3)'},{transform:'translate('+x+'px,'+y+'px) rotate(140deg)',offset:.52},{transform:'translate('+x*1.35+'px,'+(y+60)+'px) rotate(330deg)',opacity:0}],{duration:840,easing:'ease-out'}).onfinish=()=>dot.remove()
  }
 }
-function go(i){Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
+function go(i,back){if(!back&&(view!==i||Desk.index!==-1))Back.push();Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
+// Trilha das telas: o botão Voltar no topo leva para a tela anterior.
+const Back={trail:[],
+ push(){const s={view,area:Desk.index,tab:Desk.tab,date};const l=this.trail.at(-1);if(!l||l.view!==s.view||l.area!==s.area||l.tab!==s.tab)this.trail.push(s);if(this.trail.length>30)this.trail.shift()},
+ go(){const s=this.trail.pop();if(!s)return go(0,true)
+  if(s.area>=0)Desk.open(s.area,null,s.date||day(),s.tab||0);else go(s.view,true)},
+ show(){return this.trail.length>0&&!(view===0&&Desk.index===-1)}}
 function avatarHTML(size=40){return state.avatar?'<img class="avatarImg" src="'+state.avatar+'" alt="" width="'+size+'" height="'+size+'">':esc(state.name.slice(0,2).toUpperCase())}
 // Perfil organizado em seções: conta, assinatura, notificações, equipe, ajustes e privacidade.
 function profile(){
@@ -663,6 +670,7 @@ document.addEventListener('click',e=>{
  case 'health':Desk.open(0);break
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
+ case 'back':Back.go();break
  case 'profile':profile();break
  case 'install':installApp();break
  case 'memory':memory();break

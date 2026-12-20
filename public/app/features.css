@@ -100,3 +100,16 @@ dialog.chat .chips{flex:none}
 .gact{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gact>span{flex:1;color:var(--sub);font-size:13px}.gact .chip{background:var(--surface,#fff)}
 .goal.done .gbar i{background:#00a680}
 .sleepbar i{background:#7655e0}.flowchips .chip.on{background:var(--tone,#5a35c4);color:#fff}
+
+/* Chat em tela cheia, do topo ao fim (no celular) */
+@media(max-width:800px),(pointer:coarse){
+ dialog.chat[open]{margin:0;width:100%;max-width:100%;border-radius:0;height:var(--visible-h,100dvh);max-height:var(--visible-h,100dvh);padding-top:env(safe-area-inset-top)}
+ dialog.chat[open] #inside,dialog.compact.chat[open] #inside,dialog.chat.juno[open] #inside{height:calc(var(--visible-h,100dvh) - env(safe-area-inset-top));max-height:none}
+}
+/* Botão Voltar no topo */
+header .back{flex:none;width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center;margin-right:2px}
+header .back[hidden]{display:none}
+/* Segurar não seleciona nem copia texto (campos continuam editáveis) */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+html,body{overscroll-behavior-x:none}
