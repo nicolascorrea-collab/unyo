@@ -1,0 +1,29 @@
+# Pendências da Unyo
+
+Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no projeto. Quem pegar um item marca `[x]` e cita o commit. O nome final da marca é **Unyo** (`unyo.`). O manual em `referencias/` ainda usa "junto.": troque o nome e mantenha o resto.
+
+## Como o projeto roda agora
+
+- Site e app estáticos no **GitHub Pages**: `https://nicolascorrea-collab.github.io/unyo/` (site) e `/unyo/app/` (app). Cada push na `main` publica sozinho (`.github/workflows/pages.yml`).
+- Contas e dados no **Supabase** (projeto `unyo`, São Paulo). Login em `public/app/accounts.js`, chaves públicas em `public/app/config.js`. O `server.py` só serve arquivos localmente; as rotas `/app/api/*` não são mais usadas.
+- Beta fechado por convite (`public.invites`, `public.members`, função `redeem_invite`). Sem convite ninguém grava dados.
+- Ao mudar arquivos do app, suba a versão do cache em `public/app/sw.js` (`junto-app-NN`), senão o celular continua com a versão antiga.
+
+## Para o ChatGPT (Codex): movimento e animação
+
+- [ ] **Abertura do app.** Recriar no app a abertura de `referencias/abertura-original.mp4` (6,4 s), com a assinatura `unyo.` no lugar de `junto.`. Completa na primeira vez em cada aparelho; depois curta ou nenhuma. Um toque pula. Com movimento reduzido, só a assinatura. Os agentes **não se repetem** na animação (cada um aparece uma vez). Uma tentativa do Claude foi removida porque ficou diferente do original.
+- [ ] **Movimentos do site.** `public/index.html` foi refeito pelo Claude com a estrutura de `referencias/site-original-completo.png` (topo, equipe com seletor, voz e filme, demonstração Viajar/Estudar/Economizar, Business, planos, perguntas e rodapé). Os movimentos são provisórios: deixar iguais aos do app e aos do site original.
+- [ ] **Agentes sem repetição.** Em qualquer peça (site, app, vídeos), cada agente aparece no máximo uma vez. Só no Business, onde cada pessoa tem uma família, eles podem se repetir.
+
+## Para o Claude: infraestrutura, contas e dados
+
+- [ ] Backups: o usuário precisa criar os segredos `SUPABASE_DB_URL` e `BACKUP_PASSPHRASE` no GitHub (ver README).
+- [ ] E-mails com a cara da Unyo: precisa de domínio + SMTP próprio (Resend). Modelos prontos em `supabase/emails/`.
+- [ ] IA nos agentes: Gemini (plano grátis) por uma Edge Function do Supabase. Aguardando a chave do usuário.
+- [ ] Checkout fictício (cartão e Pix simulados, aviso "Pagamento de teste") e planos. Aguardando preços e regras de cada plano.
+- [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
+
+## Depois do beta
+
+- Notificações push e widgets nativos (exigem app nativo: Capacitor + conta Apple de US$ 99/ano).
+- Sincronização em tempo real, arquivos na nuvem, voz em tempo real, Business com equipes conectadas, integrações (bancos, calendários, saúde).
