@@ -330,8 +330,10 @@ dialog #toast.on{display:block}
  .measure strong{margin-top:11px;font-size:36px}
  .vacant .measure strong{font-size:23px;max-width:none;margin:9px 0 11px}
  .metric.vacant{position:relative;padding-bottom:19px}
- .vacant .measure{padding-right:35%}
- .vacant .overview{position:static}
+ .vacant .measure{padding-right:35%;transition:opacity .15s}
+ /* A ilustração fica ancorada no cartão mesmo durante o toque e o hover. */
+ .metric.vacant .overview{position:static;transform:none}
+ .vacant .overview:active .measure{opacity:.72}
  .artwork{position:absolute;right:5%;top:50%;transform:translateY(-50%);height:108px;pointer-events:none}
  .controls{margin-top:14px;padding-top:9px}
  .metric .newItem{margin:0;font-size:14px}

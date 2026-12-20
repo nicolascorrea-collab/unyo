@@ -32,6 +32,22 @@ with sync_playwright() as p:
     assert rect['top']>=offset and rect['bottom']<=height+offset+1,(width,mode,rect)
    t.evaluate('''()=>{dlg.close();delete visualViewport.height;delete visualViewport.offsetTop}''')
    t.wait_for_timeout(50)
+  # Hold :active so a brief jump cannot disappear before the form opens.
+  t.evaluate('state=fresh();render(false)')
+  assert t.locator(".metric.vacant").count()==3
+  for card in t.locator('.metric.vacant').all():
+   card.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+   overview=card.locator('.overview')
+   art=card.locator('.artwork')
+   before=art.bounding_box()
+   rect=overview.bounding_box()
+   t.mouse.move(rect['x']+30,rect['y']+20)
+   t.mouse.down()
+   assert overview.evaluate("el=>el.matches(':active')")
+   assert art.bounding_box()==before,(width,card.inner_text(),before,art.bounding_box())
+   t.mouse.up()
+   t.wait_for_selector('dialog[open]')
+   t.evaluate('dlg.close()')
   print(width,'OK')
   t.close()
  b.close()
