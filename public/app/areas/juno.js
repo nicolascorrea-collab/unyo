@@ -53,7 +53,7 @@ Desk.unlink=t=>{
   if(alert||finance.pending)add(1,alert||money(finance.pending)+' a pagar neste mês')
   const visit=modules[0].visits().find(x=>!x.done&&x.date>=day())
   if(visit)add(0,'Consulta em '+short(visit.date)+' · '+visit.time)
-  else if(state.habits.length>habits(day()))add(0,(state.habits.length-habits(day()))+' hábitos para concluir')
+  else if(dueCount(day())>habits(day()))add(0,(dueCount(day())-habits(day()))+' hábitos para concluir')
   const returns=modules[3].active().filter(x=>x.next&&x.next<=day()&&state.tasks.some(t=>t.deal===x.id&&!t.done))
   if(returns.length)add(3,returns.length+' retornos pendentes')
   for(const trip of modules[5].plans()){
@@ -78,7 +78,7 @@ Desk.unlink=t=>{
   }
   const tasksToday=tasks(day()),done=tasksToday.filter(x=>x.done).length,free=modules[2].suggest(day())
   const ring=(n,total,label,color)=>'<div class="junoRing"><div style="--angle:'+(total?n/total*360:0)+'deg;--arc:'+color+'">'+n+'/'+total+'</div><small>'+label+'</small></div>'
-  const rings='<div class="junoRings">'+ring(done,tasksToday.length,'Tarefas','#ff762e')+ring(habits(day()),state.habits.length,'Hábitos','#00b58a')+'</div>'
+  const rings='<div class="junoRings">'+ring(done,tasksToday.length,'Tarefas','#ff762e')+ring(habits(day()),dueCount(day()),'Hábitos','#00b58a')+'</div>'
   return panel('Hoje',rings+banner('Primeiro horário livre para 30 min',free||'Sem horário','Entre 8h e 20h, segundo sua rotina.')+
 
    buttons(link('todayBrief',0,'Meu resumo'),link('autoPlan','','Distribuir tarefas','soft')))+panel('Recados da equipe',insights())+plans

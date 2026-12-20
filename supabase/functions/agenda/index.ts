@@ -48,6 +48,25 @@ Deno.serve(async (req) => {
     }
     lines.push("END:VEVENT");
   }
+  // Hábitos com horário viram eventos que se repetem nos dias escolhidos.
+  const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  const first = now.toISOString().slice(0, 10);
+  for (const h of (Array.isArray(data.habits) ? data.habits : []).slice(0, 60)) {
+    if (!h?.name || !/^([01]\d|2[0-3]):[0-5]\d$/.test(h.time ?? "")) continue;
+    const freq = Array.isArray(h.freq) && h.freq.length ? h.freq.filter((d: number) => d >= 0 && d <= 6) : [0, 1, 2, 3, 4, 5, 6];
+    const [hh, mm] = h.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, hh, mm + 30));
+    const endTime = end.getUTCDate() > 1 ? "235900" : end.toISOString().slice(11, 16).replace(":", "") + "00";
+    const who = NAMES[h.agent ?? 0] ?? "Unyo";
+    // O primeiro dia precisa ser um dos dias escolhidos, senão alguns calendários mostram um evento a mais.
+    let start = first;
+    for (let k = 0; k < 7 && !freq.includes(new Date(start + "T12:00:00Z").getUTCDay()); k++) start = next(start);
+    lines.push("BEGIN:VEVENT", "UID:" + await uid("habit|" + h.name), "DTSTAMP:" + stamp, "SUMMARY:" + txt(h.name),
+      "DESCRIPTION:" + txt((h.target ? "Meta: " + h.target + " " + (h.unit ?? "") + "\n" : "") + (h.notes ? h.notes + "\n\n" : "") + "Hábito · " + who + " · Unyo"),
+      "DTSTART;TZID=America/Sao_Paulo:" + ymd(start) + "T" + h.time.replace(":", "") + "00",
+      "DTEND;TZID=America/Sao_Paulo:" + ymd(start) + "T" + endTime,
+      "RRULE:FREQ=WEEKLY;BYDAY=" + freq.map((d: number) => DAYS[d]).join(","),
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(h.name), "TRIGGER:-PT5M", "END:VALARM", "END:VEVENT");
+  }
   lines.push("END:VCALENDAR");
   return new Response(lines.map(fold).join("\r\n") + "\r\n", {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300", "Content-Disposition": 'inline; filename="unyo.ics"' },

@@ -64,6 +64,12 @@ Deno.serve(async (req) => {
       if (await deliver(d, { title: "Vivi", body: d.name, tag: d.key.split(" ")[0], url: "./#equipe" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
+    // Hábitos com horário, nos dias da semana escolhidos.
+    const { data: hab } = await admin.rpc("push_habits", { p_minutes: 5 });
+    for (const d of hab ?? []) {
+      if (await deliver(d, { title: NAMES[d.agent] ?? "Vivi", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" })) sent++;
+      await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
+    }
     return out(200, { sent });
   }
 

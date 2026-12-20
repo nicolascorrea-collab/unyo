@@ -44,7 +44,7 @@
   const sl=today?.sleep,sleepCard=panel('Sono',sl!=null?value(Tracker.dur(sl),(today.bed?'Dormiu às '+today.bed+' e acordou às '+today.wake+'. ':'')+(sl<6?'Noite curta.':sl<=9?'Bom descanso.':'Bastante descanso.'))+'<div class="waterbar sleepbar"><i style="width:'+Math.min(100,Math.round(sl*100/8))+'%"></i></div>':line('Conte a que horas dormiu e acordou. Também dá para escrever no chat: “dormi 23h e acordei 7h”.'),link('logSleep',0,sl!=null?'Corrigir':'Registrar','soft'))
   return water+sleepCard+panel('Como você está?',facesMood+line(today?.mood!=null?'Hoje · '+moods[today.mood]:'Escolha como foi o seu dia.')+
    stats(['Sono',today?.sleep!=null?Tracker.dur(today.sleep):'– h'],['Água',(today?.water??'–')+' ml'],['Atividade',(today?.move??'–')+' min'])+buttons(add,link('section',2,'Evolução','soft')))+
-   panel('Hábitos',value(habits(day())+' de '+state.habits.length,'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
+   panel('Hábitos',value(habits(day())+' de '+dueCount(day()),'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
  }
  on('sip',ml=>{change(()=>{state.diary??={};const d=state.diary[day()]??={};d.water=(d.water||0)+(+ml)},'+'+ml+' ml de água')})
  on('setupHealth',()=>Setup.run(0))

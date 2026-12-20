@@ -54,6 +54,13 @@ function note(msg){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
 const tasks=(d=date)=>state.tasks.filter(x=>x.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
 const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
 const habits=d=>state.habits.filter(x=>x.days.includes(d)).length
+// Hábitos com dias da semana: só contam nos dias em que estão marcados (sem dias = todo dia).
+const dueOn=(x,d)=>!x.freq?.length||x.freq.includes(new Date(d+'T12:00').getDay())
+const dueCount=d=>state.habits.filter(x=>dueOn(x,d)).length
+const WEEK=['D','S','T','Q','Q','S','S'],WEEKN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
+const UNITS={vezes:'vezes',min:'min',copos:'copos',ml:'ml',paginas:'páginas',km:'km',h:'h'}
+function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.freq.length===5&&!x.freq.includes(0)&&!x.freq.includes(6)?'Seg a sex':x.freq.slice().sort().map(i=>WEEKN[i]).join(', ')
+ return [f,x.time,x.target?x.target+' '+(UNITS[x.unit]||x.unit||''):''].filter(Boolean).join(' · ')}
 function hero(){
  const pos=[[3,35,1,30,9],[6,10,24,32,-13],[0,61,15,31,12],[2,0,56,29,-10],[1,23,49,31,6],[4,48,55,28,-6],[5,71,53,28,9]]
  if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,icon('spark',18),'briefBtn round','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
@@ -67,7 +74,7 @@ function planner(){
   const has=state.tasks.some(x=>x.date===d&&!x.done)
   return btn('jump',d,'<span>'+weekday+'</span><b>'+Number(d.slice(-2))+'</b><i></i>','weekday'+(selected?' current':'')+(has?' planned':'')+(d===day()?' today':''),fmt(d,{dateStyle:'full'}))
  }).join('')
- const a=tasks(),total=a.length+state.habits.length,done=a.filter(x=>x.done).length+habits(date)
+ const a=tasks(),total=a.length+dueCount(date),done=a.filter(x=>x.done).length+habits(date)
  const pct=total?Math.round(100*done/total):0
  const msg=total?(done===total?'Tudo feito!':done+' de '+total+' concluídos'):'Dia livre'
  const sub=total?'<div class="track"><i style="width:'+pct+'%"></i></div>':'<span>Planeje sua primeira atividade.</span>'
@@ -76,7 +83,7 @@ function planner(){
 }
 function stats(){
  if(view===3)return planner()
- const a=tasks(),n=a.filter(x=>x.done).length,h=state.habits.length,k=habits(date)
+ const a=tasks(),n=a.filter(x=>x.done).length,h=dueCount(date),k=habits(date)
  const week=Array.from({length:7},(_,j)=>shift(date,j-6)),vals=week.map(balance)
  const low=Math.min(...vals),range=Math.max(...vals)-low
  const path='M'+vals.map((v,i)=>i*20+','+(range?52-44*(v-low)/range:31)).join(' L')
@@ -92,7 +99,7 @@ function stats(){
   '<span class="columns" role="img" aria-label="Hábitos nos últimos sete dias: '+week.map(habits).join(', ')+'">'+bars+'</span>',
   '<svg class="trend" viewBox="-5 0 130 70" aria-label="Saldo nos últimos sete dias"><defs><linearGradient x1="0" y1="0" x2="0" y2="1" id="balanceFill"><stop stop-color="#347dff" stop-opacity=".35"/><stop offset="1" stop-color="#347dff" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L120 70H0Z" fill="url(#balanceFill)"/><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="120" cy="'+(range?52-44*(vals[6]-low)/range:31)+'" r="4" fill="currentColor"/></svg>'
  ]
- const pending=a.find(x=>!x.done),nextHabit=state.habits.find(x=>!x.days.includes(date))
+ const pending=a.find(x=>!x.done),nextHabit=state.habits.find(x=>dueOn(x,date)&&!x.days.includes(date))
  const info=[pending?((pending.time?pending.time+' · ':'')+pending.name):'Tudo feito!',nextHabit?nextHabit.name:'Hábitos em dia!',range?'Últimos 7 dias':'Sem variação em 7 dias']
  const values=[n+' <small>de '+a.length+'</small>',k+' <small>de '+h+'</small>',cash]
  const base=['Tarefas','Hábitos','Saldo'].map((s,i)=>{
@@ -119,7 +126,7 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?j:state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,esc(x.name)+(!h&&x.place?'<em class="rowPlace">'+esc(x.place)+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
+ return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,esc(x.name)+(!h&&x.place?'<em class="rowPlace">'+esc(x.place)+'</em>':'')+(h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
  }).join('')
 }
 function agenda(short){if(short&&!tasks().length&&!state.habits.length)return '';return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section><section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
@@ -175,17 +182,28 @@ for(const eventName of ['input','change'])document.addEventListener(eventName,e=
 })
 const submit=(s='Salvar')=>'<button class="primary wide">'+s+'</button>'
 function update(msg){if(save()){if(view!==1&&location.hash)Desk.leave();dlg.close();render(false);if(msg)note(msg)}}
+function habitFields(x={}){
+ x=x||{};const freq=x.freq?.length?x.freq:[0,1,2,3,4,5,6]
+ return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+l+'</span></label>').join('')+'</div>'+
+  '<div class="flowchips quickdays">'+btn('wd-all',0,'Todo dia','chip')+btn('wd-week',0,'Seg a sex','chip')+btn('wd-end',0,'Fim de semana','chip')+'</div></fieldset>'+
+  '<div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
+  '<div class="two">'+field('Meta por dia (opcional)','target',x.target||'','number','min="0" max="100000" step="any" inputmode="decimal" placeholder="Ex.: 30"')+'<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((x.unit||'vezes')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
+  '<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="2" placeholder="Ex.: depois do café, no parque">'+esc(x.notes||'')+'</textarea></label>'+
+  '<p class="fine">Com horário, o hábito também aparece nas notificações e na agenda do celular nos dias escolhidos.</p>'
+}
 function edit(kind,id,message,fromDay){
  const draft=message?.draft, origin=talk
  let h=kind==='habits',f=kind==='money',list=state[kind],obj=list[id],title=h?'hábito':f?'lançamento':'tarefa'
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
- modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field('Descrição','name',initial?.name||'','text','required maxlength="64"')+
+ modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64"'+(h?' placeholder="Ex.: Caminhar, ler, beber água"':''))+
+ (h?habitFields(initial):'')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
  (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false}
- if(h)x.days=obj?.days||[]
+ if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')
+  Object.assign(x,{freq:fq.length===7?undefined:fq,time:d.time||undefined,agent:+d.agent,target:+String(d.target||'').replace(',','.')||undefined,unit:d.target?d.unit:undefined,notes:(d.notes||'').trim()||undefined})}
  else{
   if(f){
    x.category=d.category||category(x.name)
@@ -716,6 +734,7 @@ document.addEventListener('click',e=>{
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
  case 'back':Back.go();break
+ case 'wd-all':case 'wd-week':case 'wd-end':{const set={'wd-all':[0,1,2,3,4,5,6],'wd-week':[1,2,3,4,5],'wd-end':[0,6]}[act];for(let k=0;k<7;k++)$('#inside [name=f'+k+']').checked=set.includes(k);break}
  case 'heroToggle':state.heroCompact=!state.heroCompact;save();render(false);break
  case 'homeEdit':Home.customize();break
  case 'calendar':calendarLink();break

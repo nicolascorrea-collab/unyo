@@ -24,7 +24,7 @@ const Home=(()=>{
    return tile(k,'#7655e0','Sono','clock',Tracker.dur(e.sleep).replace(' min','').replace(' h ','h'),e.bed?e.bed+' → '+e.wake:'Última noite',bar(e.sleep*100/8),'logSleep',0)
   }
   if(k==='spend'){
-   const m=day().slice(0,7),spent=-state.money.filter(x=>x.date.slice(0,7)===m&&x.date<=day()&&x.amount<0).reduce((s,x)=>s+x.amount,0)
+   const m=day().slice(0,7),spent=Math.max(0,-state.money.filter(x=>x.date.slice(0,7)===m&&x.date<=day()&&x.amount<0).reduce((s,x)=>s+x.amount,0))
    const lim=state.profile?.finance?.limit?Math.round(state.profile.finance.limit*100):0
    return tile(k,'#204eb8','Gastos do mês','wallet',money(spent),lim?(spent>lim?'Passou '+money(spent-lim)+' do limite':'Limite '+money(lim)):'Defina um limite com o Nico',lim?bar(spent*100/lim,spent>lim?'#e0484f':''):'','area',1)
   }

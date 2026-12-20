@@ -197,3 +197,12 @@ html,body{overscroll-behavior-x:none}
 .hero.slim .heroActions{display:flex;gap:6px;margin:0;flex:none}.hero.slim .heroToggle{position:static;background:#ffffffb3}
 .hero.slim .primary{min-height:40px;padding:8px 14px}.hero.slim .briefBtn.round{width:40px;height:40px;min-height:0;padding:0;display:grid;place-items:center}
 .tile.t-mood{grid-column:1/-1;min-height:0}.t-mood .tmoods{justify-content:flex-start;gap:10px}.t-mood .tmood .face{width:30px!important;height:30px!important}
+/* Dias da semana do hábito */
+.weekpick{border:0;padding:0;margin:4px 0 12px}.weekpick legend{font-weight:600;padding:0;margin-bottom:8px}
+.weekpick>div:first-of-type{display:flex;gap:6px;justify-content:space-between}
+.wday{margin:0;flex:1}.wday input{position:absolute;opacity:0;pointer-events:none}
+.wday span{display:grid;place-items:center;height:42px;border-radius:14px;background:var(--pale);font-weight:700;color:var(--sub);transition:background .2s,color .2s,transform .15s;cursor:pointer}
+.wday input:checked+span{background:var(--accent,#5a35c4);color:#fff}
+.wday input:focus-visible+span{outline:2px solid var(--accent,#5a35c4);outline-offset:2px}
+.wday span:active{transform:scale(.94)}
+.quickdays{margin-top:8px}
