@@ -44,7 +44,11 @@ function seed(){
 }
 let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
 function save(){if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
-function note(msg){let t=$('#toast');(dlg.open?dlg:document.body).append(t);t.textContent=msg;if(msg.startsWith('Tudo feito'))t.insertAdjacentHTML('afterbegin',face(6,53));t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2400)}
+function note(msg){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
+ // Aviso no topo: ícone de ok, ou de atenção quando algo não deu certo.
+ const bad=/^(não|nao|erro|esse dia|a memória guarda|verifique|confira|muitas)/i.test(msg)||/não foi possível|não consegui/i.test(msg)
+ t.className=bad?'bad':'';t.innerHTML=(msg.startsWith('Tudo feito')?face(6,30):'<span class="ticon">'+(bad?'!':'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')+'</span>')+'<span class="tmsg"></span>';t.querySelector('.tmsg').textContent=msg
+ void t.offsetWidth;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),2400)}
 const tasks=(d=date)=>state.tasks.filter(x=>x.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
 const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
 const habits=d=>state.habits.filter(x=>x.days.includes(d)).length

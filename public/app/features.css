@@ -113,3 +113,13 @@ header .back[hidden]{display:none}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 html,body{overscroll-behavior-x:none}
+
+/* Avisos no topo, como um banner do iPhone */
+#toast,dialog #toast{position:fixed;display:flex;align-items:center;gap:10px;z-index:30;top:calc(10px + env(safe-area-inset-top));bottom:auto;left:50%;margin:0;transform:translate(-50%,-18px) scale(.96);opacity:0;
+ background:color-mix(in srgb,var(--surface,#fff) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);color:var(--ink,#19191e);
+ border:1px solid color-mix(in srgb,var(--ink,#19191e) 8%,transparent);border-radius:22px;padding:10px 18px 10px 10px;box-shadow:0 12px 36px #120a2826,0 2px 6px #120a2814;
+ font-weight:600;font-size:15px;line-height:1.3;width:max-content;max-width:min(92%,440px);pointer-events:none;transition:transform .38s cubic-bezier(.2,.9,.25,1.15),opacity .25s}
+#toast.on,dialog #toast.on{opacity:1;transform:translate(-50%,0) scale(1);display:flex}
+#toast .ticon{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#00a680;color:#fff;font-weight:800;font-size:16px}
+#toast.bad .ticon{background:#e0484f}
+#toast .face{margin:0;animation:none;flex:none}
