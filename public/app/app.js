@@ -461,7 +461,7 @@ async function aiReply(text,log,voice=false){
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,27)+names[agent]+'</b><span class="dots"><i></i><i></i><i></i></span></div>');area.scrollTop=area.scrollHeight
  let replies
  try{
-  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[]),now=Date.now()
+  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],state.memory?.context?dayContext():[]),now=Date.now()
   replies=r.replies.map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
   if(r.plan?.length)replies.at(-1).plan=r.plan
@@ -628,16 +628,32 @@ document.addEventListener('change',e=>{
  if(pref){state[pref]=e.target.checked;save();render(false);if(pref==='dark')document.documentElement.classList.toggle('dark',state.dark)}
 })
 // Memória da equipe: o que a pessoa quer que os assistentes lembrem. Ela escreve, apaga e decide se vai para a IA.
+// Resumo do dia que a pessoa escolheu mostrar à IA (Memória da equipe). Só fatos curtos de hoje.
+function dayContext(){
+ const d=day(),e=state.diary?.[d]||{},h=state.profile?.health||{},out=[]
+ const tasks=state.tasks.filter(t=>t.date===d).slice(0,10)
+ if(tasks.length)out.push('Tarefas de hoje: '+tasks.map(t=>t.name+(t.time?' às '+t.time:'')+(t.done?' (feita)':'')).join('; '))
+ const late=state.tasks.filter(t=>!t.done&&t.date<d).length;if(late)out.push(late+' tarefa(s) atrasada(s)')
+ if(state.habits.length)out.push('Hábitos: '+state.habits.map(x=>x.name).slice(0,8).join(', '))
+ if(h.goal||e.water)out.push('Água hoje: '+(e.water||0)+' ml'+(h.goal?' de '+h.goal+' ml':''))
+ if(e.sleep!=null)out.push('Sono da última noite: '+e.sleep+' h'+(e.bed?' (deitou '+e.bed+', acordou '+e.wake+')':''))
+ if(e.move)out.push('Movimento hoje: '+e.move+' min')
+ if(e.mood!=null)out.push('Humor de hoje: '+['muito ruim','ruim','ok','bom','ótimo'][e.mood])
+ for(const g of (state.goals||[]).slice(0,8))out.push('Meta de '+names[g.agent]+': '+g.name+', '+g.current+' de '+g.target+(g.unit==='money'?' reais':' '+g.unit))
+ if(h.wake)out.push('Acorda '+h.wake+', dorme '+(h.sleep||'?'))
+ return out.map(s=>s.slice(0,200)).slice(0,20)
+}
 function memory(){
  const m=state.memory??={notes:[],share:false}
  modal('Memória da equipe','<p>Conte o que a equipe deve lembrar sobre você, como “Prefiro treinar de manhã” ou “Recebo no dia 5”. Você pode apagar a qualquer momento.</p>'+
   (m.notes.length?'<div class="memlist">'+m.notes.map((n,i)=>'<div><span>'+esc(n)+'</span>'+btn('forget',i,icon('x',16),'round','Apagar lembrança')+'</div>').join('')+'</div>':'<p class="fine">Nada guardado ainda.</p>')+
   '<form>'+field('Nova lembrança','note','','text','maxlength="120" placeholder="Ex.: Trabalho das 9h às 18h"')+
   '<label class="toggle"><input name="share" type="checkbox" '+(m.share?'checked':'')+'> Usar nas conversas com a IA</label>'+
-  '<p class="fine">Com isso ligado, estas lembranças vão junto para o Google Gemini quando você conversa. No plano gratuito o Google pode usar esse conteúdo. Não escreva dados de saúde, documentos ou senhas.</p>'+submit()+'</form>',d=>{
+  '<label class="toggle"><input name="context" type="checkbox" '+(m.context?'checked':'')+'> Deixar a equipe ver meu dia: tarefas de hoje, água, sono, humor e metas</label>'+
+  '<p class="fine">Com isso ligado, as lembranças e o resumo do seu dia vão junto para o Google Gemini quando você conversa, para a equipe responder com base na sua rotina. No plano gratuito o Google pode usar esse conteúdo. Não escreva dados de saúde, documentos ou senhas.</p>'+submit()+'</form>',d=>{
   const n=(d.note||'').trim().replace(/\s+/g,' ')
   if(n&&!m.notes.includes(n)){if(m.notes.length>=20)return note('A memória guarda até 20 lembranças.');m.notes.push(n)}
-  m.share=!!d.share;if(save())memory();note(n?'Lembrança guardada':'Memória salva')
+  m.share=!!d.share;m.context=!!d.context;if(save())memory();note(n?'Lembrança guardada':'Memória salva')
  })
 }
 async function installApp(){

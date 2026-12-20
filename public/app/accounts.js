@@ -52,7 +52,7 @@ async function load(){
  return {id:me.id,email:me.email,...data}
 }
 // Conversa com a IA pela função "assistente" do Supabase (Gemini). Só para membros do beta.
-async function askAI(agent,message,history,memory=[]){return call('/functions/v1/assistente',{body:{agent,message,history,memory},timeout:30000})}
+async function askAI(agent,message,history,memory=[],context=[]){return call('/functions/v1/assistente',{body:{agent,message,history,memory,context},timeout:30000})}
 // Lembretes por notificação: inscreve este aparelho na função "lembretes".
 const Push={
  supported:()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,
