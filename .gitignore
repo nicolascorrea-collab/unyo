@@ -4,4 +4,4 @@ private/
 __pycache__/
 *.pyc
 
-widget-iphone/
+widget-iphone*/
