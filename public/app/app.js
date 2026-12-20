@@ -16,7 +16,7 @@ moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',
 bell:'M3 17Q6 15 6 10A6 6 0 0 1 18 10Q18 15 21 17ZM10 20q2 3 4 0',
 wallet:'M19 8V4L5 6Q3 6 3 9V18Q3 20 5 20H21V9H4M21 13H16V16H21',
 heart:'M12 20L4 12C-2 5 7 0 12 7C17 0 26 5 20 12Z',circle:'M21 12A9 9 0 1 1 15 3.5M9 11l3 3L21 5',
-left:'M15 5L8 12L15 19',down:'M6 9L12 15L18 9',right:'M9 5L16 12L9 19',sound:'M3 10H7L12 5V19L7 14H3ZM16 9Q19 12 16 15M19 5Q25 12 19 19',
+left:'M15 5L8 12L15 19',down:'M6 9L12 15L18 9',collapse:'M6 15L12 9L18 15',right:'M9 5L16 12L9 19',sound:'M3 10H7L12 5V19L7 14H3ZM16 9Q19 12 16 15M19 5Q25 12 19 19',
 trash:'M3 6H21M9 3H15M6 6L7 21H17L18 6M10 10V17M14 10V17',download:'M12 3V15M6 9L12 15L18 9M3 16V21H21V16',
 water:'M12 2Q4 12 5 15a7 7 0 0 0 14 0Q20 12 12 2Z',clock:'M12 3a9 9 0 1 0 .1 0M12 7v5l3 2',book:'M12 6Q6 3 2 5V19Q6 17 12 20Q18 17 22 19V5Q18 3 12 6V20',
 spark:'M10 4Q10 13 2 13Q10 13 10 22Q10 13 18 13Q10 13 10 4ZM19 2V8M16 5H22',
@@ -56,7 +56,8 @@ const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
 const habits=d=>state.habits.filter(x=>x.days.includes(d)).length
 function hero(){
  const pos=[[3,35,1,30,9],[6,10,24,32,-13],[0,61,15,31,12],[2,0,56,29,-10],[1,23,49,31,6],[4,48,55,28,-6],[5,71,53,28,9]]
- return '<section class="hero"><div class="intro"><div class="date">'+icon('date',17)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1><p>Como sua equipe pode ajudar hoje?</p>'+'<div class="heroActions">'+btn('chat',6,icon('chat',18)+'Falar com Juno','primary')+btn('summary',0,icon('spark',18)+'Meu resumo','briefBtn')+'</div>'+'</div><div class="pile"><svg viewBox="0 0 500 270" class="deco"><path d="M42 52Q44 76 62 77Q43 79 42 102Q40 79 22 77Q40 76 42 52M455 14Q457 32 470 33Q457 35 455 53Q453 35 440 33Q453 32 455 14"/><path d="M142 52L126 33M160 39L153 18M126 69L105 62" fill="none" stroke="#18181c" stroke-width="5" stroke-linecap="round"/></svg>'+pos.map(([i,x,y,w,r])=>'<button aria-label="Conversar com '+names[i]+'" data-act="chat" data-v="'+i+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;--r:'+r+'deg">'+face(i)+'</button>').join('')+'</div></section>'
+ if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,icon('spark',18),'briefBtn round','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
+ return '<section class="hero">'+btn('heroToggle',0,icon('collapse',18),'round heroToggle','Compactar topo')+'<div class="intro"><div class="date">'+icon('date',17)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1><p>Como sua equipe pode ajudar hoje?</p>'+'<div class="heroActions">'+btn('chat',6,icon('chat',18)+'Falar com Juno','primary')+btn('summary',0,icon('spark',18)+'Meu resumo','briefBtn')+'</div>'+'</div><div class="pile"><svg viewBox="0 0 500 270" class="deco"><path d="M42 52Q44 76 62 77Q43 79 42 102Q40 79 22 77Q40 76 42 52M455 14Q457 32 470 33Q457 35 455 53Q453 35 440 33Q453 32 455 14"/><path d="M142 52L126 33M160 39L153 18M126 69L105 62" fill="none" stroke="#18181c" stroke-width="5" stroke-linecap="round"/></svg>'+pos.map(([i,x,y,w,r])=>'<button aria-label="Conversar com '+names[i]+'" data-act="chat" data-v="'+i+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;--r:'+r+'deg">'+face(i)+'</button>').join('')+'</div></section>'
 }
 function planner(){
  const first=shift(date,-((new Date(date+'T12:00').getDay()+6)%7))
@@ -94,7 +95,7 @@ function stats(){
  const pending=a.find(x=>!x.done),nextHabit=state.habits.find(x=>!x.days.includes(date))
  const info=[pending?((pending.time?pending.time+' · ':'')+pending.name):'Tudo feito!',nextHabit?nextHabit.name:'Hábitos em dia!',range?'Últimos 7 dias':'Sem variação em 7 dias']
  const values=[n+' <small>de '+a.length+'</small>',k+' <small>de '+h+'</small>',cash]
- return '<div class="stats">'+['Tarefas','Hábitos','Saldo'].map((s,i)=>{
+ const base=['Tarefas','Hábitos','Saldo'].map((s,i)=>{
   const add=['editT','editH','editM'][i],id=[2,0,1][i]
   const title='<span class="metricLabel">'+icon(['circle','heart','wallet'][i],21)+s+'</span>'
   const scene='<span class="artwork" aria-hidden="true">'+face(id,87)+icon(['clock','heart','wallet'][i],25)+icon('spark',24)+'</span>'
@@ -105,7 +106,11 @@ function stats(){
   const foot=empty[i]?btn(add,-1,icon('plus',17)+['Nova tarefa','Novo hábito','Novo lançamento'][i],'newItem'):
     '<div class="controls">'+btn('stat',i,['Ver rotina','Ver hábitos','Ver extrato'][i]+icon('arrow',17),'detail')+btn(add,-1,icon('plus',19),'quick',['Nova tarefa','Novo hábito','Novo lançamento'][i])+'</div>'
   return '<section class="metric s'+i+(empty[i]?' vacant':'')+'" style="--seq:'+i+'">'+primary+foot+'</section>'
- }).join('')+'</div>'
+ })
+ // No Início a pessoa escolhe os cartões e a ordem (Personalizar início).
+ if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
+ const map={tasks:base[0],habits:base[1],money:base[2]}
+ return '<div class="stats home">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
@@ -140,7 +145,7 @@ function render(motion=true){
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+btn('area',1,face(1,32)+'Finanças')+btn('area',0,face(0,32)+'Saúde')+btn('area',4,face(4,32)+'Estudos')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
- if(old&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
+ if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
 function modal(title,html,submit){
  play.pause();talk=-1;summaryDay=null;dlg.className=''
@@ -711,6 +716,8 @@ document.addEventListener('click',e=>{
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
  case 'back':Back.go();break
+ case 'heroToggle':state.heroCompact=!state.heroCompact;save();render(false);break
+ case 'homeEdit':Home.customize();break
  case 'calendar':calendarLink();break
  case 'calNew':calendarLink(true);note('Link novo gerado. Assine de novo no calendário.');break
  case 'calCopy':navigator.clipboard?.writeText($('#inside').dataset.cal).then(()=>note('Link copiado'),()=>note('Não foi possível copiar.'));break
