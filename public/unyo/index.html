@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unyo • Conheça sua equipe</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf8;color:#18181c;font:16px system-ui,sans-serif;letter-spacing:-.035em}
+header,main,.controls,nav,button,a{display:flex;align-items:center}
+header,main{max-width:965px;margin:auto;padding:0 24px;justify-content:space-between}
+header{height:76px;border-bottom:1px solid #18181c1c}
+header img{width:92px}
+button,a{cursor:pointer;border:0;text-decoration:none;color:inherit;background:transparent;font:inherit;letter-spacing:inherit;justify-content:center}
+.zip,#play,#save{border-radius:32px;font-weight:600;font-size:15px;padding:12px 18px}
+.zip,#play{background:#18181c;color:white}
+main{gap:65px;justify-content:center;padding-block:30px}
+article{width:51%}
+h1{font-size:clamp(48px,5.8vw,78px);letter-spacing:-.075em;line-height:.99;margin:0 0 32px}
+em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.06em}
+section{position:relative;aspect-ratio:9/16;width:min(40%,calc((100dvh - 145px)*9/16));border-radius:25px;overflow:hidden;box-shadow:0 0 0 1px #18181c11,0 12px 48px #1915220c}
+video{display:block;width:100%;height:100%}
+nav{justify-content:space-between;gap:3px}
+nav button{flex-flow:column;gap:5px;font-weight:530;font-size:14px;padding:0}
+nav img{width:clamp(38px,5vw,59px);border-radius:50%;padding:6px;transition:transform .2s}
+nav button:hover img{transform:translateY(-3px)}
+nav button.active img{background:white;box-shadow:0 0 0 1.6px currentColor}
+.controls{gap:9px;margin-top:30px}#play,#save{flex:1;white-space:nowrap}#save{background:#eae9ee}
+#all{margin-top:13px;border:1px solid #d7d7dc;border-radius:50px;width:100%;padding:12px;font-size:15px;font-weight:520}
+button:disabled{opacity:.55}
+@media(max-width:720px) and (orientation:portrait){
+ header{height:56px;padding:0 16px}header img{width:73px}.zip{font-size:13px;padding:9px 14px}
+ main{padding:12px 13px 20px;gap:14px;flex-flow:column}
+ article{display:contents}
+ h1{font-size:clamp(26px,7.7vw,40px);margin:0;order:-2}h1 br{display:none}
+ nav{width:100%;max-width:410px;order:-1}nav img{width:min(11vw,48px);padding:4px}nav button{font-size:12px}
+ section{width:min(100%,max(172px,calc((100dvh - 328px)*9/16)));border-radius:17px}
+ .controls,#all{width:100%;max-width:410px;margin:0}
+ #all{padding:9px;font-size:14px}
+}
+@media(orientation:landscape) and (max-height:560px){
+ header,h1{display:none}main{padding:4px 12px;gap:30px}section{width:calc((100dvh - 8px)*9/16)}article{width:57%}nav img{width:39px}nav button{font-size:12px}
+}
+</style>
+<header><strong style="font:700 36px Arial,sans-serif;letter-spacing:-.079em">unyo.</strong><a class="zip" href="Unyo-7-filmes.zip" download>↓ Baixar os 7 em ZIP</a></header>
+<main>
+<section><video playsinline preload="auto" poster="Juno.jpg"></video></section>
+<article>
+<h1>Conheça <br><em>sua equipe.</em></h1>
+<nav aria-label="Escolha seu agente"></nav>
+<div class="controls"><button id="play" disabled>Carregando…</button><a id="save" download>↓ Baixar MP4</a></div>
+<button id="all">Assistir aos sete · 2 min 20 s</button>
+</article>
+</main>
+<script>
+const names='Juno Vivi Nico Lume Pipa Sol Zuri'.split(' '), $=s=>document.querySelector(s),v=$('video'),play=$('#play'),save=$('#save'),all=$('#all')
+let now='',obj,request
+names.forEach(n=>{
+ let b=document.createElement('button')
+ b.innerHTML='<img alt="" src="../marca/vetores/'+n+'.svg">'+n
+ b.onclick=()=>choose(n)
+ $('nav').append(b)
+})
+function run(){v.play().catch(()=>{v.controls=true})}
+play.onclick=()=>v.paused?run():v.pause()
+v.onclick=()=>{if(!v.controls)run()}
+v.onplaying=()=>{play.textContent='Pausar';v.controls=true}
+v.onpause=()=>{play.textContent='Continuar'}
+v.onended=()=>{play.textContent='Rever';v.controls=false}
+v.onloadedmetadata=()=>{play.textContent='Assistir · '+(now==='Equipe'?'2m20':'20 s');play.disabled=false}
+v.onerror=()=>{play.disabled=false;play.textContent='Abrir vídeo';play.onclick=()=>location.href=save.href}
+all.onclick=()=>choose('Equipe',true)
+async function choose(n,autoplay=false){
+ if(request)request.abort()
+ request=new AbortController()
+ const signal=request.signal
+ now=n
+ v.pause();v.controls=false;v.removeAttribute('src');v.load()
+ if(obj)URL.revokeObjectURL(obj)
+ document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('active',b.textContent===n);b.setAttribute('aria-pressed',b.textContent===n)})
+ play.disabled=true;play.textContent='Carregando…';play.onclick=()=>v.paused?run():v.pause()
+ all.hidden=n==='Equipe'; all.style.display=n==='Equipe'?'none':'flex'
+ v.poster=(n==='Equipe'?'Juno':n)+'.jpg';save.href=n+'.mp4';save.download='Unyo-'+n+'.mp4'
+ v.setAttribute('aria-label','Comercial Unyo • '+n)
+ try{
+ const r=await fetch(save.href,{signal})
+ if(!r.ok)throw Error()
+ const blob=await r.blob()
+ if(signal.aborted)return
+ obj=URL.createObjectURL(blob.slice(0,blob.size,'video/mp4'));v.src=obj
+ }catch(e){if(signal.aborted)return;v.src=save.href}
+ if(autoplay)run()
+}
+choose(names.includes(location.hash.slice(1))?location.hash.slice(1):'Juno')
+</script></html>
