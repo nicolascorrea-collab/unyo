@@ -18,6 +18,14 @@ Em **Meu perfil** cada pessoa pode exportar os próprios dados (JSON) e excluir 
 
 `.github/workflows/backup.yml` faz todo dia, às 03:17, um dump das contas e dos dados, criptografado com AES-256, e guarda por 30 dias nos artefatos do GitHub Actions. Precisa dos segredos `SUPABASE_DB_URL` (string *Session pooler* do botão Connect) e `BACKUP_PASSPHRASE`. Para restaurar: baixe o artefato, rode `gpg -d unyo-AAAA-MM-DD.dump.gpg > backup.dump` e `pg_restore --no-owner --data-only -d "$SUPABASE_DB_URL" backup.dump`.
 
+## IA nas conversas
+
+A função `supabase/functions/assistente/index.ts` (Edge Function do Supabase) responde com o Gemini quando as regras locais do app não reconhecem o pedido. Ela confere o login, aceita só membros do beta e conta 40 pedidos por pessoa por dia (`public.use_ai`). Cada agente tem instruções próprias no topo do arquivo, seguindo o tom de voz do manual: até 3 frases, ação antes do conselho, sem markdown. A Vivi não faz diagnóstico e indica o SAMU (192) em emergência. O Nico não recomenda investimentos. Nenhum agente pede ou repete senhas, cartões ou documentos.
+
+A chave fica no segredo `GEMINI_API_KEY` do Supabase (Edge Functions → Secrets), nunca no app. O modelo padrão é `gemini-flash-lite-latest`; para trocar, crie o segredo `GEMINI_MODEL`. Para publicar mudanças na função: `supabase functions deploy assistente`.
+
+No plano grátis do Gemini o Google pode usar o conteúdo enviado para melhorar os produtos dele. Por isso a IA recebe só a mensagem e as últimas trocas da conversa, sem tarefas, gastos ou hábitos.
+
 ## Módulos
 
 O Juno coordena regras locais e o resumo. A Vivi organiza consultas e hábitos, sem diagnóstico ou reserva externa. O Nico separa previsões de pagamentos e agrupa gastos por categoria. As contas fixas são calculadas pelo dia original de vencimento a cada mês. O Lume organiza tarefas, a Pipa planeja revisões, o Sol divide orçamentos e a Zuri calcula o ponto de equilíbrio. Recursos de plano e voz são demonstrativos. Sem IA externa, notificações push ou cobrança.
