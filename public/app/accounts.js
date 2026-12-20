@@ -189,7 +189,7 @@ function deleteAccount(){
   const button=$('#inside form button'),error=$('#authError')
   if(d.confirm.trim().toUpperCase()!=='EXCLUIR'){error.textContent='Digite EXCLUIR para confirmar.';return}
   busy(button,true);error.textContent=''
-  try{await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key)}catch{};Desk.leave();location.reload()}
+  try{if(typeof Files!=='undefined')await Files.wipe();await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key)}catch{};Desk.leave();location.reload()}
   catch{busy(button,false);error.textContent='Não foi possível excluir agora. Tente de novo.'}
  })
 }

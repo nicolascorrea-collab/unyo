@@ -43,7 +43,9 @@ function seed(){
  return s
 }
 let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
-function save(){if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
+// Cada conversa guarda as últimas 300 mensagens; as mais antigas saem para o salvamento continuar leve.
+function trimLogs(){for(const k in state.logs||{}){const l=state.logs[k];if(Array.isArray(l)&&l.length>300)l.splice(0,l.length-300)}}
+function save(){trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
 function note(msg){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
  // Aviso no topo: ícone de ok, ou de atenção quando algo não deu certo.
  const bad=/^(não|nao|erro|esse dia|a memória guarda|verifique|confira|muitas)/i.test(msg)||/não foi possível|não consegui/i.test(msg)

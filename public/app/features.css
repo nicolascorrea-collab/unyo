@@ -123,3 +123,11 @@ html,body{overscroll-behavior-x:none}
 #toast .ticon{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#00a680;color:#fff;font-weight:800;font-size:16px}
 #toast.bad .ticon{background:#e0484f}
 #toast .face{margin:0;animation:none;flex:none}
+
+/* Arquivos de cada assistente */
+.files .frow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--ink,#19191e) 8%,transparent);padding:10px 2px;min-height:56px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.files .frow:first-of-type{border-top:0}
+.ficon{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--tone,#5a35c4) 14%,transparent);color:var(--tone,#5a35c4);font-size:11px;font-weight:800}
+.fname{flex:1;min-width:0;display:grid}.fname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.fname small{color:var(--sub);font-size:13px}
+.fview{display:block;width:100%;max-height:60dvh;object-fit:contain;border-radius:16px;background:var(--pale);margin:4px 0 14px}
+.btnlink{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:99px;background:var(--ink,#19191e);color:var(--surface,#fff);text-decoration:none;font-weight:600;margin-bottom:10px}

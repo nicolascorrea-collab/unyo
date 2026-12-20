@@ -95,7 +95,7 @@ const Desk=(()=>{
    '<div class="workNav">'+link('area',-1,icon('left',16)+'Equipe','back')+'<select aria-label="Trocar área" id="swapAgent">'+order.map(n=>'<option value="'+n+'" '+(n===i?'selected':'')+'>'+titles[n]+'</option>').join('')+'</select></div>'+
    '<section class="workHero"><div><b>'+names[i]+(i===3?(typeof Checkout!=='undefined'&&Checkout.current()!=='free'?' · Premium ativo':' · Demo Premium'):'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
-   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(m.tool.tab===tab?m.tool.page():m.page(tab))+'</div></div>'
+   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+(m.tool.tab===tab?m.tool.page():m.page(tab))+'</div></div>'
  }
  document.addEventListener('change',e=>{if(e.target.id==='swapAgent')open(+e.target.value)})
  document.addEventListener('click',e=>{
