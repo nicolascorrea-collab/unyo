@@ -17,6 +17,14 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - [ ] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business).
 - [ ] **Agentes sem repetição.** Em qualquer peça (site, app, vídeos), cada agente aparece no máximo uma vez. Só no Business, onde cada pessoa tem uma família, eles podem se repetir.
 
+- [ ] **Movimentos das partes novas do app** (o Claude fez a parte funcional; os movimentos são do ChatGPT, seguindo o manual: um gesto por vez, 120 ms para piscar, 300 ms para revelar, só opacidade com movimento reduzido):
+  - Conversa com IA (`aiReply` em `app.js`): enquanto espera, hoje há três pontinhos. Trocar por o rosto do agente "pensando" (olhar desloca e volta). Cada fala da equipe entra uma depois da outra (`.history .bubble.reply`).
+  - Quadro do plano da IA (`.aiplan`): os rostos dos responsáveis entram um a um; ao tocar em "Adicionar plano", os itens "voam" para a rotina ou os rostos pulam.
+  - Voz (`.compose .mic.on` e `Voice.say`): microfone ouvindo (pulso suave) e o agente balançando enquanto a resposta é lida em voz alta (como `.stage.speaking`).
+  - Checkout (`checkout.js`): bolinha do "Pagar" (`button.busy`), espera do Pix (`.pixwait .spin`) e a tela "Pagamento aprovado" (`.approved`, hoje só confete).
+  - Memória da equipe (`.memlist`): lembrança nova entrando e a apagada saindo.
+  - Aviso "Atualizado com o outro aparelho" (toast da sincronização).
+
 ## Para o Claude: infraestrutura, contas e dados
 
 - [ ] Backups: o usuário precisa criar os segredos `SUPABASE_DB_URL` e `BACKUP_PASSPHRASE` no GitHub (ver README).
@@ -28,6 +36,8 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - [x] Memória da equipe (Meu perfil): lembranças da pessoa, enviadas à IA só se ela ligar.
 - [x] Voz: microfone nas conversas (reconhecimento do navegador) e respostas lidas em voz alta quando a mensagem veio por voz.
 - [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
+
+- [ ] **Notificações push (lembretes de tarefas).** Começado: extensões `pg_cron` e `pg_net` ligadas e tabelas `private.app_secrets` (com o segredo do agendador gerado no próprio banco), `private.push_subs` e `private.push_sent`. O schema `private` não é acessível a `anon` nem `authenticated` (conferido). Falta: confirmar a migração que liga RLS nessas tabelas (o Supabase pediu confirmação), a função `lembretes` (chaves VAPID geradas no servidor, inscrição do aparelho e envio a cada 5 min), o `push` no `sw.js` e o botão "Lembretes" no perfil. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+).
 
 ## Depois do beta
 
