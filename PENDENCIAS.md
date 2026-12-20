@@ -21,7 +21,8 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 
 - [ ] Backups: o usuário precisa criar os segredos `SUPABASE_DB_URL` e `BACKUP_PASSPHRASE` no GitHub (ver README).
 - [ ] E-mails com a cara da Unyo: precisa de domínio + SMTP próprio (Resend). Modelos prontos em `supabase/emails/`.
-- [ ] IA nos agentes: Gemini (plano grátis) por uma Edge Function do Supabase. Aguardando a chave do usuário.
+- [x] IA nos agentes: função `assistente` no Supabase (`supabase/functions/assistente/`) chama o Gemini (modelo `gemini-flash-lite-latest`, ou `GEMINI_MODEL`). Só membros, 40 pedidos por pessoa por dia (`public.use_ai`). No app, entra quando as regras locais não reconhecem o pedido. Falta o usuário guardar o segredo `GEMINI_API_KEY`.
+- [ ] IA com contexto: hoje a IA não lê tarefas, gastos nem hábitos (decisão de privacidade no plano grátis do Gemini). Avaliar o plano pago antes de mandar dados da pessoa.
 - [ ] Checkout fictício (cartão e Pix simulados, aviso "Pagamento de teste") e planos. Aguardando preços e regras de cada plano.
 - [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
 

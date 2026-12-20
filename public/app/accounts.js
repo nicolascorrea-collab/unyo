@@ -51,6 +51,8 @@ async function load(){
  try{localStorage.removeItem(draftKey)}catch{}
  return {id:me.id,email:me.email,...data}
 }
+// Conversa com a IA pela função "assistente" do Supabase (Gemini). Só para membros do beta.
+async function askAI(agent,message,history){return call('/functions/v1/assistente',{body:{agent,message,history},timeout:30000})}
 function syncStatus(){
  const b=$('#sync')
  if(b)b.textContent=conflict?'Conflito · Revisar':pending?(writing?'Salvando…':'Tentar sincronizar'):'Salvo na conta'

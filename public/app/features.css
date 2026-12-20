@@ -25,3 +25,5 @@ button.busy::after{content:"";position:absolute;inset:0;margin:auto;width:20px;h
 .light button.busy::after{border-color:var(--ink) #0002 #0002}
 @keyframes spin{to{transform:rotate(360deg)}}
 .doneMsg{background:var(--pale);border-radius:16px;padding:14px 16px;margin-top:8px}.doneMsg p{margin:0}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.typing .dots{display:inline-flex;gap:4px;padding:6px 0}.typing .dots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.5;animation:bounce .45s ease-in-out infinite alternate}.typing .dots i:nth-child(2){animation-delay:.15s}.typing .dots i:nth-child(3){animation-delay:.3s}

@@ -39,3 +39,9 @@
  viewport?.addEventListener('scroll',schedule)
  window.addEventListener('resize',schedule)
 })()
+
+// Sem zoom no app: bloqueia o gesto de pinça (o iOS ignora user-scalable=no). O toque duplo é barrado pelo touch-action do CSS.
+;(()=>{
+ for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventListener(g,e=>e.preventDefault(),{passive:false})
+ document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
+})()

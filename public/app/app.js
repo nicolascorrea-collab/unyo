@@ -413,7 +413,7 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
- modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios')+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'Respostas com IA (Google Gemini) · Não envie dados sensíveis':'Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
@@ -442,14 +442,26 @@ function send(s){
  }
  if(summaryDay)showMode(null)
  let log=state.logs[talk]??=[]
- const replies=careRequest(text)||savingsRequest(text)||interpret(text)||Desk.interpretArea(text,talk)||
+ const known=careRequest(text)||savingsRequest(text)||interpret(text)||Desk.interpretArea(text,talk)||
   (/viaj|viag|ferias|férias|prova|estud|ingl[eê]s|aprender|econom|gasto|dinheiro|poupar|finan|ideia|neg[oó]cio|vend|empresa|sono|dormir|relax|exerc|sa[uú]de|moviment|trein/i.test(text)
-   ?plan(text,talk).map(([agent,text])=>({agent,text,ts:Date.now()}))
-   :Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.'))
+   ?plan(text,talk).map(([agent,text])=>({agent,text,ts:Date.now()})):null)
+ // Pedido que as regras do app não reconhecem: com conta, a IA responde; sem conta, a mensagem de sempre.
+ if(!known&&user&&typeof askAI==='function')return aiReply(text,log)
+ const replies=known||Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.')
  log.push({agent:-1,text,ts:Date.now()},...replies)
  save();messages();$('.compose input').value=''
  ;[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.23)+'s';b.classList.add('reply')})
  $('.stage').classList.add('hop');setTimeout(()=>$('.stage')?.classList.remove('hop'),700)
+}
+async function aiReply(text,log){
+ const agent=talk,history=log.slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
+ log.push({agent:-1,text,ts:Date.now()});save();messages();$('.compose input').value=''
+ const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,27)+names[agent]+'</b><span class="dots"><i></i><i></i><i></i></span></div>');area.scrollTop=area.scrollHeight
+ let reply
+ try{reply=(await askAI(agent,text,history)).text}
+ catch(e){reply=({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}
+ log.push({agent,text:reply,ts:Date.now()});save()
+ if(talk===agent&&dlg.open){messages();const b=[...document.querySelectorAll('.history .bubble')].at(-1);b?.classList.add('reply')}
 }
 function readyVoice(){if($('.listen')){$('.listen').innerHTML=icon('sound',17)+'Ouvir';$('.stage').classList.remove('speaking')}}
 play.onended=readyVoice

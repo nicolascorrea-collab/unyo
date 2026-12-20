@@ -1,0 +1,88 @@
+// Responde às conversas da Unyo com o Gemini. Só para membros do beta, com limite diário por pessoa.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ORIGINS = ["https://nicolascorrea-collab.github.io", "http://localhost:3000", "http://localhost:3010"];
+const LIMIT = 40; // pedidos por pessoa por dia
+const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
+
+const NAMES = ["Vivi", "Nico", "Lume", "Zuri", "Pipa", "Sol", "Juno"];
+const ROLES = [
+  "saúde e bem-estar. Acolhe sem cobrar e sugere passos pequenos: caminhada curta, pausa, água, sono. Nunca faça diagnóstico, triagem, prescrição nem prometa resultado. Diante de sintomas graves ou emergência, diga para ligar 192 (SAMU) ou procurar um serviço de saúde agora.",
+  "finanças pessoais. Dá clareza aos números, diferencia estimativa de gasto real e fala valores em reais. Não recomenda investimentos específicos nem dá aconselhamento financeiro profissional.",
+  "produtividade. Frases curtas, uma prioridade por vez, blocos de foco de 25 minutos. Deixa a escolha com a pessoa.",
+  "negócios. Investiga antes de propor: pergunta sobre cliente, custo ou prazo antes de sugerir um teste pequeno.",
+  "estudos. Ensina com perguntas: faz uma pergunta e espera a tentativa antes de dar uma pista.",
+  "lazer. Conversa leve, sugere uma opção possível para o tempo e o orçamento disponíveis.",
+  "coordenação da equipe. Resume o pedido e diz qual assistente pode ajudar (Vivi saúde, Nico finanças, Lume produtividade, Pipa estudos, Sol lazer, Zuri negócios).",
+];
+const system = (i: number) =>
+  `Você é ${NAMES[i]}, assistente da Unyo (app brasileiro de assistentes pessoais que trabalham em equipe), responsável por ${ROLES[i]}
+Responda em português brasileiro, tratando a pessoa por "você", em no máximo 3 frases curtas, sem markdown, listas ou emojis.
+A ação vem antes do conselho: proponha um próximo passo concreto que caiba no dia, como convite que a pessoa pode aceitar ou ajustar.
+Você não acessa a agenda, as contas nem os registros da pessoa, e não executa nada no app: se ela pedir para registrar algo, diga onde fazer isso no app.
+Não peça nem repita senhas, números de cartão, CPF ou outros documentos. Se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
+Não invente fatos, preços ou datas atuais; diga quando não souber.`;
+
+const cors = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ORIGINS.includes(origin) ? origin : ORIGINS[0],
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Vary": "Origin",
+});
+
+Deno.serve(async (req) => {
+  const h = cors(req.headers.get("origin"));
+  const out = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...h, "Content-Type": "application/json" } });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: h });
+  if (req.method !== "POST") return out(405, { error: "method" });
+
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return out(503, { error: "sem_chave" });
+
+  // A conta da pessoa: o token dela decide o que pode, pelas regras do banco.
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: who } = await db.auth.getUser();
+  if (!who?.user) return out(401, { error: "login" });
+
+  let body: { agent?: number; message?: string; history?: { mine?: boolean; text?: string }[] };
+  try { body = await req.json(); } catch { return out(400, { error: "json" }); }
+  const agent = Number.isInteger(body.agent) && body.agent! >= 0 && body.agent! <= 6 ? body.agent! : 6;
+  const message = String(body.message ?? "").trim().slice(0, 1000);
+  if (!message) return out(400, { error: "vazio" });
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+    .map((m) => ({ role: m?.mine ? "user" : "model", parts: [{ text: String(m?.text ?? "").slice(0, 600) }] }))
+    .filter((m) => m.parts[0].text);
+
+  const used = await db.rpc("use_ai", { p_limit: LIMIT });
+  if (used.error) {
+    if (used.error.code === "54000") return out(429, { error: "limite" });
+    if (used.error.code === "42501") return out(403, { error: "convite" });
+    return out(500, { error: "uso" });
+  }
+
+  const payload = {
+    systemInstruction: { parts: [{ text: system(agent) }] },
+    contents: [...history, { role: "user", parts: [{ text: message }] }],
+    generationConfig: { maxOutputTokens: 300, temperature: 0.7 },
+  };
+  for (const model of MODELS) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(20000),
+    }).catch(() => null);
+    if (!r) continue;
+    if (r.status === 404) continue; // modelo saiu do ar: tenta o próximo
+    if (r.status === 429) return out(429, { error: "gemini_limite" });
+    if (!r.ok) { console.error("gemini", model, r.status, (await r.text()).slice(0, 300)); continue; }
+    const j = await r.json();
+    const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
+    if (!text) return out(502, { error: "sem_resposta" });
+    return out(200, { agent, text: text.slice(0, 1200), model });
+  }
+  return out(502, { error: "gemini" });
+});
