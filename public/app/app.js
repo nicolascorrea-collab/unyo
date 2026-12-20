@@ -413,7 +413,7 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
- modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'Respostas com IA (Google Gemini) · Não envie dados sensíveis':'Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200"><button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'Respostas com IA (Google Gemini) · Não envie dados sensíveis':'Simulação local · '+(i===3?'Premium em demonstração':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
@@ -446,14 +446,15 @@ function send(s){
   (/viaj|viag|ferias|férias|prova|estud|ingl[eê]s|aprender|econom|gasto|dinheiro|poupar|finan|ideia|neg[oó]cio|vend|empresa|sono|dormir|relax|exerc|sa[uú]de|moviment|trein/i.test(text)
    ?plan(text,talk).map(([agent,text])=>({agent,text,ts:Date.now()})):null)
  // Pedido que as regras do app não reconhecem: com conta, a IA responde; sem conta, a mensagem de sempre.
- if(!known&&user&&typeof askAI==='function')return aiReply(text,log)
+ if(!known&&user&&typeof askAI==='function')return aiReply(text,log,Voice.spoken)
  const replies=known||Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.')
  log.push({agent:-1,text,ts:Date.now()},...replies)
  save();messages();$('.compose input').value=''
+ if(Voice.spoken)Voice.say(replies)
  ;[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.23)+'s';b.classList.add('reply')})
  $('.stage').classList.add('hop');setTimeout(()=>$('.stage')?.classList.remove('hop'),700)
 }
-async function aiReply(text,log){
+async function aiReply(text,log,voice=false){
  const agent=talk,history=log.slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
  log.push({agent:-1,text,ts:Date.now()});save();messages();$('.compose input').value=''
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,27)+names[agent]+'</b><span class="dots"><i></i><i></i><i></i></span></div>');area.scrollTop=area.scrollHeight
@@ -466,8 +467,36 @@ async function aiReply(text,log){
   else replies.forEach(m=>m.local=true)
  }catch(e){replies=[{agent,local:true,ts:Date.now(),text:({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}]}
  log.push(...replies);save()
+ if(voice)Voice.say(replies)
  if(talk===agent&&dlg.open){messages();[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.35)+'s';b.classList.add('reply')})}
 }
+// Voz nas conversas: o microfone escreve pelo reconhecimento de fala do navegador e,
+// quando a mensagem veio por voz, a equipe responde falando (voz do sistema, em português).
+const Voice=(()=>{
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition,synth=window.speechSynthesis
+ const tone=[[1.15,1],[1,1.05],[1.1,1.15],[.9,1],[1.25,1],[1.05,.95],[.95,1]]
+ let rec=null
+ const api={can:!!R,spoken:false,icon:'<svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  listen(b){
+   if(rec){rec.stop();return}
+   synth?.cancel()
+   rec=new R();rec.lang='pt-BR';rec.interimResults=true;rec.maxAlternatives=1
+   const input=$('.compose input');let final=''
+   b.classList.add('on');b.setAttribute('aria-label','Parar')
+   rec.onresult=e=>{let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}input.value=t}
+   rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')note('Permita o microfone para falar com a equipe.');else if(e.error!=='no-speech'&&e.error!=='aborted')note('Não consegui ouvir. Tente de novo.')}
+   rec.onend=()=>{b.classList.remove('on');b.setAttribute('aria-label','Falar');rec=null;const t=(final||input.value).trim();if(t){api.spoken=true;send(t);setTimeout(()=>api.spoken=false,0)}}
+   try{rec.start()}catch{rec=null;b.classList.remove('on')}
+  },
+  say(replies){
+   if(!synth||state.quiet)return
+   synth.cancel()
+   const pt=synth.getVoices().find(v=>/^pt(-|_)BR/i.test(v.lang))
+   for(const m of replies){if(m.agent<0||!m.text)continue
+    const u=new SpeechSynthesisUtterance(m.text);u.lang='pt-BR';if(pt)u.voice=pt;[u.pitch,u.rate]=tone[m.agent]||[1,1];try{synth.speak(u)}catch{}}
+  }}
+ return api
+})()
 function readyVoice(){if($('.listen')){$('.listen').innerHTML=icon('sound',17)+'Ouvir';$('.stage').classList.remove('speaking')}}
 play.onended=readyVoice
 async function sound(i){
@@ -538,6 +567,7 @@ document.addEventListener('click',e=>{
  case 'profile':profile();break
  case 'install':installApp();break
  case 'memory':memory();break
+ case 'mic':Voice.listen(b);break
  case 'forget':state.memory?.notes.splice(i,1);save();memory();note('Lembrança apagada');break
  case 'theme':state.dark=!state.dark;save();render(false);break
  case 'pending':{
