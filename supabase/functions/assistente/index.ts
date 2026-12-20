@@ -22,7 +22,7 @@ const system = (i: number) =>
 ${i === 6 ? `Você coordena: em "respostas", a primeira fala é sua (resumo curto do pedido) e depois vem 1 fala de cada assistente que você chamou, cada um falando da própria área, sem repetir assistente.` : `Em "respostas", fale só você, ${NAMES[i]}, em 1 fala. Se outra área for essencial, mencione o assistente pelo nome, sem falar por ele.`}
 Cada fala tem no máximo 2 frases curtas, em português brasileiro, tratando a pessoa por "você", sem markdown, listas ou emojis. A ação vem antes do conselho.
 Em "plano", proponha de 2 a 5 itens concretos para a rotina, cada um com o assistente responsável: "tarefa" (algo para fazer uma vez, com "quando" hoje ou amanha e "hora" HH:MM quando fizer sentido, senão vazia) ou "habito" (algo para repetir todo dia). Títulos curtos, começando por verbo, com até 45 caracteres. Se o pedido for só uma pergunta ou conversa, "plano" pode ficar vazio.
-A pessoa decide: o plano só entra na rotina se ela tocar em "Adicionar plano". Não diga que já adicionou nada.
+O plano é montado em etapas: cada assistente chega na sua vez e conversa sobre o seu item. Quando o item depende da situação da pessoa (por exemplo uma consulta, uma compra, uma inscrição), escreva em "pergunta" uma pergunta de sim ou não (ex.: "Você já passou com um médico este ano?"), em "se_nao" o que recomenda se a resposta for não (ex.: "Recomendo começar com um clínico geral ou um nutricionista.") e em "titulo_se_nao" a tarefa nesse caso. Sem dependência, deixe esses campos vazios. Os dias e horários são combinados depois com a pessoa. Não diga que já adicionou nada.
 ${HEALTH}
 Você não acessa a agenda, as contas nem os registros da pessoa. Não peça nem repita senhas, números de cartão, CPF ou outros documentos; se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
 Não invente fatos, preços ou datas atuais; diga quando não souber.`;
@@ -30,7 +30,7 @@ const SCHEMA = {
   type: "OBJECT",
   properties: {
     respostas: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, fala: { type: "STRING" } }, required: ["agente", "fala"] } },
-    plano: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, tipo: { type: "STRING", enum: ["tarefa", "habito"] }, titulo: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, hora: { type: "STRING" } }, required: ["agente", "tipo", "titulo"] } },
+    plano: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, tipo: { type: "STRING", enum: ["tarefa", "habito"] }, titulo: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, hora: { type: "STRING" }, pergunta: { type: "STRING" }, se_nao: { type: "STRING" }, titulo_se_nao: { type: "STRING" } }, required: ["agente", "tipo", "titulo"] } },
   },
   required: ["respostas", "plano"],
 };
@@ -50,6 +50,9 @@ function tidy(raw: any, agent: number) {
     name: clip(p?.titulo, 60),
     when: p?.quando === "amanha" ? 1 : 0,
     time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(p?.hora ?? "")) ? p.hora : "",
+    ask: clip(p?.pergunta, 160),
+    ifNo: clip(p?.se_nao, 240),
+    altName: clip(p?.titulo_se_nao, 60),
   })).filter((p: any) => p.name && p.agent >= 0).slice(0, 5);
   return { replies, plan };
 }

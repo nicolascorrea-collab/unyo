@@ -9,7 +9,7 @@
   return data.length?+(data.reduce((a,b)=>a+b,0)/data.length).toFixed(1):null
  }
  function summary(){
-  return entry(day())?'Hoje · '+moods[entry(day()).mood]+' · '+habits(day())+' hábitos feitos':'Sono, humor, movimento e consultas'
+  return entry(day())?'Hoje · '+(moods[entry(day()).mood]??'Água registrada')+' · '+habits(day())+' hábitos feitos':'Sono, humor, movimento e consultas'
  }
  function chart(key,title,unit,color){
   const points=week().map(d=>({label:fmt(d,{weekday:'short'}).slice(0,3),val:entry(d)?.[key]}))
@@ -18,7 +18,7 @@
  }
  function history(){
   const dates=Object.keys(state.diary||{}).sort().reverse()
-  return dates.map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+moods[entry(d).mood],['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':entry(d)[k]+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
+  return dates.map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+(moods[entry(d).mood]??'Sem humor'),['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':entry(d)[k]+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
  }
  function page(tab){
   const today=entry(day()),list=visits()
@@ -37,10 +37,19 @@
    return row('editT',state.tasks.indexOf(x),x.name,[fmt(x.date,{dateStyle:'medium'}),x.time,x.done?'Concluída':'Planejada',paid?'Pago '+money(-paid.amount):b?'Previsto '+money(b.amount):''].filter(Boolean).join(' · '))
   }).join('')||line('Guarde o horário na rotina e escolha se deseja prever o custo.'),link('visit',0,'Planejar','soft'))
   if(tab===3)return agenda+panel('Acompanhamento',line('A confirmação é feita com a clínica. Registre pagamentos nas contas do Nico. A Unyo não faz diagnóstico.')+buttons(Desk.launch(1),Desk.launch(2,'Agenda')))
-  return panel('Como você está?',facesMood+line(today?'Hoje · '+moods[today.mood]:'Escolha como foi o seu dia.')+
-   stats(['Sono',(today?.sleep??'–')+' h'],['Água',(today?.water??'–')+' ml'],['Atividade',(today?.move??'–')+' min'])+buttons(add,link('section',2,'Evolução','soft')))+
+  const h=state.profile?.health,goal=h?.goal,drunk=today?.water||0
+  const water=goal?panel('Água de hoje',value(Setup.liters(drunk)+' de '+Setup.liters(goal),drunk>=goal?'Meta do dia cumprida!':'Faltam '+Setup.liters(goal-drunk)+'. Um copo de cada vez.')+
+   '<div class="waterbar"><i style="width:'+Math.min(100,Math.round(drunk*100/goal))+'%"></i></div>'+buttons(link('sip',Tracker.cup(),'+ 1 copo ('+Tracker.cup()+' ml)'),link('sip',500,'+ 500 ml','soft'),link('cupSize',0,'Meu copo','soft')),link('setupHealth',0,'Ajustar','soft'))
+   :panel('Água de hoje',line('Conte seu peso para a Vivi calcular sua meta de água.'),link('setupHealth',0,'Configurar','soft'))
+  const sl=today?.sleep,sleepCard=panel('Sono',sl!=null?value(Tracker.dur(sl),(today.bed?'Dormiu às '+today.bed+' e acordou às '+today.wake+'. ':'')+(sl<6?'Noite curta.':sl<=9?'Bom descanso.':'Bastante descanso.'))+'<div class="waterbar sleepbar"><i style="width:'+Math.min(100,Math.round(sl*100/8))+'%"></i></div>':line('Conte a que horas dormiu e acordou. Também dá para escrever no chat: “dormi 23h e acordei 7h”.'),link('logSleep',0,sl!=null?'Corrigir':'Registrar','soft'))
+  return water+sleepCard+panel('Como você está?',facesMood+line(today?.mood!=null?'Hoje · '+moods[today.mood]:'Escolha como foi o seu dia.')+
+   stats(['Sono',today?.sleep!=null?Tracker.dur(today.sleep):'– h'],['Água',(today?.water??'–')+' ml'],['Atividade',(today?.move??'–')+' min'])+buttons(add,link('section',2,'Evolução','soft')))+
    panel('Hábitos',value(habits(day())+' de '+state.habits.length,'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
  }
+ on('sip',ml=>{change(()=>{state.diary??={};const d=state.diary[day()]??={};d.water=(d.water||0)+(+ml)},'+'+ml+' ml de água')})
+ on('setupHealth',()=>Setup.run(0))
+ on('logSleep',()=>Tracker.sleepForm())
+ on('cupSize',()=>Tracker.cupForm())
  on('mood',i=>{Desk.run('diary',day());$('[name=mood]').value=i})
  on('wellHabit',i=>{if(toggleRoutine('habit',+i,day())!==null)render(false)})
  on('diary',d=>{

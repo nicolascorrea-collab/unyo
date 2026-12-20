@@ -1,0 +1,60 @@
+// Metas e progresso de cada assistente: o andamento das tarefas da semana e metas próprias
+// (dinheiro guardado, minutos de caminhada, horas de estudo...). Cada registro enche a barra.
+const Goals=(()=>{
+ const UNITS={money:'R$',min:'min',h:'h',x:'vezes',pg:'páginas',km:'km'}
+ const PRESETS={
+  0:[['Caminhar na semana',150,'min',10],['Dormir 7 h por noite na semana',7,'x',1],['Dias com a meta de água',7,'x',1]],
+  1:[['Reserva de emergência',3000,'money',100],['Juntar para uma viagem',1500,'money',50],['Quitar o cartão',1000,'money',100]],
+  2:[['Concluir tarefas no mês',20,'x',1],['Blocos de foco na semana',10,'x',1]],
+  3:[['Conversas com clientes',10,'x',1],['Primeiras vendas',5,'x',1]],
+  4:[['Horas de estudo no mês',10,'h',1],['Páginas lidas',200,'pg',10]],
+  5:[['Passeios no mês',4,'x',1],['Guardar para o lazer',300,'money',20]],
+  6:[['Dias com o plano em dia',7,'x',1]]}
+ const fmtVal=(g,n)=>g.unit==='money'?money(Math.round(n*100)):(Math.round(n*10)/10).toLocaleString('pt-BR')+' '+UNITS[g.unit]
+ const pct=(a,b)=>b>0?Math.min(100,Math.round(a*100/b)):0
+ const list=i=>(state.goals||[]).filter(g=>g.agent===i)
+ function week(){const t=new Date(day()+'T12:00'),start=shift(day(),-((t.getDay()+6)%7));return [start,shift(start,6)]}
+ function bar(p,color){return '<div class="gbar"><i style="width:'+p+'%;'+(color?'background:'+color:'')+'"></i></div>'}
+ // Painel que aparece no início da página de cada assistente.
+ function panel(i){
+  const [a,b]=week(),mine=state.tasks.filter(x=>(x.agent??2)===i&&x.date>=a&&x.date<=b),done=mine.filter(x=>x.done).length
+  const goals=list(i)
+  const tasks=mine.length?'<div class="gtask"><div class="grow"><b>Tarefas da semana</b><span>'+done+' de '+mine.length+'</span></div>'+bar(pct(done,mine.length))+'</div>':''
+  const items=goals.map(g=>{const p=pct(g.current,g.target);return '<div class="goal'+(p>=100?' done':'')+'"><button type="button" class="grow gopen" data-act="goal-edit" data-v="'+g.id+'"><b>'+esc(g.name)+'</b><span>'+fmtVal(g,g.current)+' de '+fmtVal(g,g.target)+'</span></button>'+bar(p)+
+   '<div class="gact"><span>'+(p>=100?'Meta concluída!':p+'%'+(g.until?' · até '+fmt(g.until,{day:'numeric',month:'short'}):''))+'</span>'+(p>=100?'':btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip'))+'</div></div>'}).join('')
+  return '<section class="workPanel goals"><div class="workTitle"><h2>Progresso</h2>'+btn('goal-new',i,icon('plus',16)+'Meta','soft')+'</div>'+tasks+(items||'<p class="fine">Crie uma meta e acompanhe a barra encher a cada registro.</p>')+'</section>'
+ }
+ function form(i,g){
+  const presets=g?'':'<div class="flowchips">'+(PRESETS[i]||[]).map(([n,t,u,s],k)=>btn('goal-preset',i+':'+k,esc(n),'chip')).join('')+'</div>'
+  modal(g?'Editar meta':'Nova meta',presets+'<form>'+field('Meta','name',g?.name||'','text','required maxlength="50"')+
+   '<div class="two">'+field('Objetivo','target',g?.target??'','number','required min="0.1" step="any" inputmode="decimal"')+
+   '<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((g?.unit||(i===1?'money':'x'))===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
+   '<div class="two">'+field('Cada registro soma','step',g?.step??1,'number','required min="0.1" step="any" inputmode="decimal"')+field('Prazo (opcional)','until',g?.until||'','date','min="'+day()+'"')+'</div>'+
+   (g?field('Já feito','current',g.current,'number','min="0" step="any" inputmode="decimal"'):'')+
+   (i===1?'<p class="fine">Metas de dinheiro acompanham quanto você guardou. Elas não mexem no seu saldo.</p>':'')+submit(g?'Salvar':'Criar meta')+'</form>'+(g?btn('goal-del',g.id,'Excluir meta','danger'):''),d=>{
+   const n=v=>Math.max(0,+String(v).replace(',','.')||0)
+   if(g){Object.assign(g,{name:d.name.trim(),target:n(d.target),unit:d.unit,step:n(d.step)||1,until:d.until||null,current:n(d.current)})}
+   else (state.goals??=[]).push({id:Date.now().toString(36),agent:i,name:d.name.trim(),target:n(d.target),unit:d.unit,step:n(d.step)||1,until:d.until||null,current:0,log:[]})
+   if(save()){dlg.close();render(false);note(g?'Meta salva':'Meta criada')}
+  })
+  dlg.dataset.agent=i
+ }
+ function add(g,n){
+  const before=pct(g.current,g.target)
+  g.current=Math.round((g.current+n)*100)/100;(g.log??=[]).push([day(),n]);if(g.log.length>60)g.log.shift()
+  if(save()){render(false);note(pct(g.current,g.target)>=100&&before<100?'Meta concluída! 🎉':'+'+fmtVal(g,n))}
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act^="goal-"]');if(!b)return
+  const v=b.dataset.v,g=(state.goals||[]).find(x=>x.id===v)
+  switch(b.dataset.act){
+   case 'goal-new':form(+v);break
+   case 'goal-edit':if(g)form(g.agent,g);break
+   case 'goal-add':if(g)add(g,g.step);break
+   case 'goal-log':if(g)modal('Registrar progresso','<form>'+field('Quanto? ('+UNITS[g.unit]+')','amount','','number','required min="0.01" step="any" inputmode="decimal"')+submit('Somar')+'</form>',d=>{dlg.close();add(g,+String(d.amount).replace(',','.'))});break
+   case 'goal-del':state.goals=state.goals.filter(x=>x.id!==v);if(save()){dlg.close();render(false);note('Meta excluída')}break
+   case 'goal-preset':{const [i,k]=v.split(':').map(Number),[n,t,u,s]=PRESETS[i][k],f=$('#inside form');f.name.value=n;f.target.value=t;f.unit.value=u;f.step.value=s;break}
+  }
+ })
+ return {panel}
+})()

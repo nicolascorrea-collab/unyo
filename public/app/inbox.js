@@ -1,0 +1,48 @@
+// Central de notificações: avisos gerados da rotina (tarefas, água, como foi o dia, finanças),
+// cada um com o rosto do assistente. Lidas e não lidas ficam em state.inbox; "Marcar tudo como lido".
+const Inbox=(()=>{
+ const now=()=>new Date().toTimeString().slice(0,5)
+ function items(){
+  const t=day(),list=[]
+  const add=(id,agent,title,text,when,act,v,extra='')=>list.push({id,agent,title,text,when,act,v,extra})
+  for(const x of state.tasks.filter(x=>!x.done&&x.date<t).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8))
+   add('late:'+x.date+':'+x.name,x.agent??2,'Tarefa atrasada',x.name,fmt(x.date,{day:'numeric',month:'short'}),'jump',x.date,btn('inbox-today',state.tasks.indexOf(x),'Mover para hoje','chip'))
+  for(const x of state.tasks.filter(x=>!x.done&&x.date===t).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')))
+   add('today:'+t+':'+x.name,x.agent??2,x.time?(x.time<=now()?'Agora · '+x.time:'Hoje às '+x.time):'Para hoje',x.name,x.time||'Hoje','jump',t,btn('inbox-done',state.tasks.indexOf(x),'Concluir','chip'))
+  const h=state.profile?.health,today=state.diary?.[t]
+  if(h?.goal&&now()>='12:00'&&(today?.water||0)<h.goal)add('water:'+t,0,'Água de hoje','Faltam '+Setup.liters(h.goal-(today?.water||0))+' para a sua meta.','Hoje','area',0,btn('inbox-sip',250,'+ 1 copo','chip'))
+  if(h&&h.checkin!==false&&now()>=(h.checkinAt||'21:00')&&today?.mood==null)add('checkin:'+t,0,'Como foi seu dia?','Toque para registrar em poucos segundos.','Hoje','inbox-checkin',0)
+  try{
+   const f=Desk.modules[1].finances(t.slice(0,7))
+   Desk.modules[1].alerts(f).slice(0,3).forEach((a,k)=>add('money:'+t.slice(0,7)+':'+a,1,'Finanças',a,'Este mês','area',1))
+  }catch{}
+  const read=state.inbox?.read||{}
+  return list.map(x=>({...x,unread:!read[x.id]}))
+ }
+ const unread=()=>items().filter(x=>x.unread).length
+ function mark(ids){const r=(state.inbox??={read:{}}).read??={};const ts=Date.now();for(const id of ids)r[id]=ts
+  // Guarda só as marcas dos últimos 30 dias.
+  for(const [k,v] of Object.entries(r))if(ts-v>2592000000)delete r[k]}
+ function open(){
+  const all=items(),fresh=all.filter(x=>x.unread),old=all.filter(x=>!x.unread)
+  const card=x=>'<div class="ncard'+(x.unread?' new':'')+'"><button type="button" class="nmain" data-act="inbox-go" data-v="'+esc(x.id)+'">'+face(x.agent,40)+'<span><b>'+esc(x.title)+'</b><span>'+esc(x.text)+'</span><small>'+names[x.agent]+' · '+esc(x.when)+'</small></span>'+(x.unread?'<i class="ndot" aria-label="Não lida"></i>':'')+'</button>'+(x.extra?'<div class="nact">'+x.extra+'</div>':'')+'</div>'
+  modal('Notificações',(fresh.length?'<div class="nhead"><span>'+fresh.length+(fresh.length===1?' nova':' novas')+'</span>'+btn('inbox-all',0,icon('check',16)+'Marcar tudo como lido','chip')+'</div>':'')+
+   (all.length?(fresh.length?'<div class="nlist">'+fresh.map(card).join('')+'</div>':'')+(old.length?'<h3 class="nsub">Anteriores</h3><div class="nlist">'+old.map(card).join('')+'</div>':'')
+   :'<div class="nempty">'+face(6,72)+'<b>Tudo em dia</b><span>Quando algo precisar de você, a equipe avisa aqui.</span></div>'))
+  dlg.classList.add('inboxSheet')
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act^="inbox-"]');if(!b)return
+  const v=b.dataset.v,all=items()
+  switch(b.dataset.act){
+   case 'inbox-all':mark(all.map(x=>x.id));save();render(false);open();break
+   case 'inbox-go':{const x=all.find(y=>y.id===v);if(!x)break;mark([x.id]);save()
+    if(x.act==='jump'){date=x.v;dlg.close();go(3)}else if(x.act==='area'){dlg.close();Desk.open(+x.v)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
+    break}
+   case 'inbox-done':{const k=+v;if(state.tasks[k]){state.tasks[k].done=true;save();render(false);open();note('Tarefa concluída')}break}
+   case 'inbox-today':{const k=+v;if(state.tasks[k]){state.tasks[k].date=day();save();render(false);open();note('Movida para hoje')}break}
+   case 'inbox-sip':{state.diary??={};const d=state.diary[day()]??={};d.water=(d.water||0)+250;save();render(false);open();note('+250 ml de água')}
+  }
+ })
+ return {open,unread}
+})()
