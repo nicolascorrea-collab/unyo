@@ -43,3 +43,10 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 
 - Notificações push e widgets nativos (exigem app nativo: Capacitor + conta Apple de US$ 99/ano).
 - Sincronização em tempo real, arquivos na nuvem, voz em tempo real, Business com equipes conectadas, integrações (bancos, calendários, saúde).
+
+## Novos lugares para animação (dezembro, Claude)
+- Barras de progresso das metas (`.gbar i` em goals.js): encher com um "respingo" ao somar e uma comemoração leve quando chega a 100%.
+- Barra de água (`.waterbar`) e de sono (`.sleepbar`) na página da Vivi.
+- Plano em etapas no chat (`.flowchips`): a entrada de cada assistente na sua vez.
+- Central de notificações (inbox.js) e tela de perfil: entrada dos cartões.
+- Tour de cada assistente (setup.js, `.tour`).
