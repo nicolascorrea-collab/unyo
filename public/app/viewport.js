@@ -1,0 +1,41 @@
+// iOS moves the visual viewport independently of the layout viewport.
+;(()=>{
+ const sheet=document.querySelector('dialog')
+ const viewport=window.visualViewport
+ let frame,settled
+ function adjust(){
+  if(!sheet.open)return
+  const field=document.activeElement
+  const editing=sheet.contains(field)&&field.matches('input,select,textarea')
+  const height=viewport?.height??innerHeight
+  const top=Math.max(0,viewport?.offsetTop||0)
+  const covered=Math.max(0,innerHeight-height-top)
+  const history=sheet.querySelector('.history')
+  const atEnd=history&&history.scrollHeight-history.clientHeight-history.scrollTop<8
+  sheet.style.setProperty('--visible-h',height+'px')
+  sheet.style.setProperty('--visible-y',top+'px')
+  sheet.style.setProperty('--covered',covered+'px')
+  sheet.classList.toggle('compact',editing&&(height<530||innerHeight-height>110))
+  if(atEnd)history.scrollTop=history.scrollHeight
+  if(!editing)return
+  const box=sheet.getBoundingClientRect(),rect=field.getBoundingClientRect()
+  const start=Math.max(top,box.top)+16,end=Math.min(top+height,box.bottom)-16
+  if(rect.bottom>end)sheet.scrollTop+=rect.bottom-end
+  else if(rect.top<start)sheet.scrollTop-=start-rect.top
+ }
+ function schedule(){
+  cancelAnimationFrame(frame)
+  frame=requestAnimationFrame(adjust)
+ }
+ function focusChanged(){
+  schedule()
+  clearTimeout(settled)
+  settled=setTimeout(schedule,380)
+ }
+ sheet.addEventListener('focusin',focusChanged)
+ sheet.addEventListener('focusout',focusChanged)
+ new MutationObserver(schedule).observe(sheet,{attributes:true,attributeFilter:['open']})
+ viewport?.addEventListener('resize',schedule)
+ viewport?.addEventListener('scroll',schedule)
+ window.addEventListener('resize',schedule)
+})()

@@ -251,7 +251,8 @@ dialog #toast.on{display:block}
 @media(hover:hover){.thread:hover .portrait{transform:scale(1.07)}.weekday:not(.current):hover{background:var(--pale)}}
 @media(min-width:801px){.flat{position:absolute;right:6%;bottom:25%;width:22%}.day:first-child{margin-top:0}}
 @media(max-width:800px){
- header{position:sticky;top:0;z-index:4}
+ header{position:fixed;inset:0 0 auto;z-index:4}
+ body{padding-top:calc(66px + env(safe-area-inset-top))}
  html{scroll-padding-top:calc(76px + env(safe-area-inset-top))}
  .day:first-child{margin-top:0}
  .inbox p{font-size:14px;margin-bottom:17px}
@@ -442,3 +443,34 @@ dialog #toast.on{display:block}
 .planNote{display:block;margin:16px 0 0;color:var(--sub);font-size:14px}
 @media(max-width:365px){.goalBanner .face{width:52px!important}.payments>div{font-size:14px;gap:7px}}
 button{-webkit-tap-highlight-color:transparent}
+
+/* Optical baseline: center the lowercase letters against Juno's eyes. */
+#logo img{transform:translateY(10%)}
+html,body{overscroll-behavior:none;overflow-x:clip}
+html:has(dialog[open]){overflow:hidden}
+dialog{overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;scroll-padding-block:18px}
+#inside,#inside form,#inside label,#inside input,#inside select{min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+#inside input:is([type=date],[type=time]){
+ -webkit-appearance:none;appearance:none;display:block;inline-size:100%;height:52px;
+ min-width:0;max-width:100%;padding:0 14px;line-height:normal;text-align:left
+}
+input::-webkit-date-and-time-value{text-align:left;min-width:0;margin:0}
+input::-webkit-datetime-edit{min-width:0;padding:0}
+#inside input,#inside select{font-size:16px;scroll-margin-block:16px}
+#inside .compose input{flex:1 1 0;width:0}
+@media(max-width:800px),(pointer:coarse){
+ dialog[open]{
+  --sheet-height:calc(var(--visible-h,100dvh) - max(10px,env(safe-area-inset-top)));
+  position:fixed;inset:var(--visible-y,0px) 0 var(--covered,0px);
+  max-height:var(--sheet-height);width:min(100%,540px);margin:auto auto 0
+ }
+ dialog.juno #inside{max-height:var(--sheet-height)}
+ dialog.summary #inside{height:min(94dvh,var(--sheet-height))}
+ dialog.compact #inside{padding-block:10px}
+ dialog.compact.chat #inside{display:flex;flex-direction:column;max-height:var(--sheet-height)}
+ dialog.compact.chat :is(.stage,.sim,.chips,.modes){display:none}
+ dialog.compact.chat :is(.top,.compose,#suggest){flex:none}
+ dialog.compact.chat .history{min-height:0;flex:1 1 auto;max-height:none}
+ dialog.compact.chat .top{margin:0}
+ dialog.compact.chat .compose{margin-top:6px}
+}
