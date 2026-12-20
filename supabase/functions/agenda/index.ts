@@ -1,0 +1,54 @@
+// Agenda da Unyo para o calendário do celular (iPhone, Google Agenda, Outlook).
+// A pessoa assina um link secreto; o calendário busca este arquivo .ics de tempos em tempos.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+const NAMES = ["Vivi", "Nico", "Lume", "Zuri", "Pipa", "Sol", "Juno"];
+
+// Texto seguro para o formato iCalendar.
+const txt = (s: unknown) => String(s ?? "").replace(/[\\;,]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n").slice(0, 200);
+// Linhas com mais de 75 caracteres são dobradas, como o formato pede.
+const fold = (line: string) => line.match(/.{1,73}/gu)?.join("\r\n ") ?? line;
+const ymd = (d: string) => d.replaceAll("-", "");
+const next = (d: string) => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+async function uid(s: string) {
+  const h = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24) + "@unyo";
+}
+
+Deno.serve(async (req) => {
+  const token = new URL(req.url).searchParams.get("t") ?? "";
+  if (!/^[0-9a-f]{48}$/.test(token)) return new Response("Link inválido", { status: 404 });
+  const { data, error } = await admin.rpc("cal_feed", { p_token: token });
+  if (error || !data) return new Response("Link inválido", { status: 404 });
+
+  const now = new Date(), stamp = now.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const from = new Date(now.getTime() - 60 * 864e5).toISOString().slice(0, 10);
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Unyo//Agenda//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:Unyo", "X-WR-TIMEZONE:America/Sao_Paulo", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H",
+  ];
+  const tasks = (Array.isArray(data.tasks) ? data.tasks : [])
+    .filter((t: any) => /^\d{4}-\d{2}-\d{2}$/.test(t?.date ?? "") && t.date >= from && t?.name)
+    .slice(-500);
+  for (const t of tasks) {
+    const who = NAMES[t.agent ?? 2] ?? "Unyo";
+    lines.push("BEGIN:VEVENT", "UID:" + await uid(t.date + "|" + t.name + "|" + (t.created ?? "")), "DTSTAMP:" + stamp,
+      "SUMMARY:" + txt((t.done ? "✓ " : "") + t.name), "DESCRIPTION:" + txt(who + " · Unyo" + (t.done ? " · concluída" : "")));
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? "")) {
+      const start = ymd(t.date) + "T" + t.time.replace(":", "") + "00";
+      const [h, m] = t.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, h, m + 30));
+      const endDay = end.getUTCDate() > 1 ? ymd(next(t.date)) : ymd(t.date);
+      lines.push("DTSTART;TZID=America/Sao_Paulo:" + start, "DTEND;TZID=America/Sao_Paulo:" + endDay + "T" + end.toISOString().slice(11, 16).replace(":", "") + "00",
+        "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(t.name), "TRIGGER:-PT10M", "END:VALARM");
+    } else {
+      lines.push("DTSTART;VALUE=DATE:" + ymd(t.date), "DTEND;VALUE=DATE:" + ymd(next(t.date)), "TRANSP:TRANSPARENT");
+    }
+    lines.push("END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return new Response(lines.map(fold).join("\r\n") + "\r\n", {
+    headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300", "Content-Disposition": 'inline; filename="unyo.ics"' },
+  });
+});

@@ -604,6 +604,7 @@ function profile(){
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('plans',0,icon('credit',18),'Plano',plan.name))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
+  (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+
    '<label class="prow"><span class="pic">'+icon('moon',18)+'</span><span class="plabel">Tema escuro</span><input type="checkbox" class="switch" data-pref="dark" '+(state.dark?'checked':'')+'></label>'+row('install',0,icon('download',18),'Instalar Unyo'))+
@@ -649,6 +650,21 @@ function dayContext(){
  if(h.wake)out.push('Acorda '+h.wake+', dorme '+(h.sleep||'?'))
  return out.map(s=>s.slice(0,200)).slice(0,20)
 }
+// Agenda do celular: um link secreto que o calendário assina e atualiza sozinho.
+async function calendarLink(fresh=false){
+ modal('Agenda do celular','<p class="fine">Gerando seu link…</p>')
+ let t;try{t=await call('/rest/v1/rpc/cal_token',{body:{p_new:fresh}})}catch(e){$('#inside .fine').textContent=e===403?'Ative sua conta com o convite para usar a agenda.':'Não foi possível gerar o link agora.';return}
+ const https=SUPABASE_URL+'/functions/v1/agenda?t='+t,webcal=https.replace(/^https:/,'webcal:')
+ const google='https://calendar.google.com/calendar/r?cid='+encodeURIComponent(webcal)
+ $('#inside').innerHTML=$('#inside').innerHTML.replace(/<p class="fine">Gerando seu link…<\/p>/,'')+
+  '<p>Suas tarefas da Unyo aparecem no calendário do celular e se atualizam sozinhas, mais ou menos a cada hora. Tarefas com horário avisam 10 minutos antes.</p>'+
+  '<a class="primary wide btnlink" href="'+webcal+'">Adicionar no calendário do iPhone</a>'+
+  '<a class="wide btnlink soft" href="'+google+'" target="_blank" rel="noopener">Adicionar no Google Agenda</a>'+
+  btn('calCopy',0,'Copiar link','wide link')+
+  '<p class="fine">É uma agenda só de leitura: o que você muda na Unyo aparece lá, mas o que muda lá não volta para cá. O link é pessoal: quem tiver ele vê suas tarefas. Se ele vazar, troque o link.</p>'+
+  btn('calNew',0,'Trocar o link (o antigo para de funcionar)','danger')
+ $('#inside').dataset.cal=https
+}
 function memory(){
  const m=state.memory??={notes:[],share:false}
  modal('Memória da equipe','<p>Conte o que a equipe deve lembrar sobre você, como “Prefiro treinar de manhã” ou “Recebo no dia 5”. Você pode apagar a qualquer momento.</p>'+
@@ -693,6 +709,9 @@ document.addEventListener('click',e=>{
  case 'close':dlg.close();break
  case 'go':date=day();go(i);break
  case 'back':Back.go();break
+ case 'calendar':calendarLink();break
+ case 'calNew':calendarLink(true);note('Link novo gerado. Assine de novo no calendário.');break
+ case 'calCopy':navigator.clipboard?.writeText($('#inside').dataset.cal).then(()=>note('Link copiado'),()=>note('Não foi possível copiar.'));break
  case 'profile':profile();break
  case 'install':installApp();break
  case 'memory':memory();break

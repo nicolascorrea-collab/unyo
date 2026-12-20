@@ -131,3 +131,4 @@ html,body{overscroll-behavior-x:none}
 .fname{flex:1;min-width:0;display:grid}.fname b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.fname small{color:var(--sub);font-size:13px}
 .fview{display:block;width:100%;max-height:60dvh;object-fit:contain;border-radius:16px;background:var(--pale);margin:4px 0 14px}
 .btnlink{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:99px;background:var(--ink,#19191e);color:var(--surface,#fff);text-decoration:none;font-weight:600;margin-bottom:10px}
+.btnlink.soft{background:var(--pale,#efedf7);color:var(--ink,#19191e)}
