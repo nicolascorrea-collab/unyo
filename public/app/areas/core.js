@@ -55,6 +55,8 @@ const Desk=(()=>{
  }
  function open(i,historyMode='pushState',when=day(),section=0){
   if(dlg.open)dlg.close()
+  // Conta as visitas para o Início mostrar as áreas mais usadas.
+  if(i>=0&&i<7){state.usage??={};state.usage[i]=(state.usage[i]||0)+1}
   // Sem histórico do navegador: o gesto de arrastar para voltar fica desligado e o botão Voltar do app usa esta trilha.
   if(historyMode==='pushState'&&typeof Back!=='undefined')Back.push()
   current=i;tab=section;view=1;date=when

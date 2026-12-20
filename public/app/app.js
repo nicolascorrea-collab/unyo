@@ -61,6 +61,8 @@ const WEEK=['D','S','T','Q','Q','S','S'],WEEKN=['Dom','Seg','Ter','Qua','Qui','S
 const UNITS={vezes:'vezes',min:'min',copos:'copos',ml:'ml',paginas:'páginas',km:'km',h:'h'}
 function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.freq.length===5&&!x.freq.includes(0)&&!x.freq.includes(6)?'Seg a sex':x.freq.slice().sort().map(i=>WEEKN[i]).join(', ')
  return [f,x.time,x.target?x.target+' '+(UNITS[x.unit]||x.unit||''):''].filter(Boolean).join(' · ')}
+// As 3 áreas mais abertas (no começo: Finanças, Saúde e Estudos).
+function topAreas(){const u=state.usage||{},base=[1,0,4,2,5,3,6];return base.slice().sort((x,y)=>(u[y]||0)-(u[x]||0)||base.indexOf(x)-base.indexOf(y)).slice(0,3)}
 function hero(){
  const pos=[[3,35,1,30,9],[6,10,24,32,-13],[0,61,15,31,12],[2,0,56,29,-10],[1,23,49,31,6],[4,48,55,28,-6],[5,71,53,28,9]]
  if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,icon('spark',18),'briefBtn round','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
@@ -150,7 +152,7 @@ function render(motion=true){
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+btn('area',1,face(1,32)+'Finanças')+btn('area',0,face(0,32)+'Saúde')+btn('area',4,face(4,32)+'Estudos')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
