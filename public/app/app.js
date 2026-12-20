@@ -114,7 +114,7 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?j:state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,esc(x.name),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
+ return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,esc(x.name)+(!h&&x.place?'<em class="rowPlace">'+esc(x.place)+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent,34))+'</div>'
  }).join('')
 }
 function agenda(short){if(short&&!tasks().length&&!state.habits.length)return '';return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section><section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
@@ -148,6 +148,9 @@ function modal(title,html,submit){
  $('#inside').innerHTML='<div class="between top"><h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
  dlg.setAttribute('aria-labelledby','title')
  if(!dlg.open)dlg.showModal()
+ // O teclado só abre quando a pessoa toca num campo.
+ // (o navegador foca o primeiro botão ou campo; tiramos o foco para não abrir teclado nem mostrar contorno)
+ if(dlg.contains(document.activeElement))document.activeElement.blur()
  dlg.scrollTop=0
  if(submit)$('#inside form').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target));if(data.name!==undefined&&!data.name.trim()){e.target.elements.name.focus();return}submit(data)}
 }
@@ -173,9 +176,9 @@ function edit(kind,id,message,fromDay){
  let h=kind==='habits',f=kind==='money',list=state[kind],obj=list[id],title=h?'hábito':f?'lançamento':'tarefa'
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
- modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field('Descrição','name',initial?.name||'','text','required maxlength="64" autofocus')+
+ modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field('Descrição','name',initial?.name||'','text','required maxlength="64"')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category):field('Horário opcional','time',initial?.time||'','time')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="12"')+categoryField(initial?.category):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false}
  if(h)x.days=obj?.days||[]
@@ -184,7 +187,7 @@ function edit(kind,id,message,fromDay){
    x.category=d.category||category(x.name)
    let raw=d.amount.trim().replace(/\.(?=\d{3}(?:\.|,|$))/g,'')
    if(!/^\d{1,9}([,.]\d{1,2})?$/.test(raw)||!(x.amount=Number(d.type)*Math.round(Number(raw.replace(',','.'))*100)))return note('Digite um valor positivo, como 24,90.')
-  }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false})
+  }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false},kind==='tasks'?{place:(d.place||'').trim()||undefined,notes:(d.notes||'').trim()||undefined}:{})
   x.date=d.date
  }
  if(kind==='tasks'){

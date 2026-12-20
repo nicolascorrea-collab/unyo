@@ -20,8 +20,8 @@
   if(!editing)return
   const box=sheet.getBoundingClientRect(),rect=field.getBoundingClientRect()
   const start=Math.max(top,box.top)+16,end=Math.min(top+height,box.bottom)-16
-  if(rect.bottom>end)sheet.scrollTop+=rect.bottom-end
-  else if(rect.top<start)sheet.scrollTop-=start-rect.top
+  if(rect.bottom>end)sheet.scrollBy({top:rect.bottom-end,behavior:'smooth'})
+  else if(rect.top<start)sheet.scrollBy({top:-(start-rect.top),behavior:'smooth'})
  }
  function schedule(){
   cancelAnimationFrame(frame)

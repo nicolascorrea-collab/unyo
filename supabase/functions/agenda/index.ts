@@ -7,7 +7,7 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
 const NAMES = ["Vivi", "Nico", "Lume", "Zuri", "Pipa", "Sol", "Juno"];
 
 // Texto seguro para o formato iCalendar.
-const txt = (s: unknown) => String(s ?? "").replace(/[\\;,]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n").slice(0, 200);
+const txt = (s: unknown) => String(s ?? "").replace(/[\\;,]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n").slice(0, 600);
 // Linhas com mais de 75 caracteres são dobradas, como o formato pede.
 const fold = (line: string) => line.match(/.{1,73}/gu)?.join("\r\n ") ?? line;
 const ymd = (d: string) => d.replaceAll("-", "");
@@ -35,7 +35,8 @@ Deno.serve(async (req) => {
   for (const t of tasks) {
     const who = NAMES[t.agent ?? 2] ?? "Unyo";
     lines.push("BEGIN:VEVENT", "UID:" + await uid(t.date + "|" + t.name + "|" + (t.created ?? "")), "DTSTAMP:" + stamp,
-      "SUMMARY:" + txt((t.done ? "✓ " : "") + t.name), "DESCRIPTION:" + txt(who + " · Unyo" + (t.done ? " · concluída" : "")));
+      "SUMMARY:" + txt((t.done ? "✓ " : "") + t.name), "DESCRIPTION:" + txt((t.notes ? t.notes + "\n\n" : "") + who + " · Unyo" + (t.done ? " · concluída" : "")));
+    if (t.place) lines.push("LOCATION:" + txt(t.place));
     if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? "")) {
       const start = ymd(t.date) + "T" + t.time.replace(":", "") + "00";
       const [h, m] = t.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, h, m + 30));

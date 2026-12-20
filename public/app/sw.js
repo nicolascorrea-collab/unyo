@@ -1,4 +1,4 @@
-const cache='junto-app-43'
+const cache='junto-app-44'
 const files=['./areas/core.js', './areas/library.js', './areas/nico.js', './areas/vivi.js', './areas/lume.js', './areas/pipa.js', './areas/sol.js', './areas/zuri.js', './areas/juno.js', './areas/desk.css', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs','./','./index.html','./style.css','./app.js','./checkout.js','./setup.js','./inbox.js','./goals.js','./files.js','./tracker.js','./config.js','./privacidade.html','./accounts.js','./features.css','./engines.js','./faces.js','./logo.svg','./icon.svg','./viewport.js','./apple-touch-icon.png','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('junto-app-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
