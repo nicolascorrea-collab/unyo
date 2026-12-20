@@ -3,3 +3,5 @@ private/
 .env*
 __pycache__/
 *.pyc
+
+widget-iphone/
