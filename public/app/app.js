@@ -459,7 +459,7 @@ async function aiReply(text,log){
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,27)+names[agent]+'</b><span class="dots"><i></i><i></i><i></i></span></div>');area.scrollTop=area.scrollHeight
  let replies
  try{
-  const r=await askAI(agent,text,history),now=Date.now()
+  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[]),now=Date.now()
   replies=r.replies.map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
   if(r.plan?.length)replies.at(-1).plan=r.plan
@@ -490,7 +490,20 @@ function celebrate(b){
 }
 function go(i){Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
 function profile(){
- modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+(user?'<p>'+esc(user.email)+'</p>'+btn('export',0,'Exportar meus dados','wide link')+btn('erase',0,'Excluir minha conta','wide link')+btn('logout',0,'Sair da conta','wide link'):btn('export',0,'Exportar meus dados','wide link')+btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
+ modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+btn('memory',0,'Memória da equipe','wide link')+(user?'<p>'+esc(user.email)+'</p>'+btn('export',0,'Exportar meus dados','wide link')+btn('erase',0,'Excluir minha conta','wide link')+btn('logout',0,'Sair da conta','wide link'):btn('export',0,'Exportar meus dados','wide link')+btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
+}
+// Memória da equipe: o que a pessoa quer que os assistentes lembrem. Ela escreve, apaga e decide se vai para a IA.
+function memory(){
+ const m=state.memory??={notes:[],share:false}
+ modal('Memória da equipe','<p>Conte o que a equipe deve lembrar sobre você, como “Prefiro treinar de manhã” ou “Recebo no dia 5”. Você pode apagar a qualquer momento.</p>'+
+  (m.notes.length?'<div class="memlist">'+m.notes.map((n,i)=>'<div><span>'+esc(n)+'</span>'+btn('forget',i,icon('x',16),'round','Apagar lembrança')+'</div>').join('')+'</div>':'<p class="fine">Nada guardado ainda.</p>')+
+  '<form>'+field('Nova lembrança','note','','text','maxlength="120" placeholder="Ex.: Trabalho das 9h às 18h"')+
+  '<label class="toggle"><input name="share" type="checkbox" '+(m.share?'checked':'')+'> Usar nas conversas com a IA</label>'+
+  '<p class="fine">Com isso ligado, estas lembranças vão junto para o Google Gemini quando você conversa. No plano gratuito o Google pode usar esse conteúdo. Não escreva dados de saúde, documentos ou senhas.</p>'+submit()+'</form>',d=>{
+  const n=(d.note||'').trim().replace(/\s+/g,' ')
+  if(n&&!m.notes.includes(n)){if(m.notes.length>=20)return note('A memória guarda até 20 lembranças.');m.notes.push(n)}
+  m.share=!!d.share;if(save())memory();note(n?'Lembrança guardada':'Memória salva')
+ })
 }
 async function installApp(){
  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return note('A Unyo já está instalada.')
@@ -524,6 +537,8 @@ document.addEventListener('click',e=>{
  case 'go':date=day();go(i);break
  case 'profile':profile();break
  case 'install':installApp();break
+ case 'memory':memory();break
+ case 'forget':state.memory?.notes.splice(i,1);save();memory();note('Lembrança apagada');break
  case 'theme':state.dark=!state.dark;save();render(false);break
  case 'pending':{
  const list=state.tasks.filter(x=>!x.done&&x.date<=day()).sort((a,b)=>a.date.localeCompare(b.date))

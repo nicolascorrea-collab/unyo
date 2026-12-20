@@ -52,7 +52,7 @@ async function load(){
  return {id:me.id,email:me.email,...data}
 }
 // Conversa com a IA pela função "assistente" do Supabase (Gemini). Só para membros do beta.
-async function askAI(agent,message,history){return call('/functions/v1/assistente',{body:{agent,message,history},timeout:30000})}
+async function askAI(agent,message,history,memory=[]){return call('/functions/v1/assistente',{body:{agent,message,history,memory},timeout:30000})}
 function syncStatus(){
  const b=$('#sync')
  if(b)b.textContent=conflict?'Conflito · Revisar':pending?(writing?'Salvando…':'Tentar sincronizar'):'Salvo na conta'
@@ -163,4 +163,24 @@ function welcome(){
  modal('Boas-vindas à Unyo','<div class="welcome">'+[2,6,0,1].map(i=>face(i,65)).join('')+'</div><p>Organize seus hábitos, sua rotina e suas finanças com a sua equipe.</p>'+btn('access','register','Criar conta','wide primary')+btn('access','login','Entrar','wide link')+btn('guest',0,'Explorar com exemplos','wide link'))
 }
 window.addEventListener('online',flush)
+// Sincronização automática: ao voltar ao app (e a cada minuto com ele aberto), busca a versão
+// salva por outro aparelho. Só troca o estado quando não há nada local esperando para salvar.
+let checking=false
+async function pull(){
+ if(!user||pending||writing||conflict||checking||document.hidden)return
+ checking=true
+ try{
+  const rows=await call('/rest/v1/states?select=rev&user_id=eq.'+user.id,{method:'GET'})
+  if(rows[0]&&rows[0].rev>revision&&!pending&&!writing){
+   const full=await call('/rest/v1/states?select=payload,rev&user_id=eq.'+user.id,{method:'GET'})
+   if(full[0]&&!pending&&!writing){
+    state=full[0].payload;revision=full[0].rev
+    if(!dlg.open){render(false);note('Atualizado com o outro aparelho')}
+   }
+  }
+ }catch{}finally{checking=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})
+setInterval(pull,60000)
+
 window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=true}})

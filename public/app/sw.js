@@ -1,4 +1,4 @@
-const cache='junto-app-29'
+const cache='junto-app-30'
 const files=['./areas/core.js', './areas/library.js', './areas/nico.js', './areas/vivi.js', './areas/lume.js', './areas/pipa.js', './areas/sol.js', './areas/zuri.js', './areas/juno.js', './areas/desk.css', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs','./','./index.html','./style.css','./app.js','./config.js','./privacidade.html','./accounts.js','./features.css','./engines.js','./faces.js','./logo.svg','./icon.svg','./viewport.js','./apple-touch-icon.png','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('junto-app-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
@@ -7,6 +7,11 @@ self.addEventListener('fetch',e=>{
  if(!u.href.startsWith(self.registration.scope)||e.request.method!=='GET')return
  e.respondWith((async()=>{
  const c=await caches.open(cache)
+ // Código e páginas: rede primeiro, para o app nunca ficar preso numa versão antiga. Sem internet, usa o cache.
+ if(!e.request.headers.get('range')&&/\.(html|js|mjs|css|webmanifest)$|\/$/.test(u.pathname)){
+  try{const fresh=await fetch(e.request,{cache:'no-cache'});if(fresh.ok)c.put(u.href,fresh.clone());return fresh}
+  catch{const old=await c.match(u.href,{ignoreSearch:true});if(old)return old;throw new Error('offline')}
+ }
  const r=await c.match(u.href,{ignoreSearch:true})
  if(!r)return fetch(e.request)
  const range=e.request.headers.get('range')?.match(/^bytes=(\d+)-(\d*)$/)
