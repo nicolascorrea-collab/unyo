@@ -140,7 +140,19 @@ function modal(title,html,submit){
 }
 dlg.onclose=()=>{if(!dlg.open){play.pause();talk=-1;summaryDay=null;document.body.append($('#toast'));rollover()}}
 dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}}
-function field(title,name,value='',type='text',extra=''){return '<label>'+title+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>'}
+function pickerText(type,value){
+ if(type==='time')return value||'Selecionar horário'
+ return value?fmt(value,{day:'numeric',month:'short',year:'numeric'}):'Selecionar data'
+}
+function field(title,name,value='',type='text',extra=''){
+ const input='<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'>'
+ const picker=type==='date'||type==='time'
+ return '<label>'+title+(picker?'<span class="nativePicker">'+input+'<span aria-hidden="true"><span>'+esc(pickerText(type,value))+'</span>'+icon(type==='date'?'date':'clock',19)+'</span></span>':input)+'</label>'
+}
+for(const eventName of ['input','change'])document.addEventListener(eventName,e=>{
+ const input=e.target
+ if(input.matches('.nativePicker input'))input.nextElementSibling.firstElementChild.textContent=pickerText(input.type,input.value)
+})
 const submit=(s='Salvar')=>'<button class="primary wide">'+s+'</button>'
 function update(msg){if(save()){dlg.close();render(false);if(msg)note(msg)}}
 function edit(kind,id,message,fromDay){

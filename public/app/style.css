@@ -474,3 +474,13 @@ input::-webkit-datetime-edit{min-width:0;padding:0}
  dialog.compact.chat .top{margin:0}
  dialog.compact.chat .compose{margin-top:6px}
 }
+/* Touch pickers keep their native controls. A separate label avoids WebKit's date baseline. */
+.nativePicker{display:block}
+.nativePicker>span{display:none}
+@media(pointer:coarse){
+ .nativePicker{position:relative;margin-top:7px}
+ .nativePicker>span{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 14px;height:52px;font-size:16px;font-weight:430;line-height:1.25;background:var(--bg);border:1px solid var(--line);border-radius:14px}
+ .nativePicker .ic{color:var(--sub)}
+ #inside .nativePicker input:is([type=date],[type=time]){position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;appearance:auto;-webkit-appearance:auto}
+ .nativePicker:focus-within>span{outline:2px solid var(--accent);outline-offset:1px}
+}
