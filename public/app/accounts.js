@@ -1,6 +1,9 @@
 // Contas pela Supabase (Auth + tabela public.states protegida por RLS).
 let user=null,revision=0,pending=false,writing=false,conflict=false
 const sessionKey='unyo.supabase.session',draftKey='unyo.supabase.draft'
+// Botão em carregamento: gira uma bolinha no lugar do texto, sem mensagens.
+function busy(b,on){if(!b)return;b.disabled=on;b.classList.toggle('busy',on);b.setAttribute('aria-busy',String(on))}
+function done(form,html){const box=document.createElement('div');box.className='doneMsg';box.innerHTML=html;form.replaceWith(box);box.parentElement.querySelectorAll('[data-act=access]').forEach(b=>b.remove())}
 let session=null
 try{session=JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{}
 let returning=null
@@ -60,14 +63,15 @@ async function flush(){
   revision=await call('/rest/v1/rpc/save_state',{body:{p_rev:revision,p_state:state}})
   pending=copy!==JSON.stringify(state)
  }catch(e){
-  conflict=[401,403,409].includes(e)
-  note(conflict?'Sessão ou dados mudaram. Revise a sincronização.':'Não salvo. Reconecte e tente sincronizar antes de sair.')
+  if(e===403)return askInvite()
+  conflict=[401,409].includes(e)
+  note(e===401?'Sua sessão expirou. Entre de novo para salvar.':e===409?'Você mexeu na conta em outro aparelho. Toque em “Recarregar” para ver a versão mais nova.':'Sem conexão. Vamos salvar assim que a internet voltar.')
   return
  }finally{writing=false;syncStatus()}
  if(pending)flush()
 }
 function syncNow(){
- if(conflict)return modal('Dados alterados','<p>Outra sessão mudou. Recarregar descarta alterações não sincronizadas nesta aba.</p>'+btn('reload',0,'Recarregar conta','primary wide'))
+ if(conflict)return modal('Versão mais nova disponível','<p>Sua conta foi alterada em outro aparelho. Recarregue para ver a versão mais nova. O que você mudou aqui desde a última vez que salvou será descartado.</p>'+btn('reload',0,'Recarregar','primary wide'))
  if(pending)flush()
  else location.reload()
 }
@@ -88,12 +92,12 @@ function access(mode='login'){
   (reg?'<p class="fine">Ao criar a conta você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> do beta.</p>':'')+'<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
   (mode==='login'?btn('access','register','Criar conta','wide link')+btn('access','recover','Esqueci minha senha','wide link'):btn('access','login','Já tenho conta','wide link')),async d=>{
     const form=$('#inside form'),button=form.querySelector('button'),error=$('#authError')
-    button.disabled=true;error.textContent='Aguarde…'
+    busy(button,true);error.textContent=''
     const email=d.email.trim().toLowerCase()
     try{
      if(reset){
       await call('/auth/v1/recover?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email}})
-      return modal('Confira seu e-mail','<p>Se houver uma conta com '+esc(email)+', você vai receber um link para criar uma nova senha. Abra o link neste aparelho.</p>')
+      return done(form,'<p>Se houver uma conta com '+esc(email)+', você vai receber um link para criar uma nova senha. Abra o link neste aparelho.</p>')
      }
      if(reg){
       const st=fresh(d.name.trim())
@@ -101,19 +105,19 @@ function access(mode='login'){
       else if(d.focus)st.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
       try{localStorage.setItem(draftKey,JSON.stringify({email,state:st}))}catch{}
       const r=await call('/auth/v1/signup?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email,password:d.password,data:{name:d.name.trim(),invite:d.invite.trim()}}})
-      if(!r.access_token)return modal('Confirme seu e-mail','<p>Enviamos um link para '+esc(email)+'. Abra o link para ativar a conta e entrar. Se não chegar em alguns minutos, confira o spam.</p>')
+      if(!r.access_token)return done(form,'<p>Enviamos um link para '+esc(email)+'. Abra o link para ativar a conta e entrar. Se não chegar em alguns minutos, confira o spam.</p>')
       keep(r)
      }else keep(await call('/auth/v1/token?grant_type=password',{auth:false,body:{email,password:d.password}}))
      enter(await load());if(location.hash)Desk.restore()
-    }catch(e){if(e==='invite')return askInvite();button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
+    }catch(e){if(e==='invite')return askInvite();busy(button,false);error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
 }
 function newPassword(){
  modal('Nova senha','<p>Escolha a nova senha da sua conta.</p><form>'+field('Nova senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="new-password"')+'<div role="alert" id="authError"></div>'+submit('Salvar senha')+'</form>',async d=>{
   const button=$('#inside form button'),error=$('#authError')
-  button.disabled=true;error.textContent='Aguarde…'
+  busy(button,true);error.textContent=''
   try{await call('/auth/v1/user',{method:'PUT',body:{password:d.password}});await call('/auth/v1/logout?scope=others').catch(()=>{});dlg.close();note('Senha alterada.')}
-  catch(e){button.disabled=false;error.textContent=e==='weak'?'Escolha uma senha mais forte.':e===422?'Use uma senha diferente da anterior.':'Não foi possível salvar. Tente de novo.'}
+  catch(e){busy(button,false);error.textContent=e==='weak'?'Escolha uma senha mais forte.':e===422?'Use uma senha diferente da anterior.':'Não foi possível salvar. Tente de novo.'}
  })
 }
 async function signOut(){
@@ -132,11 +136,11 @@ async function boot(){
 function askInvite(){
  modal('Beta fechado','<p>A Unyo está em beta fechado. Informe o código de convite para ativar sua conta.</p><form>'+field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14"')+'<div role="alert" id="authError"></div>'+submit('Ativar conta')+'</form>'+btn('logout',0,'Sair','wide link'),async d=>{
   const button=$('#inside form button'),error=$('#authError')
-  button.disabled=true;error.textContent='Aguarde…'
+  busy(button,true);error.textContent=''
   try{
-   if(!await call('/rest/v1/rpc/redeem_invite',{body:{p_code:d.invite}})){button.disabled=false;error.textContent='Código inválido ou já usado.';return}
+   if(!await call('/rest/v1/rpc/redeem_invite',{body:{p_code:d.invite}})){busy(button,false);error.textContent='Código inválido ou já usado.';return}
    enter(await load())
-  }catch(e){button.disabled=false;error.textContent=e===400?'Muitas tentativas. Tente de novo em uma hora.':'Não foi possível validar. Confira a conexão.'}
+  }catch(e){busy(button,false);error.textContent=e===400?'Muitas tentativas. Tente de novo em uma hora.':'Não foi possível validar. Confira a conexão.'}
  })
 }
 function exportData(){
@@ -148,9 +152,9 @@ function deleteAccount(){
  modal('Excluir conta','<p>Isso apaga sua conta <b>'+esc(user.email)+'</b> e todos os dados salvos nela, de forma definitiva. Se quiser guardar uma cópia, exporte seus dados antes.</p><form>'+field('Digite EXCLUIR para confirmar','confirm','','text','required autocomplete="off"')+'<div role="alert" id="authError"></div>'+'<button class="primary wide" style="background:#da445c;color:#fff">Excluir definitivamente</button></form>'+btn('export',0,'Exportar meus dados','wide link'),async d=>{
   const button=$('#inside form button'),error=$('#authError')
   if(d.confirm.trim().toUpperCase()!=='EXCLUIR'){error.textContent='Digite EXCLUIR para confirmar.';return}
-  button.disabled=true;error.textContent='Excluindo…'
+  busy(button,true);error.textContent=''
   try{await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key)}catch{};Desk.leave();location.reload()}
-  catch{button.disabled=false;error.textContent='Não foi possível excluir agora. Tente de novo.'}
+  catch{busy(button,false);error.textContent='Não foi possível excluir agora. Tente de novo.'}
  })
 }
 function welcome(){

@@ -20,3 +20,8 @@
 #inside .transaction[data-act=pay]{background:var(--pale);border-radius:17px;padding:12px 16px;margin-bottom:7px;gap:10px}
 #inside .transaction[data-act=pay] b::after{content:'Registrar ›';color:var(--accent);display:block;font-size:13px;text-align:right}
 .fine{font-size:13px;color:var(--sub);margin:4px 0 0}.fine a{color:var(--accent)}
+button.busy{position:relative;color:transparent!important;pointer-events:none}
+button.busy::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:2.5px solid currentColor;border-color:#fff #fff8 #fff8;animation:spin .7s linear infinite}
+.light button.busy::after{border-color:var(--ink) #0002 #0002}
+@keyframes spin{to{transform:rotate(360deg)}}
+.doneMsg{background:var(--pale);border-radius:16px;padding:14px 16px;margin-top:8px}.doneMsg p{margin:0}
