@@ -573,5 +573,8 @@ function rollover(){
  render(false)
 }
 setInterval(rollover,30000);document.addEventListener('visibilitychange',rollover)
-boot().then(()=>{if(location.hash)Desk.restore()})
+// Abertura completa na primeira vez neste aparelho; depois, só a assinatura por um instante.
+let firstOpen=true
+try{firstOpen=!localStorage.getItem('unyo.opened');localStorage.setItem('unyo.opened','1')}catch{}
+;(typeof Splash!=='undefined'?Splash.play({full:firstOpen}):Promise.resolve()).then(boot).then(()=>{if(location.hash)Desk.restore()})
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>note('Modo offline indisponível neste navegador.'))
