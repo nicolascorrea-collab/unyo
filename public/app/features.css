@@ -148,3 +148,6 @@ html,body{overscroll-behavior-x:none}
  dialog.compact.chat :is(.stage,.sim,.modes){max-height:0;opacity:0;margin-block:0;padding-block:0}
 }
 @media(prefers-reduced-motion:reduce){dialog[open],dialog.chat #inside,dialog.chat :is(.stage,.sim,.modes){transition:none}}
+.stmtsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.stmtsum div{background:var(--pale);border-radius:16px;padding:12px 14px;display:grid}.stmtsum small{color:var(--sub);font-size:13px}.stmtsum b{font-size:20px}
+.pos{color:#0a7d52}.stmtlist{max-height:40dvh;overflow:auto;margin:6px 0 12px;border-top:1px solid var(--line,#ebe8e2)}
+.stmtlist>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line,#ebe8e2)}.stmtlist span{min-width:0;display:grid}.stmtlist span b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stmtlist small{color:var(--sub);font-size:13px}.stmtlist em{font-style:normal;font-weight:600;white-space:nowrap}
