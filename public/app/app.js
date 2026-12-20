@@ -119,12 +119,13 @@ function stats(){
  // No Início a pessoa escolhe os cartões e a ordem (Personalizar início).
  if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
  const map={tasks:base[0],habits:base[1],money:base[2]}
- return '<div class="stats home">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
+ return '<div class="stats home">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')+'</div>'
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
  let a=h?state.habits:tasks()
- if(short)a=a.filter(x=>!x.done).slice(0,4)
+ // No Início: pendentes primeiro e as concluídas de hoje continuam visíveis, riscadas.
+ if(short)a=[...a.filter(x=>!x.done),...a.filter(x=>x.done)].slice(0,6)
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?j:state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
