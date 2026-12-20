@@ -227,3 +227,8 @@ html,body{overscroll-behavior-x:none}
 .wsum{display:flex;align-items:baseline;gap:6px;margin:4px 0 8px}.wsum b{font-size:34px;letter-spacing:-.02em}.wsum span{color:var(--sub)}
 .wq{font-weight:600;margin:16px 0 8px}
 .wlog{display:grid;gap:4px}.wlog>div{display:flex;align-items:center;gap:12px;padding:6px 4px 6px 12px;border-radius:14px;background:var(--pale)}.wlog span{color:var(--sub);font-size:14px;width:48px}.wlog b{flex:1}
+
+.ghist{margin:14px 0}.gchart{width:100%;height:auto;display:block;margin:6px 0 4px;overflow:visible}
+.gline{fill:none;stroke:var(--tone,#5a35c4);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.gdot{fill:var(--tone,#5a35c4)}
+.ggoal{stroke:var(--sub,#888);stroke-dasharray:5 5;stroke-width:1.5;opacity:.6}
+.wlog span{white-space:nowrap;width:auto;min-width:52px}
