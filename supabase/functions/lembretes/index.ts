@@ -1,5 +1,5 @@
 // Lembretes da Unyo por notificação (Web Push). O app inscreve o aparelho; o agendador do banco chama "tick"
-// a cada 5 minutos e avisa as tarefas de hoje com horário próximo. As chaves VAPID nascem e ficam no próprio banco.
+// a cada 5 minutos e avisa as tarefas de hoje com horário próximo, a água e o "Como foi seu dia". As chaves VAPID nascem e ficam no próprio banco.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -56,6 +56,12 @@ Deno.serve(async (req) => {
     for (const d of due ?? []) {
       const ok = await deliver(d, { title: NAMES[d.agent] ?? "Juno", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" });
       if (ok) sent++;
+      await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
+    }
+    // Água e "Como foi seu dia", conforme o que a pessoa ligou no tour da Vivi.
+    const { data: care } = await admin.rpc("push_care", { p_minutes: 5 });
+    for (const d of care ?? []) {
+      if (await deliver(d, { title: "Vivi", body: d.name, tag: d.key.split(" ")[0], url: "./#equipe" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
     return out(200, { sent });
