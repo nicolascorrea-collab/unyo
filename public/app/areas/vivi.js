@@ -50,7 +50,7 @@
  on('setupHealth',()=>Setup.run(0))
  on('logSleep',()=>Tracker.sleepForm())
  on('cupSize',()=>Tracker.cupForm())
- on('mood',i=>{Desk.run('diary',day());$('[name=mood]').value=i})
+ on('mood',i=>{change(()=>{state.diary??={};const d=state.diary[day()]??={};d.mood=+i},'Humor de hoje registrado')})
  on('wellHabit',i=>{if(toggleRoutine('habit',+i,day())!==null)render(false)})
  on('diary',d=>{
   const x=entry(d)||{}
