@@ -84,7 +84,14 @@ Deno.serve(async (req) => {
   if (!message) return out(400, { error: "vazio" });
   const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
     .map((m) => ({ role: m?.mine ? "user" : "model", parts: [{ text: String(m?.text ?? "").slice(0, 600) }] }))
-    .filter((m) => m.parts[0].text);
+    .filter((m) => m.parts[0].text)
+    // Falas seguidas do mesmo lado (vários assistentes) viram uma só, como o Gemini espera.
+    .reduce((all: { role: string; parts: { text: string }[] }[], m) => {
+      const prev = all.at(-1);
+      if (prev && prev.role === m.role) prev.parts[0].text += "\n" + m.parts[0].text; else all.push(m);
+      return all;
+    }, []);
+  while (history.length && history[0].role !== "user") history.shift();
 
   const used = await db.rpc("use_ai", { p_limit: LIMIT });
   if (used.error) {
