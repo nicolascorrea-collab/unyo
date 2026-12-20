@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     if (error) return out(500, { error: "due" });
     let sent = 0;
     for (const d of due ?? []) {
-      const ok = await deliver(d, { title: (NAMES[d.agent] ?? "Unyo") + " · " + d.hhmm, body: d.name, tag: d.key, url: "./#rotina" });
+      const ok = await deliver(d, { title: NAMES[d.agent] ?? "Juno", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" });
       if (ok) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
@@ -85,7 +85,7 @@ Deno.serve(async (req) => {
     await vapid();
     const { data: subs } = await admin.rpc("push_subs_of", { p_user: uid });
     let sent = 0;
-    for (const s of subs ?? []) if (await deliver(s, { title: "Juno · Unyo", body: "Lembretes ligados! Eu aviso quando uma tarefa com horário estiver chegando.", tag: "teste", url: "./" })) sent++;
+    for (const s of subs ?? []) if (await deliver(s, { title: "Juno", body: "Lembretes ligados! Eu aviso quando uma tarefa com horário estiver chegando.", tag: "teste", url: "./" })) sent++;
     return out(200, { sent });
   }
   return out(400, { error: "acao" });
