@@ -151,3 +151,18 @@ html,body{overscroll-behavior-x:none}
 .stmtsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.stmtsum div{background:var(--pale);border-radius:16px;padding:12px 14px;display:grid}.stmtsum small{color:var(--sub);font-size:13px}.stmtsum b{font-size:20px}
 .pos{color:#0a7d52}.stmtlist{max-height:40dvh;overflow:auto;margin:6px 0 12px;border-top:1px solid var(--line,#ebe8e2)}
 .stmtlist>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line,#ebe8e2)}.stmtlist span{min-width:0;display:grid}.stmtlist span b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stmtlist small{color:var(--sub);font-size:13px}.stmtlist em{font-style:normal;font-weight:600;white-space:nowrap}
+
+/* Voltar dentro da página e seletor de assistente */
+.workNav .back{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:8px 4px;min-height:0;font:inherit;font-size:17px;font-weight:500;color:var(--ink);cursor:pointer}
+.swap{position:relative}
+.swapBtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:5px 14px 5px 6px;border-radius:99px;background:var(--surface);border:1px solid var(--line,#e6e3dc);font:inherit;font-weight:600;font-size:15px;color:var(--ink);cursor:pointer;box-shadow:0 2px 8px #120a280a}
+.swapBtn .face{flex:none}
+.swapBtn[aria-expanded=true]{border-color:var(--tone,#5a35c4);box-shadow:0 0 0 3px color-mix(in srgb,var(--tone,#5a35c4) 18%,transparent)}
+.swapMenu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(270px,82vw);padding:6px;border-radius:24px;background:var(--surface);border:1px solid var(--line,#e6e3dc);box-shadow:0 18px 50px #120a2829,0 3px 10px #120a2812;display:grid;gap:2px;transform-origin:top right;animation:swapIn .22s cubic-bezier(.2,.9,.3,1.2)}
+.swapMenu[hidden]{display:none}
+@keyframes swapIn{from{opacity:0;transform:scale(.94) translateY(-6px)}}
+.swapItem{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 12px 6px 8px;border:0;border-radius:18px;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.swapItem span{flex:1;display:grid;line-height:1.2}.swapItem b{font-weight:600;font-size:16px}.swapItem small{font-size:13px;color:var(--sub)}
+.swapItem.on{background:var(--tint)}.swapItem.on svg:last-child{color:var(--tone)}
+.swapItem:active{background:var(--pale)}
+.swapItem .face,.swapItem svg.face{width:32px!important;height:32px!important;flex:none}.swapBtn .face{width:26px!important;height:26px!important}

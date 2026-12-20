@@ -92,12 +92,20 @@ const Desk=(()=>{
   }).join('')+'</div>'
   const i=current,m=modules[i]
   return '<div class="workspace" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
-   '<div class="workNav">'+link('area',-1,icon('left',16)+'Equipe','back')+'<select aria-label="Trocar área" id="swapAgent">'+order.map(n=>'<option value="'+n+'" '+(n===i?'selected':'')+'>'+titles[n]+'</option>').join('')+'</select></div>'+
+   '<div class="workNav">'+'<button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button>'+
+    '<div class="swap"><button type="button" class="swapBtn" data-act="swap-open" aria-haspopup="true" aria-expanded="false">'+face(i,26)+'<span>'+titles[i]+'</span>'+icon('down',14)+'</button>'+
+    '<div class="swapMenu" role="menu" hidden>'+order.map(n=>'<button type="button" role="menuitem" class="swapItem ag'+n+(n===i?' on':'')+'" data-act="swap-go" data-v="'+n+'" style="--tint:'+colors[n]+';--tone:'+themes[n]+'">'+face(n,30)+'<span><b>'+titles[n]+'</b><small>'+names[n]+'</small></span>'+(n===i?icon('check',16):'')+'</button>').join('')+'</div></div></div>'+
    '<section class="workHero"><div><b>'+names[i]+(i===3?(typeof Checkout!=='undefined'&&Checkout.current()!=='free'?' · Premium ativo':' · Demo Premium'):'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+(m.tool.tab===tab?m.tool.page():m.page(tab))+'</div></div>'
  }
- document.addEventListener('change',e=>{if(e.target.id==='swapAgent')open(+e.target.value)})
+ // Seletor de assistente com o visual da Unyo (no lugar do menu do sistema).
+ document.addEventListener('click',e=>{
+  const menu=document.querySelector('.swapMenu'),btn=e.target.closest('[data-act="swap-open"]'),item=e.target.closest('[data-act="swap-go"]')
+  if(item){menu.hidden=true;const n=+item.dataset.v;if(n!==current)open(n);return}
+  if(btn){const show=menu.hidden;menu.hidden=!show;btn.setAttribute('aria-expanded',show);if(show)menu.querySelector('.on')?.scrollIntoView({block:'nearest'});return}
+  if(menu&&!menu.hidden&&!e.target.closest('.swapMenu'))menu.hidden=true
+ })
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')
   if(!b)return

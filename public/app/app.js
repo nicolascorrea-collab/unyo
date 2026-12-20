@@ -16,7 +16,7 @@ moon:'M20 15A9 9 0 0 1 9 3A9 9 0 1 0 20 15Z',
 bell:'M3 17Q6 15 6 10A6 6 0 0 1 18 10Q18 15 21 17ZM10 20q2 3 4 0',
 wallet:'M19 8V4L5 6Q3 6 3 9V18Q3 20 5 20H21V9H4M21 13H16V16H21',
 heart:'M12 20L4 12C-2 5 7 0 12 7C17 0 26 5 20 12Z',circle:'M21 12A9 9 0 1 1 15 3.5M9 11l3 3L21 5',
-left:'M15 5L8 12L15 19',right:'M9 5L16 12L9 19',sound:'M3 10H7L12 5V19L7 14H3ZM16 9Q19 12 16 15M19 5Q25 12 19 19',
+left:'M15 5L8 12L15 19',down:'M6 9L12 15L18 9',right:'M9 5L16 12L9 19',sound:'M3 10H7L12 5V19L7 14H3ZM16 9Q19 12 16 15M19 5Q25 12 19 19',
 trash:'M3 6H21M9 3H15M6 6L7 21H17L18 6M10 10V17M14 10V17',download:'M12 3V15M6 9L12 15L18 9M3 16V21H21V16',
 water:'M12 2Q4 12 5 15a7 7 0 0 0 14 0Q20 12 12 2Z',clock:'M12 3a9 9 0 1 0 .1 0M12 7v5l3 2',book:'M12 6Q6 3 2 5V19Q6 17 12 20Q18 17 22 19V5Q18 3 12 6V20',
 spark:'M10 4Q10 13 2 13Q10 13 10 22Q10 13 18 13Q10 13 10 4ZM19 2V8M16 5H22',
@@ -135,8 +135,7 @@ function render(motion=true){
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
  $('nav').innerHTML=['Início','Equipe','Conversas','Rotina'].map((s,i)=>btn('go',i,icon(['home','team','chat','date'][i])+s,i===view?'selected':'')).join('')
- $('#backBtn').hidden=!Back.show()
- $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
+  $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+btn('area',1,face(1,32)+'Finanças')+btn('area',0,face(0,32)+'Saúde')+btn('area',4,face(4,32)+'Estudos')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
