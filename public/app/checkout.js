@@ -1,0 +1,122 @@
+// Planos e checkout de TESTE. Nada é cobrado e nenhum dado pessoal ou de cartão sai do aparelho ou é salvo:
+// só o plano escolhido fica no estado da conta. Os preços são provisórios.
+const Checkout=(()=>{
+ const PLANS={
+  free:{name:'Unyo',price:0,line:'Juno e cinco especialistas',items:['Juno e cinco especialistas','Conversas por texto e voz','Planos e tarefas na rotina'],faces:[6]},
+  premium:{name:'Premium',price:1990,line:'Para tirar ideias do papel',items:['Tudo do Unyo','Zuri, agente de negócios','Testes de ideias com clientes'],faces:[3]},
+  business:{name:'Business',price:3990,line:'Para você e sua equipe · por pessoa',items:['Zuri incluída','Uma família de agentes por pessoa','Colaboração entre famílias (em breve)'],faces:[3,6,1]}}
+ const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+ const TEST='<div class="testpay">'+icon('spark',17)+'<span><b>Pagamento de teste.</b> Nenhum valor é cobrado e os dados não são salvos nem enviados.</span></div>'
+ let order=null,pixTimer=null
+ const current=()=>state.plan&&PLANS[state.plan]?state.plan:'free'
+ function plans(){
+  const now=current()
+  modal('Planos','<div class="planlist">'+Object.entries(PLANS).map(([id,p])=>'<div class="plancard'+(id===now?' on':'')+'"><div class="planfaces">'+p.faces.map(i=>face(i,40)).join('')+'</div><b>'+p.name+'</b><span>'+p.line+'</span><strong>'+(p.price?brl(p.price)+'<small>/mês</small>':'Grátis')+'</strong><ul>'+p.items.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
+   (id===now?'<em>Seu plano</em>':id==='free'?btn('co-cancel',0,'Voltar ao grátis','wide link'):btn('co-buy',id,'Assinar '+p.name,'primary wide'))+'</div>').join('')+'</div><p class="fine">Preços de teste, ainda não definidos. No beta, nenhuma assinatura é cobrada.</p>')
+ }
+ // Passo 1: dados pessoais (só validados aqui, nunca guardados).
+ function buy(id){
+  order={id,price:PLANS[id].price}
+  modal('Assinar '+PLANS[id].name,TEST+'<div class="sumline"><span>'+PLANS[id].name+' · mensal</span><b>'+brl(order.price)+'</b></div><form autocomplete="off">'+
+   field('Nome completo','fullname','','text','required maxlength="80" autocomplete="off"')+
+   field('E-mail','mail',user?.email||'','email','required maxlength="120" autocomplete="off"')+
+   field('CPF','cpf','','text','required inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off"')+
+   field('Celular','phone','','tel','required inputmode="tel" maxlength="15" placeholder="(11) 90000-0000" autocomplete="off"')+
+   field('CEP','cep','','text','required inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off"')+
+   field('Endereço','street','','text','required maxlength="90" autocomplete="off"')+
+   '<div class="two">'+field('Número','number','','text','required maxlength="8" autocomplete="off"')+field('Cidade e UF','city','','text','required maxlength="50" placeholder="São Paulo, SP" autocomplete="off"')+'</div>'+
+   '<div role="alert" id="authError"></div>'+submit('Continuar')+'</form>'+btn('co-fill',0,'Preencher com dados de teste','wide link'),d=>{
+   const err=$('#authError')
+   if(!cpfOk(d.cpf))return err.textContent='Confira o CPF.'
+   if(d.phone.replace(/\D/g,'').length<10)return err.textContent='Confira o celular.'
+   if(d.cep.replace(/\D/g,'').length!==8)return err.textContent='Confira o CEP.'
+   method()
+  })
+ }
+ // Passo 2: cartão ou Pix.
+ function method(kind='card'){
+  clearTimeout(pixTimer)
+  const tabs='<div class="modes paytabs" role="group" aria-label="Forma de pagamento">'+btn('co-method','card','Cartão')+btn('co-method','pix','Pix')+'</div>'
+  if(kind==='pix')return pix(tabs)
+  setTimeout(()=>dlg.querySelectorAll('.paytabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='card'))))
+  modal('Pagamento',TEST+'<div class="sumline"><span>'+PLANS[order.id].name+' · mensal</span><b>'+brl(order.price)+'</b></div>'+tabs+'<form autocomplete="off">'+
+   field('Número do cartão','cardnum','','text','required inputmode="numeric" maxlength="23" placeholder="0000 0000 0000 0000" autocomplete="off"')+
+   field('Nome impresso no cartão','cardname','','text','required maxlength="40" autocomplete="off"')+
+   '<div class="two">'+field('Validade','exp','','text','required inputmode="numeric" maxlength="5" placeholder="MM/AA" autocomplete="off"')+field('CVV','cvv','','text','required inputmode="numeric" maxlength="4" placeholder="000" autocomplete="off"')+'</div>'+
+   '<label>Parcelas<select name="times"><option value="1">1x de '+brl(order.price)+' sem juros</option></select></label>'+
+   '<div role="alert" id="authError"></div>'+submit('Pagar '+brl(order.price))+'</form>'+btn('co-fill',1,'Preencher com cartão de teste','wide link'),async d=>{
+   const err=$('#authError'),b=$('#inside form button.primary')
+   if(!luhn(d.cardnum))return err.textContent='Confira o número do cartão.'
+   const [m,y]=d.exp.split('/').map(Number),now=new Date(),yy=now.getFullYear()%100
+   if(!(m>=1&&m<=12)||!(y>yy||y===yy&&m>=now.getMonth()+1))return err.textContent='Confira a validade.'
+   if(!/^\d{3,4}$/.test(d.cvv))return err.textContent='Confira o CVV.'
+   err.textContent='';busy(b,true)
+   // Processamento simulado: a bolinha gira e o pagamento é aprovado.
+   await new Promise(r=>setTimeout(r,2200+Math.random()*1800))
+   approve('Cartão final '+d.cardnum.replace(/\D/g,'').slice(-4))
+  })
+ }
+ function pix(tabs){
+  const code='00020126580014BR.GOV.BCB.PIX0136UNYO-TESTE-'+Math.random().toString(36).slice(2,10).toUpperCase()+'520400005303986540'+(order.price/100).toFixed(2)+'5802BR5904UNYO6009SAO PAULO62070503***6304TEST'
+  const wait=120000+Math.random()*60000,start=Date.now()
+  modal('Pagamento',TEST+'<div class="sumline"><span>'+PLANS[order.id].name+' · mensal</span><b>'+brl(order.price)+'</b></div>'+tabs+
+   '<div class="pixbox">'+fakeQR(code)+'<p class="fine">QR Code de teste. Não pague com o app do banco.</p><div class="pixcode"><code>'+esc(code)+'</code>'+btn('co-copy',0,'Copiar código Pix','primary wide')+'</div><div class="pixwait"><i class="spin"></i><span>Aguardando pagamento</span></div></div>')
+  dlg.querySelectorAll('.paytabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v==='pix')))
+  order.code=code
+  pixTimer=setTimeout(()=>approve('Pix'),wait)
+ }
+ function approve(how){
+  clearTimeout(pixTimer)
+  state.plan=order.id;state.planSince=day();save()
+  const p=PLANS[order.id]
+  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Bem-vindo ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
+  if(typeof celebrate==='function')celebrate($('#inside .approved'))
+  order=null
+ }
+ function cpfOk(v){
+  const d=String(v).replace(/\D/g,'')
+  if(d.length!==11||/^(\d)\1+$/.test(d))return false
+  const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);const r=s*10%11;return r===10?0:r}
+  return dv(9)===+d[9]&&dv(10)===+d[10]
+ }
+ function luhn(v){
+  const d=String(v).replace(/\D/g,'');if(d.length<13||d.length>19)return false
+  let s=0;for(let i=0;i<d.length;i++){let n=+d[d.length-1-i];if(i%2){n*=2;if(n>9)n-=9}s+=n}return s%10===0
+ }
+ // Um desenho com cara de QR Code, gerado do texto. Não é um QR Code válido de propósito.
+ function fakeQR(text){
+  let h=0;for(const c of text)h=(h*31+c.charCodeAt(0))>>>0
+  const n=25,rnd=()=>(h=(h*1103515245+12345)>>>0)/4294967296
+  let r=''
+  const eye=(x,y)=>'<rect x="'+x+'" y="'+y+'" width="7" height="7" fill="#18181c"/><rect x="'+(x+1)+'" y="'+(y+1)+'" width="5" height="5" fill="#fff"/><rect x="'+(x+2)+'" y="'+(y+2)+'" width="3" height="3" fill="#18181c"/>'
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){if((x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16))continue;if(rnd()<.48)r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="#18181c"/>'}
+  return '<svg class="qr" viewBox="-2 -2 29 29" role="img" aria-label="QR Code de teste"><rect x="-2" y="-2" width="29" height="29" fill="#fff"/>'+r+eye(0,0)+eye(18,0)+eye(0,18)+'</svg>'
+ }
+ // Máscaras simples enquanto a pessoa digita.
+ const masks={cpf:v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'),
+  phone:v=>v.replace(/\D/g,'').slice(0,11).replace(/^(\d{2})(\d)/,'($1) $2').replace(/(\d{5})(\d{1,4})$/,'$1-$2'),
+  cep:v=>v.replace(/\D/g,'').slice(0,8).replace(/(\d{5})(\d)/,'$1-$2'),
+  cardnum:v=>v.replace(/\D/g,'').slice(0,19).replace(/(\d{4})(?=\d)/g,'$1 '),
+  exp:v=>v.replace(/\D/g,'').slice(0,4).replace(/(\d{2})(\d)/,'$1/$2'),
+  cvv:v=>v.replace(/\D/g,'').slice(0,4)}
+ document.addEventListener('input',e=>{const f=masks[e.target.name];if(f&&e.target.closest('#inside')){const v=f(e.target.value);if(v!==e.target.value)e.target.value=v}})
+ function fill(card){
+  const set=(n,v)=>{const el=$('#inside [name="'+n+'"]');if(el)el.value=v}
+  if(card){set('cardnum','4242 4242 4242 4242');set('cardname','CLIENTE TESTE');set('exp','12/'+String((new Date().getFullYear()+3)%100).padStart(2,'0'));set('cvv','123')}
+  else{set('fullname','Cliente Teste');if(!user)set('mail','teste@exemplo.com');set('cpf','123.456.789-09');set('phone','(11) 99999-0000');set('cep','01001-000');set('street','Praça da Sé');set('number','100');set('city','São Paulo, SP')}
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act^="co-"]');if(!b)return
+  const v=b.dataset.v
+  switch(b.dataset.act){
+   case 'co-buy':buy(v);break
+   case 'co-fill':fill(v==='1');break
+   case 'co-method':method(v);break
+   case 'co-copy':navigator.clipboard?.writeText(order?.code||'').then(()=>note('Código copiado')).catch(()=>note('Não foi possível copiar'));break
+   case 'co-cancel':state.plan='free';save();plans();note('Você voltou ao plano grátis');break
+  }
+ })
+ // Fechar a janela cancela um Pix de teste ainda pendente.
+ dlg.addEventListener('close',()=>{if(pixTimer&&order){clearTimeout(pixTimer);pixTimer=null}})
+ return {plans,current,PLANS}
+})()

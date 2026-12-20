@@ -90,7 +90,7 @@ const Desk=(()=>{
   const i=current,m=modules[i]
   return '<div class="workspace" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
    '<div class="workNav">'+link('area',-1,icon('left',16)+'Equipe','back')+'<select aria-label="Trocar área" id="swapAgent">'+order.map(n=>'<option value="'+n+'" '+(n===i?'selected':'')+'>'+titles[n]+'</option>').join('')+'</select></div>'+
-   '<section class="workHero"><div><b>'+names[i]+(i===3?' · Demo Premium':'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
+   '<section class="workHero"><div><b>'+names[i]+(i===3?(typeof Checkout!=='undefined'&&Checkout.current()!=='free'?' · Premium ativo':' · Demo Premium'):'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    (m.tool.tab===tab?m.tool.page():m.page(tab))+'</div></div>'
  }

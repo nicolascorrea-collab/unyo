@@ -519,7 +519,7 @@ function celebrate(b){
 }
 function go(i){Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
 function profile(){
- modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+btn('memory',0,'Memória da equipe','wide link')+(user?'<p>'+esc(user.email)+'</p>'+btn('export',0,'Exportar meus dados','wide link')+btn('erase',0,'Excluir minha conta','wide link')+btn('logout',0,'Sair da conta','wide link'):btn('export',0,'Exportar meus dados','wide link')+btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
+ modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+btn('memory',0,'Memória da equipe','wide link')+btn('plans',0,'Planos · '+Checkout.PLANS[Checkout.current()].name,'wide link')+(user?'<p>'+esc(user.email)+'</p>'+btn('export',0,'Exportar meus dados','wide link')+btn('erase',0,'Excluir minha conta','wide link')+btn('logout',0,'Sair da conta','wide link'):btn('export',0,'Exportar meus dados','wide link')+btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
 }
 // Memória da equipe: o que a pessoa quer que os assistentes lembrem. Ela escreve, apaga e decide se vai para a IA.
 function memory(){
@@ -567,6 +567,7 @@ document.addEventListener('click',e=>{
  case 'profile':profile();break
  case 'install':installApp();break
  case 'memory':memory();break
+ case 'plans':Checkout.plans();break
  case 'mic':Voice.listen(b);break
  case 'forget':state.memory?.notes.splice(i,1);save();memory();note('Lembrança apagada');break
  case 'theme':state.dark=!state.dark;save();render(false);break

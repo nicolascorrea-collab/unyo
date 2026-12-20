@@ -30,3 +30,18 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:10
 .aiplan{display:grid;gap:8px;background:var(--pale);border-radius:18px;padding:12px 14px;margin:4px 0 10px;animation:enter .5s backwards}.aiplan div{display:flex;align-items:center;gap:10px}#inside .aiplan .face{width:22px!important;height:22px;margin:0;animation:none;flex:none}.aiplan span{flex:1;font-weight:600}.aiplan small{color:var(--sub);white-space:nowrap}
 .memlist{display:grid;gap:6px;margin:8px 0 14px}.memlist div{display:flex;align-items:center;gap:8px;background:var(--pale);border-radius:14px;padding:8px 8px 8px 14px}.memlist span{flex:1}
 #inside .compose .mic{width:52px;flex:none;background:var(--pale);color:var(--ink);border-radius:50%}#inside .compose .mic.on{background:#e5484d;color:#fff;animation:glow 1.2s ease-in-out infinite}
+.testpay{display:flex;gap:10px;align-items:flex-start;background:#fff4d6;color:#5c4200;border-radius:14px;padding:10px 14px;font-size:14px;margin:4px 0 12px}
+.sumline{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.paytabs{margin:6px 0 10px}
+.planlist{display:grid;gap:12px}.plancard{border:1.5px solid var(--line);border-radius:22px;padding:16px;display:grid;gap:4px}.plancard.on{border-color:var(--ink)}
+.plancard strong{font-size:22px}.plancard strong small{font-size:14px;font-weight:500;color:var(--sub)}.plancard span{color:var(--sub)}.plancard ul{margin:6px 0 10px;padding-left:20px}.plancard em{font-style:normal;font-weight:600;color:var(--sub)}
+.planfaces{display:flex}.planfaces .face{width:40px!important;margin-right:-6px}
+.pixbox{display:grid;gap:10px;justify-items:center;text-align:center}.pixbox .qr{width:200px;height:200px;border-radius:14px}
+.pixcode{width:100%;display:grid;gap:8px}.pixcode code{display:block;background:var(--pale);border-radius:12px;padding:10px;font-size:12px;word-break:break-all;text-align:left}
+.pixwait{display:flex;align-items:center;gap:10px;font-weight:600}.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}
+.approved{display:flex;justify-content:center;gap:4px;margin:6px 0 14px}.approved .face{width:64px!important}
+@media (prefers-color-scheme:dark){.testpay{background:#3a3220;color:#ffe4a3}}
+.paytabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--pale);border-radius:999px;padding:4px}
+.paytabs button{border-radius:999px;padding:10px;font-weight:600;background:transparent;border:0;color:var(--sub)}
+.paytabs button[aria-pressed=true]{background:var(--surface,#fff);color:var(--ink);box-shadow:0 1px 4px #0001}

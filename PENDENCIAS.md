@@ -23,7 +23,10 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - [ ] E-mails com a cara da Unyo: precisa de domínio + SMTP próprio (Resend). Modelos prontos em `supabase/emails/`.
 - [x] IA nos agentes: função `assistente` no Supabase (`supabase/functions/assistente/`) chama o Gemini (modelo `gemini-flash-lite-latest`, ou `GEMINI_MODEL`). Só membros, 40 pedidos por pessoa por dia (`public.use_ai`). No app, entra quando as regras locais não reconhecem o pedido. Falta o usuário guardar o segredo `GEMINI_API_KEY`.
 - [ ] IA com contexto: hoje a IA não lê tarefas, gastos nem hábitos (decisão de privacidade no plano grátis do Gemini). Avaliar o plano pago antes de mandar dados da pessoa.
-- [ ] Checkout fictício (cartão e Pix simulados, aviso "Pagamento de teste") e planos. Aguardando preços e regras de cada plano.
+- [x] Planos e checkout de teste (`public/app/checkout.js`): Unyo grátis, Premium R$ 19,90 e Business R$ 39,90 por pessoa, preços provisórios. Dados pessoais e de cartão são só validados no aparelho, nunca salvos nem enviados; só o plano fica na conta. Cartão aprova em 2 a 4 s; Pix de teste confirma entre 2 e 3 min. Falta definir preços reais e o que cada plano bloqueia.
+- [x] Sincronização automática entre aparelhos (ao voltar ao app e a cada minuto).
+- [x] Memória da equipe (Meu perfil): lembranças da pessoa, enviadas à IA só se ela ligar.
+- [x] Voz: microfone nas conversas (reconhecimento do navegador) e respostas lidas em voz alta quando a mensagem veio por voz.
 - [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
 
 ## Depois do beta
