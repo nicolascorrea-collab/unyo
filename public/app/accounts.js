@@ -53,6 +53,40 @@ async function load(){
 }
 // Conversa com a IA pela função "assistente" do Supabase (Gemini). Só para membros do beta.
 async function askAI(agent,message,history,memory=[]){return call('/functions/v1/assistente',{body:{agent,message,history,memory},timeout:30000})}
+// Lembretes por notificação: inscreve este aparelho na função "lembretes".
+const Push={
+ supported:()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window,
+ installed:()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+ on:()=>{try{return localStorage.getItem('unyo.push')==='1'}catch{return false}},
+ async enable(){
+  if(!Push.supported())throw /iPhone|iPad/.test(navigator.userAgent)&&!Push.installed()?'instalar':'suporte'
+  if(await Notification.requestPermission()!=='granted')throw 'negado'
+  const reg=await navigator.serviceWorker.ready
+  const {key}=await call('/functions/v1/lembretes',{body:{action:'key'}})
+  const raw=atob(key.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(key.length/4)*4,'='))
+  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(raw,c=>c.charCodeAt(0))})
+  await call('/functions/v1/lembretes',{body:{action:'subscribe',subscription:sub.toJSON()}})
+  try{localStorage.setItem('unyo.push','1')}catch{}
+  await call('/functions/v1/lembretes',{body:{action:'test'}}).catch(()=>{})
+ },
+ async disable(){
+  const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
+  if(sub){await call('/functions/v1/lembretes',{body:{action:'unsubscribe',endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}
+  try{localStorage.removeItem('unyo.push')}catch{}
+ }}
+function reminders(){
+ const on=Push.on()
+ modal('Lembretes','<p>'+(on?'Os lembretes estão ligados neste aparelho.':'Receba um aviso quando uma tarefa com horário estiver chegando.')+'</p><p class="fine">Valem para tarefas de hoje com horário. No iPhone, a Unyo precisa estar instalada na tela de início (iOS 16.4 ou mais novo).</p><div role="alert" id="authError"></div>'+
+  (on?btn('push-off',0,'Desligar lembretes','wide link'):'<button class="primary wide" data-act="push-on" data-v="0">Ligar lembretes</button>'))
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act^="push-"]');if(!b)return
+ const err=$('#authError')
+ if(b.dataset.act==='push-off'){await Push.disable();reminders();return note('Lembretes desligados')}
+ busy(b,true);if(err)err.textContent=''
+ try{await Push.enable();reminders();note('Lembretes ligados')}
+ catch(x){busy(b,false);if(err)err.textContent=({instalar:'No iPhone, adicione a Unyo à tela de início (Compartilhar → Adicionar à Tela de Início) e abra por lá.',suporte:'Este navegador não recebe notificações.',negado:'As notificações estão bloqueadas. Libere nos ajustes do aparelho.',403:'Ative sua conta com o convite.'})[x]||'Não foi possível ligar agora. Tente de novo.'}
+})
 function syncStatus(){
  const b=$('#sync')
  if(b)b.textContent=conflict?'Conflito · Revisar':pending?(writing?'Salvando…':'Tentar sincronizar'):'Salvo na conta'

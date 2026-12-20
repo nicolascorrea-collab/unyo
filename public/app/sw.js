@@ -1,4 +1,4 @@
-const cache='junto-app-32'
+const cache='junto-app-33'
 const files=['./areas/core.js', './areas/library.js', './areas/nico.js', './areas/vivi.js', './areas/lume.js', './areas/pipa.js', './areas/sol.js', './areas/zuri.js', './areas/juno.js', './areas/desk.css', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs','./','./index.html','./style.css','./app.js','./checkout.js','./config.js','./privacidade.html','./accounts.js','./features.css','./engines.js','./faces.js','./logo.svg','./icon.svg','./viewport.js','./apple-touch-icon.png','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('junto-app-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
@@ -20,4 +20,18 @@ self.addEventListener('fetch',e=>{
  if(a>z)return new Response(null,{status:416})
  return new Response(b.slice(a,z+1),{status:206,headers:{'Content-Type':b.type,'Content-Range':'bytes '+a+'-'+z+'/'+b.size,'Content-Length':z-a+1,'Accept-Ranges':'bytes'}})
  })())
+})
+
+// Lembretes: mostra a notificação enviada pela função "lembretes" e abre o app ao tocar.
+self.addEventListener('push',e=>{
+ let d={};try{d=e.data?.json()||{}}catch{d={body:e.data?.text()}}
+ e.waitUntil(self.registration.showNotification(d.title||'Unyo',{body:d.body||'',tag:d.tag,icon:'./192.png',badge:'./192.png',data:{url:d.url||'./'}}))
+})
+self.addEventListener('notificationclick',e=>{
+ e.notification.close()
+ const url=new URL(e.notification.data?.url||'./',self.registration.scope).href
+ e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
+  for(const c of list)if(c.url.startsWith(self.registration.scope)){c.navigate(url).catch(()=>{});return c.focus()}
+  return self.clients.openWindow(url)
+ }))
 })

@@ -37,7 +37,7 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - [x] Voz: microfone nas conversas (reconhecimento do navegador) e respostas lidas em voz alta quando a mensagem veio por voz.
 - [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
 
-- [ ] **Notificações push (lembretes de tarefas).** Começado: extensões `pg_cron` e `pg_net` ligadas e tabelas `private.app_secrets` (com o segredo do agendador gerado no próprio banco), `private.push_subs` e `private.push_sent`. O schema `private` não é acessível a `anon` nem `authenticated` (conferido). Falta: confirmar a migração que liga RLS nessas tabelas (o Supabase pediu confirmação), a função `lembretes` (chaves VAPID geradas no servidor, inscrição do aparelho e envio a cada 5 min), o `push` no `sw.js` e o botão "Lembretes" no perfil. No iPhone só funciona com o app instalado na tela de início (iOS 16.4+).
+- [x] **Lembretes por notificação.** Função `lembretes` (Web Push, chaves VAPID geradas e guardadas no banco), agendador `unyo-lembretes` a cada 5 min (`pg_cron` + `pg_net`) e o botão Meu perfil → Lembretes. Avisa tarefas de hoje com horário. No iPhone só com o app instalado na tela de início (iOS 16.4+).
 
 ## Depois do beta
 
