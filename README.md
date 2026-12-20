@@ -8,6 +8,16 @@ O app é estático e fica no GitHub Pages (`.github/workflows/pages.yml` publica
 
 O modo visitante continua usando só o navegador. Não use dados reais nesta prévia. O `server.py` ainda serve os arquivos localmente, mas as contas passam a depender da Supabase.
 
+## Beta fechado
+
+Só quem tem convite grava dados na conta. Um código vale para uma pessoa. Para criar mais, rode no SQL Editor da Supabase: `select * from public.make_invites(10, 'lote 2');`. Para ver quem usou: `select code, note, used_at, used_by from public.invites order by created_at;`.
+
+Em **Meu perfil** cada pessoa pode exportar os próprios dados (JSON) e excluir a conta, o que apaga tudo na hora. A política de privacidade do beta está em `public/app/privacidade.html` e ainda precisa de revisão jurídica antes do lançamento comercial.
+
+## Backups
+
+`.github/workflows/backup.yml` faz todo dia, às 03:17, um dump das contas e dos dados, criptografado com AES-256, e guarda por 30 dias nos artefatos do GitHub Actions. Precisa dos segredos `SUPABASE_DB_URL` (string *Session pooler* do botão Connect) e `BACKUP_PASSPHRASE`. Para restaurar: baixe o artefato, rode `gpg -d unyo-AAAA-MM-DD.dump.gpg > backup.dump` e `pg_restore --no-owner --data-only -d "$SUPABASE_DB_URL" backup.dump`.
+
 ## Módulos
 
 O Juno coordena regras locais e o resumo. A Vivi organiza consultas e hábitos, sem diagnóstico ou reserva externa. O Nico separa previsões de pagamentos e agrupa gastos por categoria. As contas fixas são calculadas pelo dia original de vencimento a cada mês. O Lume organiza tarefas, a Pipa planeja revisões, o Sol divide orçamentos e a Zuri calcula o ponto de equilíbrio. Recursos de plano e voz são demonstrativos. Sem IA externa, notificações push ou cobrança.

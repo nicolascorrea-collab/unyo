@@ -19,3 +19,4 @@
 #inside .expenseBar{padding:13px 0}
 #inside .transaction[data-act=pay]{background:var(--pale);border-radius:17px;padding:12px 16px;margin-bottom:7px;gap:10px}
 #inside .transaction[data-act=pay] b::after{content:'Registrar ›';color:var(--accent);display:block;font-size:13px;text-align:right}
+.fine{font-size:13px;color:var(--sub);margin:4px 0 0}.fine a{color:var(--accent)}

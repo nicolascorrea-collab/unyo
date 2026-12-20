@@ -38,6 +38,8 @@ async function refresh(){
 }
 async function load(){
  const me=await call('/auth/v1/user',{method:'GET'})
+ const member=await call('/rest/v1/members?select=user_id&user_id=eq.'+me.id,{method:'GET'})
+ if(!member.length&&!(me.user_metadata?.invite&&await call('/rest/v1/rpc/redeem_invite',{body:{p_code:me.user_metadata.invite}})))throw 'invite'
  const rows=await call('/rest/v1/states?select=payload,rev&user_id=eq.'+me.id,{method:'GET'})
  let data,draft=null
  try{draft=JSON.parse(localStorage.getItem(draftKey)||'null')}catch{}
@@ -79,10 +81,11 @@ function access(mode='login'){
  modal(reg?'Criar conta':reset?'Recuperar acesso':'Entrar na Unyo',
   '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>'+(reset?'Enviaremos um link para você criar uma nova senha.':'Versão de teste. Use dados fictícios e uma senha exclusiva.')+'</p><form>'+
   (reg?field('Como quer ser chamado?','name','','text','required maxlength="16" autocomplete="given-name"')+
+  field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
   '<label>Por onde começar?<select name="focus"><option value="">Escolher depois</option><option>Organizar meus gastos</option><option>Criar uma rotina de leitura</option><option>Planejar o dia</option></select></label>':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+
   (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"'))+
-  '<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
+  (reg?'<p class="fine">Ao criar a conta você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> do beta.</p>':'')+'<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
   (mode==='login'?btn('access','register','Criar conta','wide link')+btn('access','recover','Esqueci minha senha','wide link'):btn('access','login','Já tenho conta','wide link')),async d=>{
     const form=$('#inside form'),button=form.querySelector('button'),error=$('#authError')
     button.disabled=true;error.textContent='Aguarde…'
@@ -97,12 +100,12 @@ function access(mode='login'){
       if(d.focus==='Criar uma rotina de leitura')st.habits.push({name:'Ler 10 minutos',days:[]})
       else if(d.focus)st.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
       try{localStorage.setItem(draftKey,JSON.stringify({email,state:st}))}catch{}
-      const r=await call('/auth/v1/signup?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email,password:d.password,data:{name:d.name.trim()}}})
+      const r=await call('/auth/v1/signup?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email,password:d.password,data:{name:d.name.trim(),invite:d.invite.trim()}}})
       if(!r.access_token)return modal('Confirme seu e-mail','<p>Enviamos um link para '+esc(email)+'. Abra o link para ativar a conta e entrar. Se não chegar em alguns minutos, confira o spam.</p>')
       keep(r)
      }else keep(await call('/auth/v1/token?grant_type=password',{auth:false,body:{email,password:d.password}}))
      enter(await load());if(location.hash)Desk.restore()
-    }catch(e){button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
+    }catch(e){if(e==='invite')return askInvite();button.disabled=false;error.textContent=({401:'Verifique o e-mail e a senha.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
 }
 function newPassword(){
@@ -120,10 +123,35 @@ async function signOut(){
 async function boot(){
  if(session){
   try{enter(await load())}
-  catch(e){if(e===401)keep(null);render();if(e!==401)note('Não foi possível carregar a conta. Confira a conexão.')}
+  catch(e){if(e==='invite'){render();askInvite()}else{if(e===401)keep(null);render();if(e!==401)note('Não foi possível carregar a conta. Confira a conexão.')}}
  }else{render();if(returning!=='error'&&!localStorage.getItem(key)&&!sessionStorage.guest)welcome()}
  if(returning==='recovery'&&user)newPassword()
  else if(returning==='error')note('Link expirado ou inválido. Peça um novo.')
+}
+// Beta fechado: só quem tem convite válido grava dados na conta.
+function askInvite(){
+ modal('Beta fechado','<p>A Unyo está em beta fechado. Informe o código de convite para ativar sua conta.</p><form>'+field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14"')+'<div role="alert" id="authError"></div>'+submit('Ativar conta')+'</form>'+btn('logout',0,'Sair','wide link'),async d=>{
+  const button=$('#inside form button'),error=$('#authError')
+  button.disabled=true;error.textContent='Aguarde…'
+  try{
+   if(!await call('/rest/v1/rpc/redeem_invite',{body:{p_code:d.invite}})){button.disabled=false;error.textContent='Código inválido ou já usado.';return}
+   enter(await load())
+  }catch(e){button.disabled=false;error.textContent=e===400?'Muitas tentativas. Tente de novo em uma hora.':'Não foi possível validar. Confira a conexão.'}
+ })
+}
+function exportData(){
+ const blob=new Blob([JSON.stringify({conta:user?.email||null,exportado_em:new Date().toISOString(),dados:state},null,1)],{type:'application/json'})
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='unyo-meus-dados.json';document.body.append(a);a.click();a.remove()
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+}
+function deleteAccount(){
+ modal('Excluir conta','<p>Isso apaga sua conta <b>'+esc(user.email)+'</b> e todos os dados salvos nela, de forma definitiva. Se quiser guardar uma cópia, exporte seus dados antes.</p><form>'+field('Digite EXCLUIR para confirmar','confirm','','text','required autocomplete="off"')+'<div role="alert" id="authError"></div>'+'<button class="primary wide" style="background:#da445c;color:#fff">Excluir definitivamente</button></form>'+btn('export',0,'Exportar meus dados','wide link'),async d=>{
+  const button=$('#inside form button'),error=$('#authError')
+  if(d.confirm.trim().toUpperCase()!=='EXCLUIR'){error.textContent='Digite EXCLUIR para confirmar.';return}
+  button.disabled=true;error.textContent='Excluindo…'
+  try{await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key)}catch{};Desk.leave();location.reload()}
+  catch{button.disabled=false;error.textContent='Não foi possível excluir agora. Tente de novo.'}
+ })
 }
 function welcome(){
  modal('Boas-vindas à Unyo','<div class="welcome">'+[2,6,0,1].map(i=>face(i,65)).join('')+'</div><p>Organize seus hábitos, sua rotina e suas finanças com a sua equipe.</p>'+btn('access','register','Criar conta','wide primary')+btn('access','login','Entrar','wide link')+btn('guest',0,'Explorar com exemplos','wide link'))

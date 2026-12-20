@@ -473,7 +473,7 @@ function celebrate(b){
 }
 function go(i){Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
 function profile(){
- modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+(user?'<p>'+esc(user.email)+'</p>'+btn('logout',0,'Sair da conta','wide link'):btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
+ modal('Meu perfil','<form>'+field('Seu primeiro nome','name',state.name,'text','required maxlength="16"')+'<label class="toggle"><input name="quiet" type="checkbox" '+(state.quiet?'checked':'')+'> Reduzir animações</label>'+submit()+'</form>'+(user?'<p>'+esc(user.email)+'</p>'+btn('export',0,'Exportar meus dados','wide link')+btn('erase',0,'Excluir minha conta','wide link')+btn('logout',0,'Sair da conta','wide link'):btn('export',0,'Exportar meus dados','wide link')+btn('access','login','Entrar ou criar conta','wide link'))+btn('install',0,icon('download')+'Instalar Unyo','link')+(state.seed?btn('examples',0,'Remover dados de exemplo','link wide'):'')+(user?'':btn('reset',0,'Apagar dados locais','danger')),d=>{state.name=d.name.trim();state.quiet=!!d.quiet;update('Perfil salvo')})
 }
 async function installApp(){
  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return note('A Unyo já está instalada.')
@@ -488,6 +488,8 @@ document.addEventListener('click',e=>{
  case 'access':access(v);break
  case 'guest':sessionStorage.guest='1';dlg.close();break
  case 'logout':signOut();break
+ case 'export':exportData();break
+ case 'erase':deleteAccount();break
  case 'sync':syncNow();break
  case 'reload':location.reload();break
  case 'special':specialize(i);break
