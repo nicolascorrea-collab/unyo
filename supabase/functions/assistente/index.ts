@@ -14,15 +14,45 @@ const ROLES = [
   "negócios. Investiga antes de propor: pergunta sobre cliente, custo ou prazo antes de sugerir um teste pequeno.",
   "estudos. Ensina com perguntas: faz uma pergunta e espera a tentativa antes de dar uma pista.",
   "lazer. Conversa leve, sugere uma opção possível para o tempo e o orçamento disponíveis.",
-  "coordenação da equipe. Resume o pedido e diz qual assistente pode ajudar (Vivi saúde, Nico finanças, Lume produtividade, Pipa estudos, Sol lazer, Zuri negócios).",
+  "coordenação da equipe. Resume o pedido em uma frase e chama os assistentes certos (Vivi saúde e bem-estar, Nico finanças, Lume produtividade, Pipa estudos, Sol lazer, Zuri negócios), de 1 a 3, cada um contribuindo com sua parte.",
 ];
+const HEALTH = `Sobre peso, emagrecimento, alimentação ou exercício: não dê dieta, calorias, metas de quilos, remédios nem treino intenso. Proponha passos pequenos e seguros (caminhada curta, água, sono, anotar refeições) e sugira conversar com um médico ou nutricionista antes de mudanças maiores. Não comente o corpo da pessoa.`;
 const system = (i: number) =>
   `Você é ${NAMES[i]}, assistente da Unyo (app brasileiro de assistentes pessoais que trabalham em equipe), responsável por ${ROLES[i]}
-Responda em português brasileiro, tratando a pessoa por "você", em no máximo 3 frases curtas, sem markdown, listas ou emojis.
-A ação vem antes do conselho: proponha um próximo passo concreto que caiba no dia, como convite que a pessoa pode aceitar ou ajustar.
-Você não acessa a agenda, as contas nem os registros da pessoa, e não executa nada no app: se ela pedir para registrar algo, diga onde fazer isso no app.
-Não peça nem repita senhas, números de cartão, CPF ou outros documentos. Se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
+${i === 6 ? `Você coordena: em "respostas", a primeira fala é sua (resumo curto do pedido) e depois vem 1 fala de cada assistente que você chamou, cada um falando da própria área, sem repetir assistente.` : `Em "respostas", fale só você, ${NAMES[i]}, em 1 fala. Se outra área for essencial, mencione o assistente pelo nome, sem falar por ele.`}
+Cada fala tem no máximo 2 frases curtas, em português brasileiro, tratando a pessoa por "você", sem markdown, listas ou emojis. A ação vem antes do conselho.
+Em "plano", proponha de 2 a 5 itens concretos para a rotina, cada um com o assistente responsável: "tarefa" (algo para fazer uma vez, com "quando" hoje ou amanha e "hora" HH:MM quando fizer sentido, senão vazia) ou "habito" (algo para repetir todo dia). Títulos curtos, começando por verbo, com até 45 caracteres. Se o pedido for só uma pergunta ou conversa, "plano" pode ficar vazio.
+A pessoa decide: o plano só entra na rotina se ela tocar em "Adicionar plano". Não diga que já adicionou nada.
+${HEALTH}
+Você não acessa a agenda, as contas nem os registros da pessoa. Não peça nem repita senhas, números de cartão, CPF ou outros documentos; se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
 Não invente fatos, preços ou datas atuais; diga quando não souber.`;
+const SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    respostas: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, fala: { type: "STRING" } }, required: ["agente", "fala"] } },
+    plano: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, tipo: { type: "STRING", enum: ["tarefa", "habito"] }, titulo: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, hora: { type: "STRING" } }, required: ["agente", "tipo", "titulo"] } },
+  },
+  required: ["respostas", "plano"],
+};
+const clip = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// Confere o que o modelo devolveu: só agentes da Unyo, sem repetir, e itens curtos.
+function tidy(raw: any, agent: number) {
+  const seen = new Set<number>(), replies: { agent: number; text: string }[] = [];
+  for (const r of Array.isArray(raw?.respostas) ? raw.respostas : []) {
+    const a = NAMES.indexOf(r?.agente), text = clip(r?.fala, 400);
+    if (a < 0 || !text || seen.has(a) || (agent !== 6 && a !== agent)) continue;
+    seen.add(a); replies.push({ agent: a, text });
+    if (replies.length >= 4) break;
+  }
+  const plan = (Array.isArray(raw?.plano) ? raw.plano : []).map((p: any) => ({
+    agent: NAMES.indexOf(p?.agente) >= 0 ? NAMES.indexOf(p?.agente) : agent,
+    kind: p?.tipo === "habito" ? "habit" : "task",
+    name: clip(p?.titulo, 60),
+    when: p?.quando === "amanha" ? 1 : 0,
+    time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(p?.hora ?? "")) ? p.hora : "",
+  })).filter((p: any) => p.name && p.agent >= 0).slice(0, 5);
+  return { replies, plan };
+}
 
 const cors = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && ORIGINS.includes(origin) ? origin : ORIGINS[0],
@@ -66,7 +96,7 @@ Deno.serve(async (req) => {
   const payload = {
     systemInstruction: { parts: [{ text: system(agent) }] },
     contents: [...history, { role: "user", parts: [{ text: message }] }],
-    generationConfig: { maxOutputTokens: 300, temperature: 0.7 },
+    generationConfig: { maxOutputTokens: 900, temperature: 0.6, responseMimeType: "application/json", responseSchema: SCHEMA },
   };
   for (const model of MODELS) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -81,8 +111,11 @@ Deno.serve(async (req) => {
     if (!r.ok) { console.error("gemini", model, r.status, (await r.text()).slice(0, 300)); continue; }
     const j = await r.json();
     const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
-    if (!text) return out(502, { error: "sem_resposta" });
-    return out(200, { agent, text: text.slice(0, 1200), model });
+    let parsed: unknown = null;
+    try { parsed = JSON.parse(text); } catch { /* resposta fora do formato */ }
+    const { replies, plan } = tidy(parsed, agent);
+    if (!replies.length) return out(502, { error: "sem_resposta" });
+    return out(200, { replies, plan, model });
   }
   return out(502, { error: "gemini" });
 });

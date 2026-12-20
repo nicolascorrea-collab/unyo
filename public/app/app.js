@@ -337,7 +337,7 @@ function summaryControls(){
 function showMode(d){
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
- $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):'Simulação local · Use exemplos fictícios'
+ $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'Respostas com IA (Google Gemini) · Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
  for(const b of dlg.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String((b.dataset.v==='day')===!!d))
  const box=$('#brief')
  box.hidden=!d
@@ -425,9 +425,9 @@ function scrollReplies(area){
 }
 function messages(){
  const log=state.logs[talk]||[],area=$('.history')
- area.innerHTML='<div class="bubble">'+greetings[talk]+'</div>'+log.map(({agent,text})=>agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+'</div>').join('')
+ area.innerHTML='<div class="bubble">'+greetings[talk]+'</div>'+log.map(({agent,text,plan})=>agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+'</div>'+(plan?'<div class="aiplan">'+plan.map(p=>'<div>'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')).join('')
  const last=log.at(-1)
- $('#suggest').innerHTML=last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
+ $('#suggest').innerHTML=last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?btn('review',0,icon('edit',17)+'Revisar '+({money:'lançamento',tasks:'tarefa',habits:'hábito'})[last.draft.kind],'primary wide'):last?.plan?btn('accept',0,icon('plus',17)+'Adicionar plano · '+last.plan.length+(last.plan.length===1?' item':' itens'),'primary wide'):log.length&&!last.local?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }
 function send(s){
@@ -457,11 +457,16 @@ async function aiReply(text,log){
  const agent=talk,history=log.slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
  log.push({agent:-1,text,ts:Date.now()});save();messages();$('.compose input').value=''
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,27)+names[agent]+'</b><span class="dots"><i></i><i></i><i></i></span></div>');area.scrollTop=area.scrollHeight
- let reply
- try{reply=(await askAI(agent,text,history)).text}
- catch(e){reply=({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}
- log.push({agent,text:reply,ts:Date.now()});save()
- if(talk===agent&&dlg.open){messages();const b=[...document.querySelectorAll('.history .bubble')].at(-1);b?.classList.add('reply')}
+ let replies
+ try{
+  const r=await askAI(agent,text,history),now=Date.now()
+  replies=r.replies.map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
+  // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
+  if(r.plan?.length)replies.at(-1).plan=r.plan
+  else replies.forEach(m=>m.local=true)
+ }catch(e){replies=[{agent,local:true,ts:Date.now(),text:({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}]}
+ log.push(...replies);save()
+ if(talk===agent&&dlg.open){messages();[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.35)+'s';b.classList.add('reply')})}
 }
 function readyVoice(){if($('.listen')){$('.listen').innerHTML=icon('sound',17)+'Ouvir';$('.stage').classList.remove('speaking')}}
 play.onended=readyVoice
@@ -568,7 +573,14 @@ document.addEventListener('click',e=>{
  break}
  case 'accept':{
  let log=state.logs[talk],last=log.slice(log.map(m=>m.agent).lastIndexOf(-1)+1),k=0
- for(const m of last)if(!tasks().some(x=>x.name===m.text)){state.tasks.push({name:m.text,agent:m.agent,date,time:'',done:false});k++}
+ const items=last.flatMap(m=>m.plan||[])
+ if(items.length){
+  // Plano da IA: tarefas na data (hoje ou amanhã) e hábitos diários, cada um com seu assistente.
+  for(const p of items){
+   if(p.kind==='habit'){if(!state.habits.some(h=>h.name===p.name)){state.habits.push({name:p.name,days:[]});k++}}
+   else{const d=day(new Date(),p.when?1:0);if(!state.tasks.some(x=>x.name===p.name&&x.date===d)){state.tasks.push({name:p.name,agent:p.agent,date:d,time:p.time||'',done:false});k++}}
+  }
+ }else for(const m of last)if(!tasks().some(x=>x.name===m.text)){state.tasks.push({name:m.text,agent:m.agent,date,time:'',done:false});k++}
  view=3;update(k?'Rotina atualizada':'Já está na rotina');scrollTo(0,0);break}
  }
 })
