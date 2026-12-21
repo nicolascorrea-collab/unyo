@@ -600,6 +600,8 @@ function send(s){
  }
  if(summaryDay)showMode(null)
  let log=state.logs[talk]??=[]
+ // Frase longa ou com vários pedidos, com conta: a IA entende tudo de uma vez e devolve os registros para confirmar.
+ if(user&&typeof askAI==='function'&&text.split(/\s+/).length>=10&&!/^planejar consulta/i.test(text))return aiReply(text,log,Voice.spoken)
  const known=(!user||/^planejar consulta|dor forte|dor intensa|falta de ar|mão fria|não consigo mexer/i.test(text)?careRequest(text):null)||Tracker.read(text)||savingsRequest(text)||interpret(text)||
   ((!user||/^(?:minh[ao]s? |meu[s]? |quanto |ver |abrir |pesquis|buscar artigos|procurar artigos|como esta (?:a minha |meu ))/i.test(Desk.plain(text))||text.split(' ').length<3)&&Desk.interpretArea(text,talk))||
   (!user&&/viaj|viag|ferias|férias|prova|estud|ingl[eê]s|aprender|econom|gasto|dinheiro|poupar|finan|ideia|neg[oó]cio|vend|empresa|sono|dormir|relax|exerc|sa[uú]de|moviment|trein/i.test(text)
@@ -624,9 +626,20 @@ async function aiReply(text,log,voice=false){
   const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],aiContext(agent)),now=Date.now()
   replies=r.replies.map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
+  // Registros que a IA entendeu (gasto, água, sono, movimento) chegam como rascunho com Confirmar, Editar e Descartar.
+  for(const [k,x] of (r.records||[]).entries()){
+   const date=x.yesterday?shift(day(),-1):day()
+   const d=x.kind==='money'?{kind:'money',name:x.name||'Lançamento',amount:x.sign*Math.round(x.value*100),date,category:x.sign>0?'Receita':category(x.name||'')}
+    :x.kind==='water'?{kind:'water',name:'Água',value:Math.round(x.value),date}
+    :x.kind==='sleep'?{kind:'sleep',name:'Sono',value:x.value,date}
+    :{kind:'move',name:x.name||'Movimento',value:Math.round(x.value),date}
+   replies.push({agent:x.kind==='money'?1:0,local:true,draft:d,text:Records.display(d),ts:now+replies.length+k})
+  }
   if(r.plan?.length)replies.at(-1).plan=r.plan
-  else replies.forEach(m=>m.local=true)
- }catch(e){replies=[{agent,local:true,ts:Date.now(),text:({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}]}
+  else replies.forEach(m=>{if(!m.draft)m.local=true})
+  // Aviso quando restam poucas conversas com a IA hoje.
+  if(r.left!=null&&r.left<=5)replies[0].text+=r.left?' (Restam '+r.left+' conversa'+(r.left>1?'s':'')+' com a IA hoje.)':' (Essa foi a última conversa com a IA por hoje.)'
+ }catch(e){replies=[{agent,local:true,ts:Date.now(),text:({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',503:'A IA está muito ocupada agora. Tente de novo em um minuto (essa não contou no seu limite).',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}]}
  if(state.logs[agent]!==log||!log.includes(question))return
  log.splice(log.indexOf(question)+1,0,...replies);save()
  if(voice)Voice.say(replies)

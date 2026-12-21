@@ -23,6 +23,7 @@ ${i === 6 ? `Você coordena: em "respostas", a primeira fala é sua (resumo curt
 Cada fala tem no máximo 2 frases curtas, em português brasileiro, tratando a pessoa por "você", sem markdown, listas ou emojis. A ação vem antes do conselho.
 Em "plano", proponha de 2 a 5 itens concretos para a rotina, cada um com o assistente responsável: "tarefa" (algo para fazer uma vez, com "quando" hoje ou amanha e "hora" HH:MM quando fizer sentido, senão vazia) ou "habito" (algo para repetir todo dia). Títulos curtos, começando por verbo, com até 45 caracteres. Se o pedido for só uma pergunta ou conversa, "plano" pode ficar vazio.
 O plano é montado em etapas: cada assistente chega na sua vez e conversa sobre o seu item. Quando o item depende da situação da pessoa (por exemplo uma consulta, uma compra, uma inscrição), escreva em "pergunta" uma pergunta de sim ou não (ex.: "Você já passou com um médico este ano?"), em "se_nao" o que recomenda se a resposta for não (ex.: "Recomendo começar com um clínico geral ou um nutricionista.") e em "titulo_se_nao" a tarefa nesse caso. Sem dependência, deixe esses campos vazios. Os dias e horários são combinados depois com a pessoa. Não diga que já adicionou nada.
+Em "registros", quando a pessoa contar algo que JÁ fez e que dá para anotar, preencha: "gasto" ou "receita" (valor em reais, descricao curta do que foi, ex.: "mercado"), "agua" (valor em ml; um copo = 250 ml, um litro = 1000), "sono" (valor em horas, ex.: 7.5), "movimento" (valor em minutos, descricao da atividade). Só anote o que ela disse, sem inventar valores; bebida que não é água não conta como água. A pessoa confirma cada registro num botão, então na fala diga que deixou pronto para ela confirmar, nunca que já salvou. Sem nada para anotar, deixe vazio.
 Se houver risco de suicídio ou automutilação, priorize acolhimento, pergunte sobre segurança imediata e incentive a pessoa a ficar com alguém de confiança e se afastar do que possa machucá-la. No Brasil, em perigo imediato oriente ligar para o SAMU 192 e para apoio emocional informe CVV 188. Não proponha tarefas nem planos em uma crise.
 ${HEALTH}
 Você só sabe da rotina da pessoa o que vier abaixo; não invente tarefas, valores ou registros dela. Não peça nem repita senhas, números de cartão, CPF ou outros documentos; se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
@@ -31,6 +32,7 @@ const SCHEMA = {
   type: "OBJECT",
   properties: {
     respostas: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, fala: { type: "STRING" } }, required: ["agente", "fala"] } },
+    registros: { type: "ARRAY", items: { type: "OBJECT", properties: { tipo: { type: "STRING", enum: ["gasto", "receita", "agua", "sono", "movimento"] }, valor: { type: "NUMBER" }, descricao: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "ontem"] } }, required: ["tipo", "valor"] } },
     plano: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, tipo: { type: "STRING", enum: ["tarefa", "habito"] }, titulo: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, hora: { type: "STRING" }, pergunta: { type: "STRING" }, se_nao: { type: "STRING" }, titulo_se_nao: { type: "STRING" } }, required: ["agente", "tipo", "titulo"] } },
   },
   required: ["respostas", "plano"],
@@ -55,7 +57,15 @@ function tidy(raw: any, agent: number) {
     ifNo: clip(p?.se_nao, 240),
     altName: clip(p?.titulo_se_nao, 60),
   })).filter((p: any) => p.name && p.agent >= 0).slice(0, 5);
-  return { replies, plan };
+  const kinds: Record<string, string> = { gasto: "money", receita: "money", agua: "water", sono: "sleep", movimento: "move" };
+  const records = (Array.isArray(raw?.registros) ? raw.registros : []).map((r: any) => {
+    const kind = kinds[r?.tipo], v = Number(r?.valor);
+    if (!kind || !isFinite(v) || v <= 0) return null;
+    const max = { money: 1e7, water: 5000, sleep: 16, move: 600 }[kind]!;
+    if (v > max) return null;
+    return { kind, sign: r.tipo === "receita" ? 1 : -1, value: Math.round(v * 100) / 100, name: clip(r?.descricao, 50), yesterday: r?.quando === "ontem" };
+  }).filter(Boolean).slice(0, 3);
+  return { replies, plan, records };
 }
 
 const cors = (origin: string | null) => ({
@@ -113,9 +123,11 @@ Deno.serve(async (req) => {
   const payload = {
     systemInstruction: { parts: [{ text: system(agent) + remember + today }] },
     contents: [...history, { role: "user", parts: [{ text: message }] }],
-    generationConfig: { maxOutputTokens: 900, temperature: 0.6, responseMimeType: "application/json", responseSchema: SCHEMA },
+    generationConfig: { maxOutputTokens: 1600, temperature: 0.6, responseMimeType: "application/json", responseSchema: SCHEMA, thinkingConfig: { thinkingBudget: 0 } },
   };
-  for (const model of MODELS) {
+  const queue = [...MODELS];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const model = queue[qi];
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -124,16 +136,23 @@ Deno.serve(async (req) => {
     }).catch(() => null);
     if (!r) continue;
     if (r.status === 404) continue; // modelo saiu do ar: tenta o próximo
-    if (r.status === 429) return out(429, { error: "gemini_limite" });
-    if (!r.ok) { console.error("gemini", model, r.status, (await r.text()).slice(0, 300)); continue; }
+    if (r.status === 429) { await db.rpc("refund_ai"); return out(503, { error: "gemini_ocupado" }); }
+    if (!r.ok) {
+      const err = (await r.text()).slice(0, 300);
+      console.error("gemini", model, r.status, err);
+      // Modelo que não aceita desligar o raciocínio: tenta de novo sem essa opção.
+      if (r.status === 400 && /thinking/i.test(err) && (payload.generationConfig as any).thinkingConfig) { delete (payload.generationConfig as any).thinkingConfig; queue.splice(qi + 1, 0, model); }
+      continue;
+    }
     const j = await r.json();
     const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
     let parsed: unknown = null;
     try { parsed = JSON.parse(text); } catch { /* resposta fora do formato */ }
-    const { replies, plan } = tidy(parsed, agent);
-    if (!replies.length) return out(502, { error: "sem_resposta" });
+    const { replies, plan, records } = tidy(parsed, agent);
+    if (!replies.length) { await db.rpc("refund_ai"); return out(502, { error: "sem_resposta" }); }
     // "text" mantém funcionando versões antigas do app que ainda estão no cache do celular.
-    return out(200, { replies, plan, model, agent: replies[0].agent, text: replies.map((r) => (r.agent === agent ? "" : NAMES[r.agent] + ": ") + r.text).join("\n") });
+    return out(200, { replies, plan, records, left: Math.max(0, LIMIT - (used.data ?? 0)), model, agent: replies[0].agent, text: replies.map((r) => (r.agent === agent ? "" : NAMES[r.agent] + ": ") + r.text).join("\n") });
   }
+  await db.rpc("refund_ai");
   return out(502, { error: "gemini" });
 });
