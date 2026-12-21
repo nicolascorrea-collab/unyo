@@ -122,9 +122,10 @@ with sync_playwright() as p:
 
     # Assina o Business (simulado): entra no financeiro
     ev("state.plan='business';state.planSince=day();state.planNext=day();Checkout.tick();save();render()")
-    assert ev("state.bills.some(b=>b.id==='unyo-plan'&&b.amount===3990&&b.repeat)"), 'conta fixa da assinatura'
-    assert ev("state.money.filter(x=>x.ref==='unyo-plan:'+day().slice(0,7)).length")==1, 'cobrança no financeiro'
-    print('assinatura no financeiro OK', flush=True)
+    # Pagamento de teste: a assinatura não aparece no extrato nem nas contas fixas.
+    assert not ev("(state.bills||[]).some(b=>b.id==='unyo-plan')"), 'sem conta fixa da assinatura'
+    assert not ev("state.money.some(x=>String(x.ref||'').startsWith('unyo-plan:'))"), 'sem cobrança no financeiro'
+    print('assinatura de teste fora do extrato OK', flush=True)
 
     # Família
     ev('go(4)'); t.wait_for_selector('#grp-family')
@@ -397,7 +398,7 @@ with sync_playwright() as p:
 
     # Cancelar: a conta fixa para no fim do período
     ev("Checkout.manage()"); click('[data-act="co-cancel"]'); click('[data-act="co-cancel"]')
-    assert ev("!!state.bills.find(b=>b.id==='unyo-plan').stop"), 'conta para ao cancelar'
+    assert ev("!!state.planCancel"), 'cancelamento marcado'
     print('cancelar OK', flush=True)
     # Uma assinatura libera o grupo: sem plano próprio, a Family de quem assina continua aberta
     fam = next(x for x in orgs.values() if x['kind'] == 'family'); fam['plan_override'] = 'premium'

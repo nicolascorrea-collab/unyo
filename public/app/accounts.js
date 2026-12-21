@@ -117,6 +117,7 @@ function enter(data){
  user={id:data.id,email:data.email};revision=data.rev
  state=data.state;view=0;date=day();dlg.close();render()
  if(data.first){pending=true;flush()}
+ if(typeof Onboard!=='undefined')Onboard.maybe()
 }
 function access(mode='login'){
  const reg=mode==='register',reset=mode==='recover'
@@ -124,7 +125,7 @@ function access(mode='login'){
   '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>'+(reset?'Enviaremos um link para você criar uma nova senha.':'Versão de teste. Use dados fictícios e uma senha exclusiva.')+'</p><form>'+
   (reg?field('Seu nome ou apelido','name','','text','required maxlength="16" autocomplete="given-name"')+
   field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
-  '<label>Por onde começar?<select name="focus"><option value="">Escolher depois</option><option>Organizar meus gastos</option><option>Criar uma rotina de leitura</option><option>Planejar o dia</option></select></label>':'')+
+'':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+
   (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"')+btn('showPass',0,eyeMarkup(true)+' senha','link passToggle'))+
   (reg?'<p class="fine">Ao criar a conta você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> do beta.</p>':'')+'<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
@@ -138,9 +139,7 @@ function access(mode='login'){
       return done(form,'<p>Se houver uma conta com '+esc(email)+', você vai receber um link para criar uma nova senha. Abra o link neste aparelho.</p>')
      }
      if(reg){
-      const st=fresh(d.name.trim())
-      if(d.focus==='Criar uma rotina de leitura')st.habits.push({name:'Ler 10 minutos',days:[]})
-      else if(d.focus)st.tasks.push({name:d.focus,time:'',agent:d.focus==='Planejar o dia'?2:1,date:day(),done:false})
+      const st=fresh(d.name.trim());st.onboarded=false
       try{localStorage.setItem(draftKey,JSON.stringify({email,state:st}))}catch{}
       const r=await call('/auth/v1/signup?redirect_to='+encodeURIComponent(here()),{auth:false,body:{email,password:d.password,data:{name:d.name.trim(),invite:d.invite.trim()}}})
       if(!r.access_token)return done(form,'<p>Enviamos um link para '+esc(email)+'. Abra o link para ativar a conta e entrar. Se não chegar em alguns minutos, confira o spam.</p>')

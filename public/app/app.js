@@ -180,7 +180,8 @@ function rows(h=false,short=false){
  return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+rowExtras(x,h,id)
  }).join('')
 }
-function agenda(short){if(short&&!tasks().length&&!state.habits.length&&!(typeof Shared!=='undefined'&&Shared.count(date)))return '';return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
+// No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
+function agenda(short){return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
 function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia':'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
@@ -860,7 +861,7 @@ function profile(){
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
   group('Premium e Business',row('go',4,icon('heart',18),'Family','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
-  group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
+  group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('onboard',0,icon('spark',18),'Configurar meu app')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+
    '<label class="prow"><span class="pic">'+icon('moon',18)+'</span><span class="plabel">Tema escuro</span><input type="checkbox" class="switch" data-pref="dark" '+(state.dark?'checked':'')+'></label>'+row('opening',0,icon('spark',18),'Rever abertura')+row('install',0,icon('download',18),'Instalar Unyo'))+
   group('Suporte',row('help',0,icon('book',18),'Ajuda','Versão 0.55')+row('feedback',0,icon('chat',18),'Enviar sugestão'))+
@@ -990,6 +991,7 @@ document.addEventListener('click',e=>{
  case 'setupTeam':setupTeam();break
  case 'setupAgent':Setup.run(i);break
  case 'setupHealth':Setup.run(0);break
+ case 'onboard':Onboard.start();break
  case 'reminders':reminders();break
  case 'plans':Checkout.plans();break
  case 'mic':Voice.listen(b);break

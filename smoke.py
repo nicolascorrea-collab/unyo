@@ -116,6 +116,34 @@ with sync_playwright() as p:
     assert ev('user.email') == a and len(members) == 1, 'cadastro com convite'
     print('cadastro OK', flush=True)
 
+    # Primeiros passos: conta nova escolhe áreas, meta de água e o Início segue a escolha.
+    t.wait_for_selector('dialog.onboard[open]')
+    ev("document.querySelectorAll('dialog [name^=area_]').forEach(i=>i.checked=['area_tasks','area_health','area_finance'].includes(i.name))")
+    ev("document.querySelector('dialog #inside form').requestSubmit()")
+    t.wait_for_selector('dialog.onboard [name="water"]')
+    assert ev("document.querySelector('dialog [name=water]:checked')") is None, 'meta de água não vem marcada'
+    t.locator('dialog [name="water"][value="kg"]').dispatch_event('click')
+    ev("document.querySelector('dialog [name=water][value=kg]').checked=true;document.querySelector('dialog [name=water][value=kg]').dispatchEvent(new Event('change',{bubbles:true}))")
+    assert ev("!document.querySelector('dialog .onbKg').hidden")
+    t.fill('dialog [name="weight"]', '80')
+    ev("document.querySelector('dialog #inside form').requestSubmit()")
+    t.wait_for_selector('dialog.onboard [name="payday"]')
+    t.fill('dialog [name="balance"]', '1.000,00')
+    ev("document.querySelector('dialog #inside form').requestSubmit()")
+    t.wait_for_selector('dialog.onboard [name="task"]')
+    t.fill('dialog [name="task"]', 'Comprar pão')
+    ev("document.querySelector('dialog #inside form').requestSubmit()")
+    t.wait_for_function("document.querySelector('dialog.onboard #title')?.textContent==='Tudo pronto'")
+    ev("document.querySelector('dialog #inside form').requestSubmit()")
+    t.wait_for_function('!document.querySelector("dialog").open')
+    assert ev('state.profile.health.goal') == 2800, ev('state.profile.health.goal')
+    assert ev('state.onboarded') is True
+    assert ev("JSON.stringify(state.home.on)") == '["tasks","water","sleep","money","spend","goals","mood"]', ev("JSON.stringify(state.home.on)")
+    assert ev("state.tasks.some(x=>x.name==='Comprar pão')")
+    assert ev("balance(day())") == 100000, ev("balance(day())")
+    ev("state.tasks=state.tasks.filter(x=>x.name!=='Comprar pão');save()")
+    print('primeiros passos OK', flush=True)
+
     ev("state.tasks.push({name:'Pagar aluguel',date:day(),time:'',agent:1,done:false});save()")
     synced()
     assert states and states[next(iter(states))]['payload']['tasks'][-1]['name'] == 'Pagar aluguel'

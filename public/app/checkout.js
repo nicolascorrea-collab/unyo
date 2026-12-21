@@ -70,17 +70,22 @@ const Checkout=(()=>{
   state.plan=order.id;state.planSince=day();state.planNext=addMonth(day());state.planMethod=how;delete state.planCancel
   billing(true);charge(order.id,day());save()
   const p=PLANS[order.id]
-  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado. A mensalidade entrou nas suas finanças, com o Nico, como conta fixa.</p>'+btn('close',0,'Começar','primary wide'))
+  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
   if(typeof celebrate==='function')celebrate($('#inside .approved'))
   order=null
  }
  // A assinatura entra no financeiro: uma conta fixa no Nico (todo mês, no dia da assinatura) e cada cobrança como gasto.
+ // Enquanto o pagamento é de teste, a assinatura não entra nas finanças (nem cobrança, nem conta fixa).
+ const TEST_PAYMENT=true
+ function cleanBilling(){let ch=false;if((state.money||[]).some(x=>String(x.ref||'').startsWith('unyo-plan:'))){state.money=state.money.filter(x=>!String(x.ref||'').startsWith('unyo-plan:'));ch=true}if((state.bills||[]).some(x=>x.id==='unyo-plan')){state.bills=state.bills.filter(x=>x.id!=='unyo-plan');ch=true}return ch}
  function charge(id,date){
+  if(TEST_PAYMENT)return
   const p=PLANS[id],ref='unyo-plan:'+date.slice(0,7);if(!p?.price)return
   state.money??=[];if(state.money.some(x=>x.ref===ref))return
   state.money.push({name:'Unyo '+p.name,category:'Assinaturas',amount:-p.price,date,ref})
  }
  function billing(fresh){
+  if(TEST_PAYMENT)return
   const L=state.bills??=[],p=PLANS[state.plan||'free']
   let b=L.find(x=>x.id==='unyo-plan')
   if(!p.price){if(b&&!b.stop)b.stop=day().slice(0,7);return}
@@ -93,13 +98,14 @@ const Checkout=(()=>{
  function addMonth(d){const t=new Date(d+'T12:00'),dd=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+1);t.setDate(Math.min(dd,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return t.toISOString().slice(0,10)}
  // Renovação e fim do período: cancelada, volta ao grátis no fim; ativa, a próxima cobrança avança.
  function tick(){
+  if(TEST_PAYMENT&&cleanBilling())return true
   if(!state.plan||state.plan==='free')return false
   let changed=false
   if(state.planCancel&&day()>=state.planCancel){state.plan='free';delete state.planCancel;delete state.planNext;billing();changed=true}
   else{
    if(!state.planNext){state.planNext=addMonth(state.planSince||day());changed=true}
    while(state.planNext<=day()){charge(state.plan,state.planNext);state.planNext=addMonth(state.planNext);changed=true}
-   if(!(state.bills||[]).some(x=>x.id==='unyo-plan')){billing();changed=true}
+   if(!TEST_PAYMENT&&!(state.bills||[]).some(x=>x.id==='unyo-plan')){billing();changed=true}
   }
   return changed
  }
