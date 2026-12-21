@@ -190,8 +190,6 @@ dialog.opening .skipIntro:focus-visible{outline:none}
 }
 @media(prefers-reduced-motion:no-preference){
  .groupArt .glint{transform-origin:20px 19px;animation:groupGlint 4s ease-in-out infinite}
- :is(.grp,.groupCover) button{transition:scale .16s ease,background-color .18s}
- :is(.grp,.groupCover) button:active{scale:.97}
  .grp .crewbtn:active .face{rotate:-9deg}
  .grp .gbar i,.grp .gwload u{transform-origin:left;animation:groupMeter .6s ease-out both}
  @keyframes groupGlint{0%,65%,100%{scale:1}75%{scale:.48;rotate:35deg}}
@@ -427,3 +425,9 @@ header nav button:disabled:active{transform:none;scale:1}
  @keyframes followChart{0%,15%,76%,100%{translate:0 0}28%{translate:-4px 3px}49%,60%{translate:5px -5px}}
  @keyframes lumeCheck{25%,70%{transform:none}40%{transform:rotate(4deg) translateY(-3%)}49%{transform:rotate(4deg) translateY(1.5%) scale(1.02,.98)}}
 }
+
+/* Toque igual em todo o app: o mesmo encolher suave do cartão de Saldo do Início (scale .955 em .23s). */
+button{transition-property:transform,background-color,box-shadow,color,opacity;transition-duration:.23s;transition-timing-function:ease}
+button:active{transform:scale(.955)}
+.grp button:active,.groupCover button:active{scale:1}
+@media(prefers-reduced-motion:reduce){button{transition-duration:0s}button:active{transform:none}}
