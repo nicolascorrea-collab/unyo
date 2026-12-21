@@ -81,7 +81,8 @@ function habitLink(x){
  const word='(\\d+(?:[.,]\\d+)?|'+Object.keys(NUMW).join('|')+')'
  const unit=x.unit,t=+x.target||0
  if(/agua/.test(n)||(/beb/.test(n)&&/litro|copo|ml/.test(n))||unit==='copos'||unit==='ml'){
-  let ml=unit==='ml'&&t?t:unit==='copos'&&t?t*(typeof Tracker!=='undefined'?Tracker.cup():250):null
+  // Meta definida no hábito > meta de água da pessoa (tour da Vivi) > número escrito no nome.
+  let ml=unit==='ml'&&t?t:unit==='copos'&&t?t*(typeof Tracker!=='undefined'?Tracker.cup():250):state.profile?.health?.goal||null
   if(!ml){const l=num(new RegExp(word+'\\s*(?:l\\b|litro)'));const m=num(new RegExp(word+'\\s*ml'));const c=num(new RegExp(word+'\\s*copo'))
    ml=l?l*1000:m||(c?c*(typeof Tracker!=='undefined'?Tracker.cup():250):null)}
   if(!ml)ml=state.profile?.health?.goal||2000
@@ -191,7 +192,7 @@ function team(logs=false){
   return btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
  }).join('')+'</div></section>'
 }
-function render(motion=true){
+function render(motion=true){syncHabits();
  Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
