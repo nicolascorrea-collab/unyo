@@ -33,9 +33,9 @@ const shift=(s,n)=>day(s+'T12:00',n),fmt=(s,options)=>new Date(s+'T12:00').toLoc
 // Preserve the original installation and all existing offline data.
 const key='junto.app.v1'
 let date=day(),view=0,install,toastTimer,play=new Audio(),talk=-1,midnight=date
-function fresh(name='Alex'){return {name,seed:false,tasks:[],habits:[],money:[],logs:{},dark:false,quiet:false}}
+function fresh(name=''){return {name,seed:false,tasks:[],habits:[],money:[],logs:{},dark:false,quiet:false}}
 function seed(){
- const s=fresh();s.seed=true
+ const s=fresh('Alex');s.seed=true
  s.tasks=['Revisar prioridades','Responder e-mails','Reunião de projeto','Praticar inglês','Caminhar no parque'].map((name,i)=>({name,date,time:['08:00','09:30','11:00','15:00','18:00'][i],agent:[2,2,2,4,0][i],done:i<2}))
  s.habits=['Beber água','Ler 10 páginas','Meditar','Dormir cedo'].map((name,i)=>({name,days:[2,3,1,4,2,4,3].flatMap((v,k)=>i<v?[shift(date,k-6)]:[])}))
  s.money=[320000,-42300,54000,-67000,88000,-50000,11000].map((amount,k)=>({name:['Salário','Mercado','Projeto','Aluguel','Freelance','Cartão','Reembolso'][k],date:shift(date,k-6),amount}))
@@ -220,6 +220,10 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  syncTabs()
  if(typeof Plans!=='undefined')Plans.applyTheme()
   $('#tools').innerHTML=btn('s-open',0,icon('search',22),'round','Buscar')+btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
+ // Sem conta: só a tela de entrar ou criar conta (nada de dados de exemplo).
+ const gated=!user&&!session&&!sessionStorage.guest
+ document.body.classList.toggle('gated',gated)
+ if(gated){main.innerHTML=gate();return}
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
@@ -227,6 +231,11 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  if(typeof Family!=='undefined')Family.preload()
  if(typeof Team!=='undefined')Team.preload()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
+}
+// Tela de quem ainda não entrou: criar conta ou entrar. O modo de exemplos fica só para testes automáticos (?exemplos=1).
+function gate(){
+ return '<section class="gate">'+'<div class="gateFaces">'+[6,1,0,2,5].map(i=>face(i,54)).join('')+'</div><h1>Sua equipe de assistentes para organizar a vida.</h1><p>Rotina, finanças, saúde, família e empresa num só lugar.</p>'+
+  btn('access','register','Criar conta','primary wide')+btn('access','login','Já tenho conta','soft wide')+(new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'<small>A Unyo está em beta fechado: para criar conta você precisa de um código de convite.</small></section>'
 }
 // Um mesmo cabeçalho para os registros, sem alterar login, chat ou checkout.
 function prepareEntry(agent){
@@ -936,7 +945,7 @@ document.addEventListener('click',e=>{
  const act=b.dataset.act,v=b.dataset.v,i=Number(v)
  switch(act){
  case 'access':access(v);break
- case 'guest':sessionStorage.guest='1';dlg.close();render(false);break
+ case 'guest':if(new URLSearchParams(location.search).has('exemplos')){sessionStorage.guest='1';dlg.close();render(false)}break
  case 'logout':signOut();break
  case 'export':exportData();break
  case 'erase':deleteAccount();break

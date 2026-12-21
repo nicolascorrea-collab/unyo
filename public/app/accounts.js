@@ -198,7 +198,7 @@ function deleteAccount(){
 }
 function welcome(){
  if(user||session||sessionStorage.guest||localStorage.getItem(key))return ''
- return '<section class="guestBar">'+btn('access','register','Criar conta','primary')+btn('access','login','Entrar','soft')+btn('guest',0,'Explorar com exemplos','link')+'</section>'
+ return '<section class="guestBar">'+btn('access','register','Criar conta','primary')+btn('access','login','Entrar','soft')+(new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'</section>'
 }
 window.addEventListener('online',flush)
 // Sincronização automática: ao voltar ao app (e a cada minuto com ele aberto), busca a versão

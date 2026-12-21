@@ -17,7 +17,7 @@ with sync_playwright() as p:
  def area(i,j=0):
   t.evaluate('i=>Desk.open(i)',i)
   if j:act('section',j)
- t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3010/app/'))
+ t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3010/app/?exemplos=1'))
  try:t.locator('.skipIntro').tap(timeout=3000)
  except Exception:pass
  t.locator('[data-act="guest"]').last.tap()

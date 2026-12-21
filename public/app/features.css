@@ -422,3 +422,8 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .actrow{display:flex;gap:8px;align-items:flex-start;padding:6px 0}.actrow .tdot{margin-top:7px;flex:none}.actrow p{margin:0;font-size:15px;overflow-wrap:anywhere}.actrow small{display:block;color:var(--sub);font-size:12px}
 .gw .actrow p{font-size:14px}
 .receiptimg{width:100%;border-radius:16px;display:block}
+
+/* Tela de entrada (sem conta) */
+body.gated nav,body.gated #tools{display:none}
+.gate{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:48px 8px 24px;max-width:420px;margin:0 auto}
+.gateFaces{display:flex;gap:4px;margin-bottom:8px}.gate h1{font-size:30px;letter-spacing:-.03em;margin:0}.gate p{color:var(--sub);margin:0 0 8px}.gate .wide{width:100%}.gate small{color:var(--sub);margin-top:6px}

@@ -7,7 +7,7 @@ with sync_playwright() as p:
   t=b.new_page(viewport={'width':width,'height':844},is_mobile=True,has_touch=True,reduced_motion='reduce')
   t.set_default_timeout(4000)
   t.on('pageerror',lambda e:print(e))
-  t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3000/app/'))
+  t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3000/app/?exemplos=1'))
   t.wait_for_function('!!navigator.serviceWorker.controller')
   t.tap('[data-act=guest]')
   assert t.evaluate("""async()=>{let i=new Image();i.src=document.querySelector('link[rel=apple-touch-icon]').href;await i.decode();return i.naturalWidth===180}""")

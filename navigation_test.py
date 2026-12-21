@@ -8,7 +8,7 @@ with sync_playwright() as p:
     ev = t.evaluate
     errors = []
     t.on('pageerror', lambda e: errors.append(str(e)))
-    t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3010/app/'))
+    t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3010/app/?exemplos=1'))
     t.locator('.skipIntro').tap()
     t.locator('[data-act="guest"]').last.tap()
     ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")

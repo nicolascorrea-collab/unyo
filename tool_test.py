@@ -35,13 +35,13 @@ with sync_playwright() as p:
         page.locator('.subnav button').last.tap()
         assert ev('Desk.index') == i and ev('Desk.tab===Desk.modules[Desk.index].tool.tab')
 
-    url = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
+    url = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/?exemplos=1')
     page.goto(url)
     try: page.locator('.skipIntro').tap(timeout=3000)
     except Exception: pass
     page.locator('[data-act=guest]').last.tap()
     page.evaluate("Plans.has=()=>true;render()")  # a Zuri vem com o Business
-    page.goto(url+'#juno/3')
+    page.goto(url.split('#')[0]+'#juno/3')
     try: page.locator('.skipIntro').tap(timeout=3000)
     except Exception: pass
     page.wait_for_function('!!navigator.serviceWorker.controller')

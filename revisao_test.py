@@ -1,7 +1,7 @@
 """Regressões da revisão de dezembro. Executar com public/ em localhost:3010."""
 import os
 from playwright.sync_api import sync_playwright
-url=os.getenv('UNYO_TEST_URL','http://localhost:3010/app/')
+url=os.getenv('UNYO_TEST_URL','http://localhost:3010/app/?exemplos=1')
 with sync_playwright() as p:
  b=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}),args=['--no-sandbox'])
  t=b.new_page(viewport={'width':375,'height':667},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
@@ -21,7 +21,7 @@ with sync_playwright() as p:
   ev("document.querySelector('#inside form').requestSubmit()")
  t.locator('.skipIntro').tap()
  action('guest')
- ev("state=fresh();state.plan='business';date=day();render();flush=async()=>{}")
+ ev("state=fresh('Alex');state.plan='business';date=day();render();flush=async()=>{}")
  for logged in [False,True]:
   ev("user="+("{id:'teste',email:'teste@example.org'}" if logged else "null"))
   for agent in range(7):
@@ -31,7 +31,7 @@ with sync_playwright() as p:
  for q in ['Quero estudar francês','Como posso melhorar minha saúde?','Preciso organizar meu dinheiro','Me ajude a planejar uma viagem']:
   ev('q=>send(q)',q)
  test('calls.length===4&&calls.every(c=>c[4].join().includes(day())&&c[4].join().includes("Alex"))')
- ev('user=null;state=fresh();chat(6)')
+ ev('user=null;state=fresh("Alex");chat(6)')
  test('!Tracker.read("bebi 300 ml de cerveja")&&!Tracker.read("tomei 1 copo de refrigerante")')
  ev('send("bebi 300 ml");send("gastei 50 no mercado")')
  test('!state.money.length&&!state.diary&&document.querySelectorAll("[data-act=record-ok]").length===2&&!document.querySelector("[data-act=accept]")')
@@ -70,7 +70,7 @@ with sync_playwright() as p:
   got=ev('s=>Statement.read(s)',raw)
   assert [x['amount'] for x in got]==amounts,(name,got)
   assert got[0]['name']=='Mercado',got
- ev('state=fresh();state.catRules=[{k:ruleKey("Pix enviado Maria"),c:"Pets"}]')
+ ev('state=fresh("Alex");state.catRules=[{k:ruleKey("Pix enviado Maria"),c:"Pets"}]')
  test('category("Pix enviado João")!=="Pets"&&category("PIX ENVIADO Maria")==="Pets"')
  ev('s=>Statement.preview(Statement.read(s),"caixa.csv")',cases[2][1])
  t.locator('[data-include="1"]').uncheck()
@@ -89,7 +89,7 @@ with sync_playwright() as p:
  fill()
  test("overdueBills().length===0&&projected(day().slice(0,7)).length===1")
  print('OK · bancos, prévia, desfazer, saldo, Pix e vencimentos')
- ev('state=fresh();date=day();go(3)')
+ ev('state=fresh("Alex");date=day();go(3)')
  for time in ['09:30','09:45','23:45']:
   ev("edit('tasks',-1)")
   fill(name='Tarefa',time=time)
@@ -106,7 +106,7 @@ with sync_playwright() as p:
  test("state.tasks[0].date===day()")
  print('OK · rotina, repetições e atrasadas')
  # Fluxos da segunda entrega
- ev("state=fresh();state.setup={health:true,finance:true,study:true,leisure:true,focus:true,business:true};Desk.open(4);study()")
+ ev("state=fresh('Alex');state.setup={health:true,finance:true,study:true,leisure:true,focus:true,business:true};Desk.open(4);study()")
  fill(name='Biologia',exam=ev('shift(day(),18)'),minutes='40')
  fill()
  test('Desk.index===4&&state.tasks.filter(x=>x.exam).length===1&&state.tasks.length===5')
@@ -157,7 +157,7 @@ with sync_playwright() as p:
  ev("access('login')")
  action('showPass')
  test('document.querySelector("[name=password]").type==="text"')
- ev("dlg.close();state=fresh();Setup.run(0)")
+ ev("dlg.close();state=fresh('Alex');Setup.run(0)")
  action('close')
  t.wait_for_timeout(150)
  test("state.setup.health")
@@ -170,7 +170,7 @@ with sync_playwright() as p:
  test('Inbox.unread()===0&&!document.querySelector("[data-act=pending]").classList.contains("red")')
  ev("dlg.close();Date.prototype.toTimeString=realDate;state=seed();render(false)")
  print('OK · Pipa, Lume, metas, Sol, Zuri, cartão, perfil, tour, sino')
- ev("state=fresh();go(0);Desk.run('library')")
+ ev("state=fresh('Alex');go(0);Desk.run('library')")
  t.locator('#material').set_input_files({'name':'biologia.txt','mimeType':'text/plain','buffer':b'Clorofila'})
  t.wait_for_selector('[data-act=document]')
  t.fill('[name=keywords]','clorofila')
