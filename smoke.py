@@ -1,63 +1,149 @@
+"""Fluxo de conta de ponta a ponta com um Supabase simulado (sem rede).
+
+Cria conta com convite, salva dados, sai, entra de novo, confere que as contas não se misturam
+e que conflito de versão é tratado. Rodar com public/ em localhost:3010:
+  python smoke.py
+"""
+import json, os, uuid
+from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
-import uuid
+
+URL = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
+users, states, members, tokens = {}, {}, set(), {}
+INVITE = 'TESTE12345'
+
+
+def supabase(route):
+    req, u = route.request, urlparse(route.request.url)
+    body = json.loads(req.post_data) if req.post_data else {}
+    auth = (req.headers.get('authorization') or '').replace('Bearer ', '')
+    me = users.get(tokens.get(auth))
+
+    def reply(data, status=200):
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(data))
+
+    def session(uid):
+        tok = uuid.uuid4().hex
+        tokens[tok] = uid
+        return {'access_token': tok, 'refresh_token': tok, 'expires_at': 4102444800, 'user': users[uid]}
+
+    path = u.path
+    if path == '/auth/v1/signup':
+        if any(x['email'] == body['email'] for x in users.values()):
+            return reply({'error_code': 'user_already_exists'}, 422)
+        uid = uuid.uuid4().hex
+        users[uid] = {'id': uid, 'email': body['email'], 'password': body['password'], 'user_metadata': body.get('data', {})}
+        return reply(session(uid))  # confirmação de e-mail desligada: já entra
+    if path == '/auth/v1/token':
+        grant = parse_qs(u.query).get('grant_type', [''])[0]
+        if grant == 'refresh_token':
+            uid = tokens.get(body.get('refresh_token'))
+            return reply(session(uid)) if uid else reply({'error': 'invalid_grant'}, 400)
+        uid = next((k for k, x in users.items() if x['email'] == body.get('email') and x['password'] == body.get('password')), None)
+        return reply(session(uid)) if uid else reply({'error_code': 'invalid_credentials'}, 400)
+    if path == '/auth/v1/logout':
+        tokens.pop(auth, None)
+        return route.fulfill(status=204, body='')
+    if not me:
+        return reply({'message': 'not authenticated'}, 401)
+    if path == '/auth/v1/user':
+        return reply(me)
+    if path == '/rest/v1/members':
+        return reply([{'user_id': me['id']}] if me['id'] in members else [])
+    if path == '/rest/v1/rpc/redeem_invite':
+        if body.get('p_code') == INVITE:
+            members.add(me['id'])
+            return reply(True)
+        return reply(False)
+    if path == '/rest/v1/states':
+        row = states.get(me['id'])
+        return reply([row] if row else [])
+    if path == '/rest/v1/rpc/save_state':
+        row = states.get(me['id'], {'rev': 0})
+        if body['p_rev'] != row['rev']:
+            return reply({'code': '40001', 'message': 'conflict'}, 409)
+        states[me['id']] = {'payload': body['p_state'], 'rev': row['rev'] + 1}
+        return reply(row['rev'] + 1)
+    return reply(None)
+
+
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
- t=b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,reduced_motion='reduce')
- t.set_default_timeout(3200)
- t.on('pageerror',lambda e: print('ERROR',e,flush=True))
- def hit(a):t.locator('dialog [data-act='+a+']' if t.locator('dialog[open]').count() else '[data-act='+a+']').first.tap()
- def fill(k,v):t.fill('dialog [name='+k+']',v)
- def save():t.tap('dialog form button')
- def synced():t.wait_for_function('!pending && !writing')
- email=uuid.uuid4().hex+'@example.org'
- pw=uuid.uuid4().hex
- t.goto('http://localhost:3010/app/#financas')
- def register(mail):
-  t.wait_for_selector('[data-v=register]')
-  t.tap('[data-v=register]');fill('email',mail);fill('name','Bia');fill('password',pw);save()
-  code=t.inner_text('.backup');hit('close');return code
- code=register(email)
- print('registered')
- assert t.evaluate('dueDate("2028-01-31","2028-02")')=='2028-02-29'
- assert t.inner_text('main h1')=='Finanças'
- hit('bill');fill('name','Aluguel');fill('amount','1500');save()
- hit('pay');save();synced()
- assert t.evaluate('state.money.length===1&&projected(date.slice(0,7)).length===0')
- t.tap('#logo');t.tap('.toolbox [data-v="0"]');hit('chat')
- fill('name','Acho que torci o braço');save()
- t.wait_for_selector('[data-act=visit]');t.screenshot(path='/tmp/care.png')
- hit('visit');fill('time','16:00');fill('amount','180');save();synced()
- assert t.evaluate('state.tasks.length===1 && state.money.length===1 && state.bills.length===2')
- t.reload();t.wait_for_selector('.toolbox');t.tap('.toolbox [data-v="1"]');t.tap('[data-act=section][data-v="2"]')
- t.screenshot(path='/tmp/finance.png')
- assert 'Consulta médica' in t.inner_text('.workspace')
- t.tap('[data-act=section][data-v="1"]')
- assert 'Moradia' in t.inner_text('.workspace')
- t.select_option('#swapAgent','2')
- t.locator('.subnav button').last.tap()
- hit('project');fill('name','Novo curso');save();synced()
- hit('profile');hit('logout')
- register('other'+email)
- assert t.evaluate('state.tasks.length===0 && !state.money.length && !state.projects')
- hit('profile');hit('logout')
- t.tap('dialog [data-v=login]');t.tap('[data-v=recover]')
- fill('email',email);fill('password',uuid.uuid4().hex);fill('code',code);save()
- t.wait_for_selector('.backup');hit('close')
- assert t.evaluate('state.tasks.length===1 && state.projects[0].name==="Novo curso"')
- hit('profile');hit('logout')
- t.tap('dialog [data-v=login]');fill('email','other'+email);fill('password',pw);save()
- t.wait_for_selector('#sync')
- for i in [3,4,5]:
-  t.tap(f'.pile [data-v="{i}"]');hit('special')
-  if i==3:
-   fill('fixed','3000');fill('price','30');fill('cost','10');save()
-   assert '150 un.' in t.inner_text('#result')
-   hit('close')
-  elif i==4:
-   fill('name','Inglês');fill('exam',t.evaluate('shift(day(),8)'));save();save();synced()
-   assert t.evaluate('state.tasks.length===3')
-   t.tap('#logo')
-  else:
-   fill('name','Praia');fill('budget','120');save();save();synced()
-   assert t.evaluate('state.tasks.length===4')
- print('ok')
+    browser = p.chromium.launch(**({'executable_path': os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}), args=['--no-sandbox'])
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, reduced_motion='reduce', service_workers='block')
+    t = ctx.new_page()
+    t.set_default_timeout(5000)
+    errors = []
+    t.on('pageerror', lambda e: errors.append(str(e)))
+    t.route('https://qycbplludijvsknomyur.supabase.co/**', supabase)
+    ev = t.evaluate
+
+    def skip():
+        try:
+            t.locator('.skipIntro').tap(timeout=2500)
+        except Exception:
+            pass
+
+    def fill(**data):
+        for k, v in data.items():
+            t.fill(f'dialog [name="{k}"]', v)
+        ev("document.querySelector('dialog #inside form').requestSubmit()")
+
+    def synced():
+        t.wait_for_function('typeof pending==="undefined" || (!pending && !writing)')
+
+    def register(email, pw, name):
+        ev("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+        t.locator('[data-act="access"][data-v="register"]').last.dispatch_event('click')
+        fields = {k: v for k, v in {'name': name, 'email': email, 'password': pw, 'invite': INVITE}.items()
+                  if t.locator(f'dialog [name="{k}"]').count()}
+        fill(**fields)
+        t.wait_for_function('!!user')
+
+    def logout():
+        ev('signOut()')
+        t.wait_for_function('!user')
+
+    def login(email, pw):
+        ev("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+        t.locator('[data-act="access"][data-v="login"]').last.dispatch_event('click')
+        fill(email=email, password=pw)
+        t.wait_for_function('!!user')
+
+    t.goto(URL)
+    skip()
+    a, pw = uuid.uuid4().hex + '@example.org', uuid.uuid4().hex
+    register(a, pw, 'Bia')
+    assert ev('user.email') == a and len(members) == 1, 'cadastro com convite'
+    print('cadastro OK', flush=True)
+
+    ev("state.tasks.push({name:'Pagar aluguel',date:day(),time:'',agent:1,done:false});save()")
+    synced()
+    assert states and states[next(iter(states))]['payload']['tasks'][-1]['name'] == 'Pagar aluguel'
+    print('salvar OK', flush=True)
+
+    logout()
+    b = 'outra' + a
+    register(b, pw, 'Caio')
+    assert not ev("state.tasks.some(t=>t.name==='Pagar aluguel')"), 'contas não se misturam'
+    print('contas separadas OK', flush=True)
+
+    logout()
+    login(a, pw)
+    t.wait_for_function("state.tasks.some(t=>t.name==='Pagar aluguel')")
+    print('entrar de novo OK', flush=True)
+
+    # Outro aparelho salvou antes: o app percebe o conflito, para de salvar por cima e oferece recarregar.
+    uid = next(k for k, x in users.items() if x['email'] == a)
+    states[uid]['rev'] += 1
+    states[uid]['payload']['tasks'].append({'name': 'Feita no outro aparelho', 'date': '2026-12-25', 'time': '', 'agent': 2, 'done': False})
+    ev("state.money.push({name:'Café',amount:-900,date:day(),category:'Alimentação'});save()")
+    t.wait_for_function('conflict')
+    assert states[uid]['payload']['tasks'][-1]['name'] == 'Feita no outro aparelho', 'não salvou por cima'
+    t.reload()
+    skip()
+    t.wait_for_function("!!user && state.tasks.some(t=>t.name==='Feita no outro aparelho')")
+    print('conflito OK', flush=True)
+
+    assert not errors, errors
+    print('ok')
+    browser.close()

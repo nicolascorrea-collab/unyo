@@ -35,7 +35,7 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - [x] Sincronização automática entre aparelhos (ao voltar ao app e a cada minuto).
 - [x] Memória da equipe (Meu perfil): lembranças da pessoa, enviadas à IA só se ela ligar.
 - [x] Voz: microfone nas conversas (reconhecimento do navegador) e respostas lidas em voz alta quando a mensagem veio por voz.
-- [ ] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase.
+- [x] Ajustar `smoke.py`, `area_test.py` e `tool_test.py` para o login pelo Supabase. `smoke.py` agora simula o Supabase (cadastro com convite, salvar, contas separadas, entrar de novo, conflito). Todos passam com `CHROMIUM` opcional.
 
 - [x] **Lembretes por notificação.** Função `lembretes` (Web Push, chaves VAPID geradas e guardadas no banco), agendador `unyo-lembretes` a cada 5 min (`pg_cron` + `pg_net`) e o botão Meu perfil → Lembretes. Avisa tarefas de hoje com horário. No iPhone só com o app instalado na tela de início (iOS 16.4+).
 

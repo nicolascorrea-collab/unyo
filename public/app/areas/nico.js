@@ -47,9 +47,9 @@
   return Desk.value(money(n),max?(n>max?'Acima do limite em ':'Restam ')+money(Math.abs(max-n)):'Gastos no mês')
  }
  function reminder({bills}){
-  return bills.map(x=>row('settle',x.i+','+x.when,x.name,fmt(x.when,{dateStyle:'short'})+(x.income?' · A receber':x.when<day()?' · Vencida':'')+(x.cardId?' · Ver fatura':' · Registrar'),'<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
+  return bills.map(x=>row('billSettle',x.i+','+x.when,x.name,fmt(x.when,{dateStyle:'short'})+(x.income?' · A receber':x.when<day()?' · Vencida':'')+(x.cardId?' · Ver fatura':' · Registrar'),'<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
  }
- on('settle',v=>{const [i,when]=v.split(',');pay(+i,when)})
+ on('billSettle',v=>{const [i,when]=v.split(',');pay(+i,when)})
  on('income',()=>billForm(-1,true))
  on('balanceAdjust',()=>form('Ajustar saldo',line('O ajuste atualiza o saldo de hoje sem alterar receitas e gastos.')+
   field('Saldo atual em reais','amount',Desk.decimal(balance(day())),'text','inputmode="decimal" required'),'Ajustar saldo',d=>{

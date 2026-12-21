@@ -105,12 +105,12 @@ Ordem: **Etapa 1** (bugs que mostram coisa errada ou perdem dados) → **Etapa 2
 - [x] Inbox mais compacta; alerta financeiro abre a aba certa. (`f57532d`)
 - [x] Evolução da Vivi com semanas anteriores; diário com filtro por mês. (`4efc4ef`)
 - [x] Juntar Divisão e Acertos do Lazer. (`4efc4ef`)
-- [ ] Mensagens prontas dos assistentes em frases de conversa, com ação ("hoje" em vez de "20 de dez.").
+- [x] Mensagens prontas dos assistentes em frases de conversa, com ação ("hoje" em vez de "20 de dez.").
 - [x] Unificar os dois sistemas de arquivo da Pipa (Arquivos na nuvem × Biblioteca local). (`4efc4ef`)
 
 ## Etapa 4 — Grandes blocos
 - [ ] Plano Business: organização e membros, uma família de assistentes por pessoa, funil/caixa/tarefas compartilhados, muro de privacidade (saúde e finanças pessoais nunca vão para a empresa), vagas e cobrança com CNPJ.
 - [ ] Gestão da assinatura (próxima cobrança, cancelar) e o que cada plano libera.
-- [ ] IA: campo "registro" no formato da resposta para virar rascunho confirmável; `thinkingBudget:0` e mais tokens; não gastar a cota quando o Gemini falha.
+- [x] IA: campo "registro" no formato da resposta para virar rascunho confirmável; `thinkingBudget:0` e mais tokens; não gastar a cota quando o Gemini falha.
 
 Relatórios completos de cada revisor: guardados na sessão do Claude (prints em /tmp/review/*/shots).

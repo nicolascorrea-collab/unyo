@@ -3,7 +3,7 @@ import os
 from playwright.sync_api import sync_playwright
 url=os.getenv('UNYO_TEST_URL','http://localhost:3010/app/')
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ b=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}),args=['--no-sandbox'])
  t=b.new_page(viewport={'width':375,'height':667},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
  t.set_default_timeout(4000)
  errors=[]
