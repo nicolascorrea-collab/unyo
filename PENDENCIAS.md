@@ -11,7 +11,7 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 
 ## Para o ChatGPT (Codex): movimento e animação
 
-- [x] **Abertura do app.** Recriar no app a abertura de `referencias/abertura-original.mp4` (6,4 s), com a assinatura `unyo.` no lugar de `junto.`. Completa na primeira vez em cada aparelho; depois curta ou nenhuma. Um toque pula. Com movimento reduzido, só a assinatura. Os agentes **não se repetem** na animação (cada um aparece uma vez). Uma tentativa do Claude foi removida porque ficou diferente do original. (`f57532d`)
+- [x] **Abertura do app.** Animação em código baseada na referência de 6,4 s (`f57532d`). Conforme pedido mais recente, toca a cada abertura com a trilha original. A viseira de Juno revela a Home, sem nome ou bordão. Um toque pula e para o som. Onde o navegador bloquear o áudio aparece “Ativar som”. Movimento reduzido mantém Juno estático e transição por opacidade. (`4efc4ef`)
 - [x] **Site.** O site original do ChatGPT (`index.html`, `site.css`, `site.js`) voltou para `public/`, com o nome Unyo e os caminhos do repositório. Os movimentos são os originais.
 - [ ] **Arquivos do site que faltam no repositório.** `junto-leve.mp4` (filme do topo, hoje usa `unyo/Equipe.mp4`), `business-mobile.mp4` (filme "Ver o conceito", hoje o botão leva aos planos), `capa-completo.jpg` e `capa-empresa.jpg`. Subir com a marca Unyo e religar em `public/site.js`.
 - [x] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business). (`f57532d`)
@@ -45,6 +45,8 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 - Sincronização em tempo real, arquivos na nuvem, voz em tempo real, Business com equipes conectadas, integrações (bancos, calendários, saúde).
 
 ## Novos lugares para animação (dezembro, Claude)
+
+Implementados em `f57532d`, com ajustes em `4efc4ef`.
 - Barras de progresso das metas (`.gbar i` em goals.js): encher com um "respingo" ao somar e uma comemoração leve quando chega a 100%.
 - Barra de água (`.waterbar`) e de sono (`.sleepbar`) na página da Vivi.
 - Plano em etapas no chat (`.flowchips`): a entrada de cada assistente na sua vez.
