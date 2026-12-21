@@ -775,6 +775,7 @@ function profile(){
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
+  group('Business',row('team-open',0,icon('team',18),'Empresa','Equipe, funil, caixa e tarefas'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+

@@ -1,0 +1,9 @@
+-- Plano Business (aplicado em 21/12/2026 pelo Claude): empresa, pessoas, convites e dados compartilhados.
+-- O SQL completo está no Supabase como migração "business_orgs". Resumo das funções (todas security definer, só para contas logadas):
+-- org_load()                -> empresa da pessoa, pessoas e dados compartilhados (payload, rev)
+-- org_create(nome, apelido)  -> cria a empresa; quem cria é dona ou dono
+-- org_invite()              -> código de convite de 7 dias (só dona/dono), até 20 pessoas
+-- org_join(código, apelido)  -> entra na empresa
+-- org_save(rev, payload)     -> salva os dados compartilhados (conflito 40001 se outra pessoa salvou antes)
+-- org_leave(), org_remove(pessoa), org_rename(nome)
+-- Muro de privacidade: o estado pessoal (public.states) nunca é lido por essas funções.
