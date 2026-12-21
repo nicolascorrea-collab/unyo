@@ -2,17 +2,17 @@
 // só o plano escolhido fica no estado da conta. Os preços são provisórios.
 const Checkout=(()=>{
  const PLANS={
-  free:{name:'Unyo',price:0,line:'Juno e cinco especialistas',items:['Juno e cinco especialistas','Conversas por texto e voz','Planos e tarefas na rotina'],faces:[6]},
-  premium:{name:'Premium',price:1990,line:'Para tirar ideias do papel',items:['Tudo do Unyo','Zuri, agente de negócios','Testes de ideias com clientes'],faces:[3]},
-  business:{name:'Business',price:3990,line:'Para você e sua equipe · por pessoa',items:['Zuri incluída','Uma família de agentes por pessoa','Colaboração entre famílias (em breve)'],faces:[3,6,1]}}
+  free:{name:'Grátis',price:0,line:'Juno e cinco especialistas',items:['Juno, Vivi, Nico, Lume, Pipa e Sol','Conversas por texto e voz, com IA','Rotina, metas, arquivos e agenda do celular'],faces:[6]},
+  premium:{name:'Premium',price:1990,line:'Para tirar ideias do papel',items:['Tudo do Grátis','Zuri, agente de negócios','Funil de vendas, caixa e ponto de equilíbrio'],faces:[3]},
+  business:{name:'Business',price:3990,line:'Para você e sua equipe · por pessoa',items:['Tudo do Premium','Empresa com várias pessoas, cada uma com sua equipe','Funil, caixa e tarefas da empresa compartilhados','Saúde e finanças pessoais nunca vão para a empresa'],faces:[3,6,1]}}
  const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  const TEST='<div class="testpay">'+icon('spark',17)+'<span><b>Pagamento de teste.</b> Nenhum valor é cobrado e os dados não são salvos nem enviados.</span></div>'
  let order=null,pixTimer=null
  const current=()=>state.plan&&PLANS[state.plan]?state.plan:'free'
  function plans(){
   const now=current()
-  modal('Planos','<div class="planlist">'+Object.entries(PLANS).map(([id,p])=>'<div class="plancard'+(id===now?' on':'')+'"><div class="planfaces">'+p.faces.map(i=>face(i,40)).join('')+'</div><b>'+p.name+'</b><span>'+p.line+'</span><strong>'+(p.price?brl(p.price)+'<small>/mês</small>':'Grátis')+'</strong><ul>'+p.items.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
-   (id===now?'<em>Seu plano</em>':id==='free'?btn('co-cancel',0,'Voltar ao grátis','wide link'):btn('co-buy',id,'Assinar '+p.name,'primary wide'))+'</div>').join('')+'</div><p class="fine">Preços de teste, ainda não definidos. No beta, nenhuma assinatura é cobrada.</p>')
+  modal('Planos','<div class="planlist">'+Object.entries(PLANS).map(([id,p])=>'<div class="plancard'+(id===now?' on':'')+'"><div class="planfaces">'+p.faces.map(i=>face(i,40)).join('')+'</div><b>'+p.name+'</b><span>'+p.line+'</span><strong>'+(p.price?brl(p.price)+'<small>/mês</small>':'R$ 0')+'</strong><ul>'+p.items.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
+   (id===now?(id==='free'?'<em>Seu plano</em>':btn('co-manage',0,'Seu plano · Gerenciar','wide link')):id==='free'?'':btn('co-buy',id,(now!=='free'?'Mudar para ':'Assinar ')+p.name,'primary wide'))+'</div>').join('')+'</div><p class="fine">Preços de teste, ainda não definidos. No beta, tudo está liberado para todos e nenhuma assinatura é cobrada.</p>')
  }
  // Passo 1: dados pessoais (só validados aqui, nunca guardados).
  function buy(id){
@@ -67,11 +67,40 @@ const Checkout=(()=>{
  }
  function approve(how){
   clearTimeout(pixTimer)
-  state.plan=order.id;state.planSince=day();save()
+  state.plan=order.id;state.planSince=day();state.planNext=addMonth(day());state.planMethod=how;delete state.planCancel;save()
   const p=PLANS[order.id]
   modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
   if(typeof celebrate==='function')celebrate($('#inside .approved'))
   order=null
+ }
+ // Mesmo dia no mês seguinte (31/jan → 28/fev).
+ function addMonth(d){const t=new Date(d+'T12:00'),dd=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+1);t.setDate(Math.min(dd,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return t.toISOString().slice(0,10)}
+ // Renovação e fim do período: cancelada, volta ao grátis no fim; ativa, a próxima cobrança avança.
+ function tick(){
+  if(!state.plan||state.plan==='free')return false
+  let changed=false
+  if(state.planCancel&&day()>=state.planCancel){state.plan='free';delete state.planCancel;delete state.planNext;changed=true}
+  else{
+   if(!state.planNext){state.planNext=addMonth(state.planSince||day());changed=true}
+   while(state.planNext<=day()){state.planNext=addMonth(state.planNext);changed=true}
+  }
+  return changed
+ }
+ // Minha assinatura: plano, datas, forma de pagamento, o que está incluído, trocar e cancelar.
+ function manage(){
+  if(tick())save()
+  const id=current();if(id==='free')return plans()
+  const p=PLANS[id],canceled=!!state.planCancel,f=d=>fmt(d,{day:'numeric',month:'long',year:'numeric'})
+  modal('Minha assinatura','<div class="subhead"><div class="planfaces">'+p.faces.map(i=>face(i,40)).join('')+'</div><div><b>'+p.name+'</b><span class="substatus'+(canceled?' off':'')+'">'+(canceled?'Cancelada · ativa até '+f(state.planCancel):'Ativa')+'</span></div></div>'+
+   '<div class="sublines">'+
+   '<div><span>Desde</span><b>'+(state.planSince?f(state.planSince):'—')+'</b></div>'+
+   (canceled?'':'<div><span>Próxima cobrança</span><b>'+f(state.planNext)+' · '+brl(p.price)+'</b></div>')+
+   '<div><span>Forma de pagamento</span><b>'+esc(state.planMethod||'Teste')+'</b></div></div>'+
+   '<p class="fine">Pagamento de teste: nada é cobrado no beta.</p>'+
+   '<h3 class="subh">Seu plano inclui</h3><ul class="subitems">'+p.items.map(x=>'<li>'+icon('check',15)+esc(x)+'</li>').join('')+'</ul>'+
+   btn('plans',0,'Trocar de plano','wide soft')+
+   (canceled?btn('co-resume',0,'Reativar assinatura','primary wide'):btn('co-cancel',0,'Cancelar assinatura','danger wide'))+
+   (canceled?'':'<p class="fine">Ao cancelar, você continua com o '+p.name+' até '+f(state.planNext)+'. Depois volta ao Grátis, sem perder nenhum dado.</p>'))
  }
  function cpfOk(v){
   const d=String(v).replace(/\D/g,'')
@@ -113,10 +142,12 @@ const Checkout=(()=>{
    case 'co-fill':fill(v==='1');break
    case 'co-method':method(v);break
    case 'co-copy':navigator.clipboard?.writeText(order?.code||'').then(()=>note('Código copiado')).catch(()=>note('Não foi possível copiar'));break
-   case 'co-cancel':state.plan='free';save();plans();note('Você voltou ao plano grátis');break
+   case 'co-cancel':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para cancelar';return}state.planCancel=state.planNext||day();save();manage();note('Assinatura cancelada. Fica ativa até '+fmt(state.planCancel,{day:'numeric',month:'long'}));break
+   case 'co-resume':delete state.planCancel;save();manage();note('Assinatura reativada');break
+   case 'co-manage':manage();break
   }
  })
  // Fechar a janela cancela um Pix de teste ainda pendente.
  dlg.addEventListener('close',()=>{if(pixTimer&&order){clearTimeout(pixTimer);pixTimer=null}})
- return {plans,current,PLANS}
+ return {plans,current,manage,tick,PLANS}
 })()

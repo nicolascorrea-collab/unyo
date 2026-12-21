@@ -233,3 +233,9 @@ html,body{overscroll-behavior-x:none}
 .ggoal{stroke:var(--sub,#888);stroke-dasharray:5 5;stroke-width:1.5;opacity:.6}
 .wlog span{white-space:nowrap;width:auto;min-width:52px}
 .stats.home>.homeEdit{grid-column:1/-1}
+
+/* Minha assinatura */
+.subhead{display:flex;align-items:center;gap:14px;margin:4px 0 14px}.subhead b{display:block;font-size:22px}
+.substatus{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:99px;background:#d9f5ea;color:#0a6b47;font-size:13px;font-weight:600}.substatus.off{background:#fde7e5;color:#a8312c}
+.sublines{display:grid;gap:2px;border-radius:18px;overflow:hidden;margin-bottom:8px}.sublines>div{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;background:var(--pale)}.sublines span{color:var(--sub)}.sublines b{text-align:right}
+.subh{margin:18px 0 8px;font-size:17px}.subitems{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:8px}.subitems li{display:flex;gap:8px;align-items:flex-start}.subitems svg{flex:none;margin-top:3px;color:#0a8a5c}

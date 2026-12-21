@@ -192,7 +192,7 @@ function team(logs=false){
   return btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
  }).join('')+'</div></section>'
 }
-function render(motion=true){syncHabits();
+function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Checkout.tick())save();
  Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
@@ -773,7 +773,7 @@ function profile(){
  modal('Meu perfil','<div class="phead"><label class="pavatar" aria-label="Trocar foto">'+(state.avatar?'<img src="'+state.avatar+'" alt="">':'<span>'+esc(state.name.slice(0,2).toUpperCase())+'</span>')+'<i>'+icon('edit',14)+'</i><input type="file" accept="image/*" id="avatarFile" hidden></label>'+
   '<div><b>'+esc(state.name)+'</b><small>'+(user?esc(user.email):'Modo visitante')+'</small><em class="pplan">'+plan.name+'</em></div></div>'+
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
-  group('Assinatura',row('plans',0,icon('credit',18),'Plano',plan.name))+
+  group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
