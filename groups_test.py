@@ -8,6 +8,7 @@ from playwright.sync_api import sync_playwright
 
 URL = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
 users, states, tokens, orgs, invites = {}, {}, {}, {}, {}
+pushes = []
 ME = {}
 
 
@@ -21,6 +22,8 @@ def supabase(route):
         route.fulfill(status=status, content_type='application/json', body=json.dumps(data))
 
     path = u.path
+    if path == '/functions/v1/lembretes':
+        pushes.append(body); return reply({'sent': 0})
     if path == '/auth/v1/signup':
         uid = uuid.uuid4().hex
         users[uid] = {'id': uid, 'email': body['email'], 'user_metadata': body.get('data', {})}
@@ -235,6 +238,15 @@ with sync_playwright() as p:
     close(); t.wait_for_function("!window.chatScope")
     ev("chat(1)"); assert not ev("(LOG()[1]||[]).some(m=>m.text==='conversa da casa')"), 'pessoal separado'
     close(); assert ev("state.scopedLogs.family[1][0].text")=='conversa da casa'
+    # Tarefas da casa no meu dia
+    ev("Family.group.api.change(p=>{p.tasks.push({id:'meu1',name:'Pagar a escola',date:day(),owner:Family.group.data.me,by:'outra',done:false,hist:[]})},null)")
+    t.wait_for_function("Family.group.api.list('tasks').some(x=>x.id==='meu1')")
+    ev("go(0)"); t.wait_for_selector('.sharedTask')
+    assert 'Pagar a escola' in t.locator('.shared').inner_text()
+    click('.sharedTask [data-act="fam-done"][data-v="meu1"]')
+    t.wait_for_function("Family.group.api.list('tasks').find(x=>x.id==='meu1').done")
+    ev("go(3)"); t.wait_for_timeout(200)
+    ev("go(4)"); t.wait_for_selector('#grp-family')
     print('família criada OK', flush=True)
 
     # Business: empresa, produto, vendas, custos, tarefas → Zuri calcula
@@ -266,6 +278,11 @@ with sync_playwright() as p:
     t.wait_for_function("Team.group.api.list('products').length===2")
     ev("Team.group.api.open('numbers')"); click('[data-act="zuri-goal"]'); fill(goal='5.000,00')
     t.wait_for_function("Team.group.api.P().goal===500000&&!dlg.open")
+    # Passar tarefa para a Rita avisa no celular dela
+    ev("Team.group.api.open('tasks')"); click('[data-act="biz-task"][data-v="-1"]'); fill(name='Enviar orçamento', owner='outra')
+    t.wait_for_function("Team.group.api.list('tasks').some(x=>x.name==='Enviar orçamento')")
+    t.wait_for_timeout(300)
+    assert any(p.get('action')=='group' and p.get('to')==['outra'] and 'Enviar orçamento' in p.get('text','') for p in pushes), pushes[-3:]
     # Zuri na área Negócios
     if os.getenv('SHOT'): ev("Team.group.api.open('home')"); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True)
     ev('Desk.open(3)'); t.wait_for_selector('.workspace .zcard')

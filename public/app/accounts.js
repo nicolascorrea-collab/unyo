@@ -69,6 +69,8 @@ const Push={
   try{localStorage.setItem('unyo.push','1')}catch{}
   await call('/functions/v1/lembretes',{body:{action:'test'}}).catch(()=>{})
  },
+ // Avisa pessoas do Family ou do Business (o servidor confere se são do mesmo grupo).
+ group(kind,to,text,tag=''){if(!to?.length||!text)return;call('/functions/v1/lembretes',{body:{action:'group',kind,to,text,tag}}).catch(()=>{})},
  async disable(){
   const sub=await (await navigator.serviceWorker.ready).pushManager.getSubscription()
   if(sub){await call('/functions/v1/lembretes',{body:{action:'unsubscribe',endpoint:sub.endpoint}}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}

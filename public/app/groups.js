@@ -22,7 +22,8 @@ function Group(kind,cfg){
  }
  function redraw(){
   const h=host()
-  if(!h)return
+  // Fora da página do grupo, atualiza o seu dia (as tarefas do grupo aparecem no Início e na Rotina).
+  if(!h){if(typeof view!=='undefined'&&(view===0||view===3))render(false);return}
   h.innerHTML=body()
   syncTabs()
   Motion.syncScene(h)
@@ -116,7 +117,10 @@ function Group(kind,cfg){
   redraw()
   window.scrollTo({top:back?homeY:0,behavior:'instant'})
  }
- const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ // Aviso no celular das outras pessoas do grupo, assinado com o seu primeiro nome.
+ function notify(to,text,tag){if(!user||!g||typeof Push==='undefined')return;const ids=[...new Set(to)].filter(id=>id&&id!==g.me&&id!=='fund'&&person(id));const mine=String(person(g.me)?.name||'Alguém').split(' ')[0];Push.group(kind,ids,mine+' '+text,tag)}
+ const everyone=()=>g?g.members.map(m=>m.id):[]
+ const api={notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')

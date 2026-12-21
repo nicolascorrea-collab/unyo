@@ -51,6 +51,8 @@ const Comments=(()=>{
   const [,k,col,id]=key.split(':'),a=grp(k).api
   await a.change(p=>{const y=(p[col]||[]).find(q=>q.id===id);if(y){(y.chat??=[]).push({...msg,by:a.g().me});y.chat=y.chat.slice(-150)}},null)
   refresh(key);seen(key)
+  // Avisa quem participa: responsável, quem criou e quem já comentou.
+  const y=item(key);if(y)a.notify([y.owner,y.by,...(y.chat||[]).map(m=>m.by),...(y.members||[])],'comentou em '+y.name,'chat-'+id)
  },true)
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act="cmt-open"],[data-act="cmt-del"]');if(!b)return

@@ -41,8 +41,8 @@ const Team=(()=>{
    case 'biz-task':{const t=find('tasks',v)
     a.form(t?'Tarefa da empresa':'Nova tarefa da empresa',field('Tarefa','name',t?.name||'','text','required maxlength="70" placeholder="Ex.: Enviar orçamento para a Clara"')+'<div class="two">'+field('Prazo (opcional)','date',t?.date||'','date')+field('Horário (opcional)','time',t?.time||'','time')+'</div>'+a.memberSelect('owner',t?.owner||g.me,'Responsável')+
      '<label>Detalhes (opcional)<textarea name="notes" maxlength="300" rows="2">'+esc(t?.notes||'')+'</textarea></label>',
-     d=>a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),date:d.date||'',time:d.time||'',owner:d.owner,notes:(d.notes||'').trim()};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:g.me})},t?'Tarefa salva':d.owner===g.me?'Tarefa criada':'Tarefa enviada para '+a.who(d.owner)),t?'tasks|'+v:null);break}
-   case 'biz-done':a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(t){t.done=!t.done;t.doneAt=t.done?today():null}},null);break
+     async d=>{const ok=await a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),date:d.date||'',time:d.time||'',owner:d.owner,notes:(d.notes||'').trim()};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:g.me})},t?'Tarefa salva':d.owner===g.me?'Tarefa criada':'Tarefa enviada para '+a.who(d.owner));if(ok&&d.owner!==g.me&&(!t||t.owner!==d.owner))a.notify([d.owner],'te passou uma tarefa: '+d.name.trim()+(d.date?' (até '+fmt(d.date,{day:'numeric',month:'short'})+')':''),'task');return ok},t?'tasks|'+v:null);break}
+   case 'biz-done':{const t0=find('tasks',v);a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(t){t.done=!t.done;t.doneAt=t.done?today():null}},null).then(ok=>{if(ok&&t0&&!t0.done&&t0.by&&t0.by!==g.me)a.notify([t0.by],'concluiu: '+t0.name,'done')});break}
    case 'biz-deal':{const x=find('deals',v)
     a.form(x?'Oportunidade':'Nova oportunidade',field('Cliente ou negócio','name',x?.name||'','text','required maxlength="60"')+field('Valor (opcional)','amount',x?.amount?(x.amount/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','inputmode="decimal" placeholder="0,00"')+
      '<label>Etapa<select name="stage">'+STAGES.map((s,i)=>'<option value="'+i+'"'+((x?.stage??0)===i?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+a.memberSelect('owner',x?.owner||g.me,'Responsável'),
@@ -102,5 +102,7 @@ const Team=(()=>{
   if(!G.data){G.load().then(d=>{if(d&&Desk.index===3)render()}).catch(()=>{});return ''}
   return '<div class="zpanel">'+Zuri.card(G.api)+'</div>'
  }
- return {page:()=>G.page(),open:()=>go(5),group:G,panel}
+ let preloaded=false
+ function preload(){if(preloaded||!user||!Plans.has('business'))return;preloaded=true;G.load().then(()=>{if(view===0||view===3)render(false)}).catch(()=>{preloaded=false})}
+ return {page:()=>G.page(),open:()=>go(5),group:G,panel,preload}
 })()

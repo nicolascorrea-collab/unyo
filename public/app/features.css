@@ -385,3 +385,7 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .gwmain{justify-content:flex-start}
 .grpstats .wide{grid-column:1/-1}.grpstats b.neg,.gwmain strong.neg{color:#c2362f}
 .grpsec .twobtn{margin:4px 0 10px}
+
+/* Tarefas do grupo no seu dia */
+.sharedTask{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.sharedTask .tmain{flex:1;min-width:0;display:grid;justify-items:start;text-align:left;background:none;border:0;padding:0;font:inherit;color:var(--ink)}.sharedTask small{color:var(--sub);font-size:13px}
+.sharedTag{font-weight:700}.sharedTag.family{color:#5634b5}.sharedTag.business{color:#6535be}

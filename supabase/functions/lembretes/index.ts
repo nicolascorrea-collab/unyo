@@ -42,7 +42,8 @@ Deno.serve(async (req) => {
   const out = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...h, "Content-Type": "application/json" } });
   if (req.method === "OPTIONS") return new Response("ok", { headers: h });
   if (req.method !== "POST") return out(405, { error: "method" });
-  let body: { action?: string; subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }; endpoint?: string };
+  // deno-lint-ignore no-explicit-any
+  let body: any;
   try { body = await req.json(); } catch { return out(400, { error: "json" }); }
 
   // Agendador do banco: confere o segredo que o próprio banco gerou.
@@ -121,6 +122,26 @@ Deno.serve(async (req) => {
     const { data: subs } = await admin.rpc("push_subs_of", { p_user: uid });
     let sent = 0;
     for (const s of subs ?? []) if (await deliver(s, { title: "Juno", body: "Lembretes ligados! Eu aviso quando uma tarefa com horário estiver chegando.", tag: "teste", url: "./" })) sent++;
+    return out(200, { sent });
+  }
+  // Avisos do Family e do Business: só para pessoas do mesmo grupo, com limite por hora.
+  if (body.action === "group") {
+    const kind = body.kind === "business" ? "business" : "family";
+    const { data: peers } = await db.rpc("group_peers", { p_kind: kind });
+    const allowed = new Set((peers ?? []).map((p: unknown) => String(typeof p === "string" ? p : (p as { group_peers?: string }).group_peers)));
+    const to = (Array.isArray(body.to) ? body.to : []).map(String).filter((id: string) => allowed.has(id)).slice(0, 20);
+    const text = String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (!to.length || !text) return out(200, { sent: 0 });
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    const { count } = await admin.from("group_push_log").select("*", { count: "exact", head: true }).eq("user_id", uid).gte("at", since);
+    if ((count ?? 0) >= 60) return out(429, { error: "limite" });
+    await admin.from("group_push_log").insert({ user_id: uid });
+    await vapid();
+    let sent = 0;
+    for (const id of to) {
+      const { data: subs } = await admin.rpc("push_subs_of", { p_user: id });
+      for (const s of subs ?? []) if (await deliver(s, { title: kind === "family" ? "Family" : "Business", body: text, tag: "grupo-" + kind + "-" + String(body.tag ?? "").slice(0, 40), url: "./" })) sent++;
+    }
     return out(200, { sent });
   }
   return out(400, { error: "acao" });

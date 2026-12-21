@@ -219,17 +219,17 @@ const Family=(()=>{
      '<div class="two">'+sel('Cômodo','room',ROOMS,t?.room||'Limpeza')+sel('Esforço','effort',EFFORT,t?.effort||1)+'</div>'+
      '<div class="two">'+field('Quando','date',t?.date??today(),'date')+sel('Repetir','repeat',[['','Não repete'],['day','Todo dia'],['week','Toda semana'],['month','Todo mês']],t?.repeat||'')+'</div>'+
      a.memberSelect('owner',t?.owner||me,'Quem faz')+'<label class="toggle"><input type="checkbox" name="rot"'+(t?.rotate?.length>1?' checked':'')+'> Rodízio: ao terminar, passa a vez para a próxima pessoa</label>',
-     d=>a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),room:d.room,effort:+d.effort||1,date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:me,hist:[]})},t?'Tarefa salva':'Tarefa criada'),t?'tasks|'+v:null);break}
-   case 'fam-done':{let msg=null
+     async d=>{const ok=await a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),room:d.room,effort:+d.effort||1,date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:me,hist:[]})},t?'Tarefa salva':'Tarefa criada');if(ok&&d.owner!==me&&(!t||t.owner!==d.owner))a.notify([d.owner],'te passou uma tarefa da casa: '+d.name.trim(),'task');return ok},t?'tasks|'+v:null);break}
+   case 'fam-done':{let msg=null,turn=null
     await a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(!t)return
      if(t.done){t.done=false;return}
      const pts=t.effort||1;t.hist=[...(t.hist||[]),[today(),me,pts]].filter(h=>h[0]>=shift(today(),-90));t.last={by:me,at:today()};msg='+'+pts+(pts>1?' pontos':' ponto')
      if(t.repeat||t.rotate?.length>1){
       // Repetir e rodízio: em vez de sumir, já agenda a próxima vez e passa a vez.
       if(t.repeat){const base=t.date&&t.date>today()?t.date:today();t.date=t.repeat==='day'?shift(base,1):t.repeat==='week'?shift(base,7):(()=>{const x=new Date(base+'T12:00');x.setMonth(x.getMonth()+1);return x.toISOString().slice(0,10)})()}
-      if(t.rotate?.length>1){const r=t.rotate.filter(id=>p&&g.members.some(m=>m.id===id)),i=r.indexOf(t.owner);t.owner=r[(i+1)%r.length]||me;msg+=' · agora é a vez de '+a.who(t.owner).toLowerCase()}
+      if(t.rotate?.length>1){const r=t.rotate.filter(id=>p&&g.members.some(m=>m.id===id)),i=r.indexOf(t.owner);t.owner=r[(i+1)%r.length]||me;msg+=' · agora é a vez de '+a.who(t.owner).toLowerCase();turn=[t.owner,t.name]}
      }else t.done=true},null)
-    if(msg)note(msg);break}
+    if(msg)note(msg);if(turn&&turn[0]!==me)a.notify([turn[0]],'fez '+turn[1]+'. Agora é a sua vez.','turn');break}
    case 'fam-starter':a.change(p=>{const L=p.tasks??=[],ids=g.members.map(m=>m.id),mk=(name,room,effort,repeat)=>({id:a.uid(),name,room,effort,repeat,date:today(),owner:me,rotate:ids.length>1?ids:null,done:false,by:me,hist:[]})
      L.push(mk('Lavar a louça','Cozinha',1,'day'),mk('Tirar o lixo','Limpeza',1,'day'),mk('Lavar roupa','Roupas',2,'week'),mk('Limpar o banheiro','Banheiro',3,'week'),mk('Fazer o mercado','Mercado',2,'week'))},'5 tarefas em rodízio. Edite à vontade.');break
    case 'fam-reward':{const r=find('rewards',v)
@@ -241,7 +241,7 @@ const Family=(()=>{
     await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
     if(typeof celebrate==='function')celebrate();break}
    case 'fam-ask':chatIn('family',+v);break
-   case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),d=>a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado'));break
+   case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),async d=>{const ok=await a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado');if(ok)a.notify(a.everyone(),'deixou um recado na Family.','note');return ok});break
    case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
    case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
    case 'fam-shop':a.change(p=>{const x=(p.shop||[]).find(q=>q.id===v);if(x)x.done=!x.done},null);break
@@ -344,7 +344,7 @@ const Family=(()=>{
   },scope==='family'?'Lançado no dinheiro da família':'Lançado para você e para a família')
  }
  let preloaded=false
- function preload(){if(preloaded||!user||!Plans.has('family'))return;preloaded=true;G.load().catch(()=>{preloaded=false})}
+ function preload(){if(preloaded||!user||!Plans.has('family'))return;preloaded=true;G.load().then(()=>{if(view===0||view===3)render(false)}).catch(()=>{preloaded=false})}
  const scopeField=()=>{preload();return G?.data?'<label>Para quem<select name="scope"><option value="me">Só pra mim</option><option value="family">Pra família</option><option value="both">Pros dois</option></select></label>':''}
  function addItem(a,raw){
   const m=String(raw).trim().match(/^(\d+)\s*x?\s+(.+)$/i),qty=m?Math.min(99,+m[1]):1,name=(m?m[2]:String(raw)).trim().slice(0,50);if(!name)return
