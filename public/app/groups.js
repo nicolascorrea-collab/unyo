@@ -50,7 +50,19 @@ function Group(kind,cfg){
   const h=host()
   // Fora da página do grupo, atualiza o seu dia (as tarefas do grupo aparecem no Início e na Rotina).
   if(!h){if(typeof view!=='undefined'&&(view===0||view===3))render(false);return}
+  // Uma resposta pode chegar enquanto a pessoa já escreve o próximo item.
+  const field='form[data-fam="shop"] input[name="item"]'
+  const previous=h.querySelector(field)
+  const editing=previous&&previous===document.activeElement
   h.innerHTML=body()
+  const current=previous&&h.querySelector(field)
+  if(current&&current.placeholder===previous.placeholder){
+   current.value=previous.value
+   if(editing&&!dlg.open){
+    current.focus({preventScroll:true})
+    current.setSelectionRange(previous.selectionStart,previous.selectionEnd)
+   }
+  }
   syncTabs()
   Motion.syncScene(h)
  }
@@ -79,8 +91,13 @@ function Group(kind,cfg){
  }
  function art(){
   const family=kind==='family'
-  const line=family?'M8 54 L62 12 Q67 8 72 12 L128 54 M21 45 V99 Q21 106 28 106 H110 Q116 106 116 99 V45':'M5 100 L38 67 L64 83 L125 18 M96 18 H125 V47'
-  return '<div class="groupArt" aria-hidden="true"><svg viewBox="0 0 136 120" fill="none"><path pathLength="1" class="inkline" d="'+line+'" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path class="glint" fill="currentColor" d="M20 6Q20 18 30 19Q20 20 20 32Q19 20 9 19Q19 18 20 6Z"/></svg>'+face(family?6:3,78)+'</div>'
+  const line=family?'M22 44V98Q22 106 30 106H106Q114 106 114 98V44':'M6 103L38 69L65 86L119 26'
+  const detail=family?'M8 54L62 12Q67 8 72 12L128 54':'M90 26H119V55'
+  const trace=d=>'<path d="'+d+'" opacity=".24"/><path pathLength="1" class="inkline" d="'+d+'"/>'
+  return '<div class="groupArt" data-scene="'+kind+'" aria-hidden="true"><svg viewBox="0 0 136 120" fill="none">'+
+   '<g stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+
+   '<g class="sceneBase">'+trace(line)+'</g><g class="sceneTip">'+trace(detail)+'</g></g>'+
+   '<path class="glint" fill="currentColor" d="M20 6Q20 18 30 19Q20 20 20 32Q19 20 9 19Q19 18 20 6Z"/></svg>'+face(family?6:3,78)+'</div>'
  }
  function cover(html){
   return '<div class="groupCover '+kind+'">'+html.replace(/<div class="planfaces">.*?<\/div>/,'').replace('<h1>',art()+'<h1>')+'</div>'
@@ -110,8 +127,9 @@ function Group(kind,cfg){
    '<div class="workGrid">'+body_+'</div></div>'+wall
  }
  // Topo do início do grupo: data, nome, pessoas e as ações principais.
- function hero(sub,actions){
-  return '<section class="grphero">'+art()+'<div class="date">'+icon('date',15)+fmt(day(),{weekday:'short',day:'numeric',month:'short'})+'</div><small>'+(kind==='family'?'Family':'Business')+'</small><h1>'+esc(g.name)+'</h1><p>'+sub+'</p>'+
+ function hero(sub,actions,target){
+  const hint=target?btn('grp-tab',kind+':'+target,'<span>'+sub+'</span>'+icon('right',16),'groupHint'):'<p>'+sub+'</p>'
+  return '<section class="grphero">'+art()+'<div class="date">'+icon('date',15)+fmt(day(),{weekday:'short',day:'numeric',month:'short'})+'</div><small>'+(kind==='family'?'Family':'Business')+'</small><h1>'+esc(g.name)+'</h1>'+hint+
    btn('grp-tab',kind+':people',g.members.slice(0,4).map(m=>'<span class="gp" style="--pc:'+COLORS[m.color%8]+'" title="'+esc(m.name)+'">'+esc((m.name||'?')[0].toUpperCase())+'</span>').join('')+'<span class="gp add">'+(g.members.length>4?'+'+(g.members.length-4):icon('plus',15))+'</span><span class="memberLabel">'+(g.members.length===1?'Convidar':g.members.length+' pessoas')+'</span>','grpfaces','Pessoas e convites')+
    '<div class="heroActions">'+actions+'</div></section>'
  }

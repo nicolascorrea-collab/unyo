@@ -19,6 +19,11 @@ with sync_playwright() as p:
         assert ev("view")==tab
         loops=ev("""main.getAnimations({subtree:true}).filter(a=>a.startTime===0).map(a=>a.animationName)""")
         assert gestures[tab] in loops,(tab,loops)
+        if tab in (4,5):
+            assert ev("main.getAnimations({subtree:true}).filter(a=>a.animationName==='traceScene').length===2")
+            assert ('liftRoof' if tab==4 else 'risePoint') in loops
+        gesture={0:'winkHome',1:'partnerNod',4:'familyBeat',5:'growColumn',3:'tickDay'}[tab]
+        assert ev("name=>[...document.querySelectorAll('nav .selected .tabArt *')].some(e=>getComputedStyle(e).animationName===name)",gesture)
         assert ev("""[...main.querySelectorAll('.hero,.areaTile,.showcase,.weekday,.gw,.list')]
             .every(el=>!el.getAnimations().some(a=>a.effect.getKeyframes().some(k=>'translate' in k||'opacity' in k)))""")
         assert ev("""() => {
@@ -75,9 +80,40 @@ with sync_playwright() as p:
     t.route('https://**/*', lambda route: route.abort())
     ev("user={id:'teste'};chat(6);showMode(day());showMode(null)")
     assert t.locator('.sim').inner_text()=='Não envie dados sensíveis'
+    # O perfil mantém a posição da busca mesmo ao filtrar para uma única opção.
+    ev("dlg.close();user=null;state=fresh('Alex');date=day();go(0);profile()")
+    search=t.locator('.prefSearch input')
+    y=search.bounding_box()['y']
+    search.fill('animacoes')
+    assert t.locator('.prow:visible').count()==1
+    assert abs(search.bounding_box()['y']-y)<2
+    search.fill('inexistente')
+    assert t.locator('.noPrefs').is_visible()
+    search.fill('')
+    t.locator('.prefShortcuts [data-act=homeEdit]').tap()
+    assert t.locator('.hlist').is_visible()
+    t.locator('dialog [data-act=profile]').tap()
+    assert t.locator('.prefSearch').is_visible()
+    ev("dlg.close();chat(6)")
+    examples=t.locator('.promptList button')
+    examples.first.tap()
+    assert ev("dlg.querySelector('.compose input').value===prompts[6][0]&&!state.logs[6]?.length")
+    t.fill('.compose input','Rascunho')
+    examples.last.tap()
+    assert t.input_value('.compose input')=='Rascunho'
+    ev("dlg.close();state.tasks=[{name:'Reunião',date:day(),time:'13:30'}]")
+    for hour,action in [('09:00','logSleep'),('12:00','editT'),('13:31','sip'),('20:00','diary')]:
+        assert ev("([h,act])=>Home.focus(new Date(day()+'T'+h)).includes('data-act=\"'+act+'\"')",[hour,action])
+    ev("state.home.on=[]")
+    assert not ev("Home.focus(new Date(day()+'T12:00'))")
+    ev("delete state.home;date=shift(day(),1)")
+    assert not ev('Home.focus()')
+    print('OK · busca do perfil, atalhos, rascunhos e prioridades do dia')
     ev("user=null;dlg.close()")
     t.emulate_media(reduced_motion='reduce')
     assert ev("getComputedStyle(document.querySelector('#logo .face')).animationName==='none'")
+    ev("go(4)")
+    assert ev("document.querySelectorAll('.groupArt .inkline').length===2 && [...document.querySelectorAll('nav .tabArt *, .groupArt .inkline')].every(e=>getComputedStyle(e).animationName==='none')")
     assert not errors, errors
     print('OK · rodapé, toques repetidos, movimento reduzido e sete áreas em 320 e 390 px')
     b.close()

@@ -157,6 +157,9 @@ with sync_playwright() as p:
     t.wait_for_function(A+".list('notes').length===1")
     # Compras: corredor, quantidade, comprar de novo, fechar compra vira gasto e vai pro Nico
     ev("Family.group.api.open('shop')")
+    t.fill('form[data-fam="shop"] [name="item"]', 'Item em edição')
+    ev("Family.group.api.redraw()")
+    assert t.input_value('form[data-fam="shop"] [name="item"]')=='Item em edição'
     for item in ['2 leite', 'Banana', 'detergente']:
         t.fill('form[data-fam="shop"] [name="item"]', item); ev("document.querySelector('form[data-fam=\"shop\"]').requestSubmit()")
         t.wait_for_function(A+f".list('shop').some(x=>x.name.toLowerCase()==='{item.split(' ')[-1].lower()}')")
@@ -212,6 +215,8 @@ with sync_playwright() as p:
     ev("Family.group.api.open('home')")
     if ev("Number(day().slice(-2))>=5"):
         assert t.locator('.gw').first.get_attribute('data-area') == 'money'
+        click('.groupHint[data-v="family:money"]')
+        t.wait_for_selector('.familyFunds')
     ev("Family.group.api.open('money')")
     bid = ev(A+".list('bills')[0].id"); click(f'[data-act="fam-billpay"][data-v="{bid}"]'); fill(amount='2.000,00')
     t.wait_for_function(A+".list('expenses').length===2")
@@ -347,6 +352,8 @@ with sync_playwright() as p:
     assert t.locator('.gw').first.get_attribute('data-area')=='numbers'
     ev("Team.group.api.P().tasks[0].date=shift(day(),-1);Team.group.api.redraw()")
     assert t.locator('.gw').first.get_attribute('data-area')=='tasks'
+    click('.groupHint[data-v="business:tasks"]')
+    t.wait_for_selector('.workHero [data-act="biz-task"]')
     ev("delete Team.group.api.P().tasks[0].date;Team.group.api.open('numbers')"); t.wait_for_selector('.zcard')
     n = ev("Zuri.numbers(Team.group.api.P(),day().slice(0,7))")
     assert n['rev'] == 120000 and n['profit'] == -90000 and n['breakeven'] == 300000, n

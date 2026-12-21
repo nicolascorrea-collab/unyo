@@ -689,3 +689,138 @@ dialog:not(.compact) .entrySheet form:not(:last-child) .entrySave{margin-bottom:
  .timelineRow{gap:6px}
 }
 .onboard .stepName{font-size:13px;font-weight:600;color:var(--sub);margin-bottom:7px}
+
+/* Um atalho por vez, sem alterar a ordem das métricas. */
+.dayFocus,.grp .groupHint{display:flex;align-items:center;text-align:left;color:var(--ink);gap:10px;min-height:44px}
+.dayFocus{width:100%;margin:0 0 12px;padding:12px 14px;border-radius:20px;border:1px solid var(--line);background:var(--surface)}
+.dayFocus>span:not(.face),.groupHint>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.dayFocus small{display:block;color:var(--sub);font-size:13px;margin-bottom:2px}
+.dayFocus b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.25}
+.dayFocus .ic,.groupHint .ic,.promptList .ic,.prefSearch .ic{flex:none}
+.grp .groupHint{max-width:68%;background:color-mix(in srgb,var(--surface) 65%,transparent);padding:8px 10px 8px 12px;line-height:1.28;font-size:14px;border-radius:15px;margin:10px 0 6px;gap:4px;font-weight:550}
+.grp .groupHint .ic{color:var(--space-ink)}
+/* Perfil */
+.profileSheet [hidden]{display:none!important}
+.profileSheet .phead{padding:16px;border-radius:24px;background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 15%,var(--surface)),var(--pale));margin:2px 0 12px}
+.profileSheet .phead>div{min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.profileSheet .phead small{margin:3px 0;font-size:13px}
+.profileSheet .pavatar{width:66px;height:66px;background:var(--surface);border:2px solid var(--surface)}
+.profileSheet .pavatar span{color:var(--accent)}
+.profileSheet .prefSearch{position:relative;display:flex;align-items:center;width:100%;margin:0}
+.prefSearch .ic{position:absolute;left:14px;color:var(--sub);pointer-events:none}
+.profileSheet .prefSearch input{margin:0;padding:0 14px 0 43px;height:46px;min-width:0;font-weight:400}
+.prefShortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+.prefShortcuts button{border-radius:16px;min-height:48px;gap:5px;font-size:14px;font-weight:600;padding:4px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);display:flex;align-items:center;justify-content:center}
+.profileSheet .pgroup{margin:21px 0 0;animation:none}
+.profileSheet .pgroup h3{font-size:16px;color:var(--ink);letter-spacing:-.035em;margin:0 0 8px 3px}
+.profileSheet .pgroup>div{border-radius:19px}
+.profileSheet .prow{gap:10px;overflow-wrap:anywhere}
+.profileSheet .prow .plabel{line-height:1.28}
+.profileSheet .prow[data-act=erase],.profileSheet .prow[data-act=reset]{color:#b82739}
+.dark .profileSheet .prow:is([data-act=erase],[data-act=reset]){color:#ffadb3}
+.profileSheet .noPrefs{font-size:15px;color:var(--sub);text-align:center;padding:14px}
+@media(max-width:365px){
+ .profileSheet .phead{gap:12px;padding:13px}
+ .profileSheet .pavatar{width:54px;height:54px}
+ .profileSheet .prow:has(.pval){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px}
+ .profileSheet .prow .pval{grid-area:2/2;max-width:none;text-align:left;font-size:13px}
+ .profileSheet .prow:has(.pval) .pic{grid-area:1/1/3/2}
+ .profileSheet .prow:has(.pval)>.ic{grid-area:1/3/3/4}
+}
+/* Conversa e confirmação */
+.promptList{display:grid;gap:7px;margin:18px 0 10px}
+.promptList small{font-weight:550;color:var(--sub);margin:0 3px 2px}
+.promptList button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:10px 13px;min-height:46px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;font-size:15px;line-height:1.35}
+.promptList .ic{color:var(--accent)}
+.history .bubble{line-height:1.45;white-space:pre-line}
+.history .recordActions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;white-space:normal}
+.history .recordActions button{flex:auto;min-height:44px;padding:8px 11px;background:#ffffffb8;color:#19191e}
+.history .recordActions button[data-act=record-ok]{background:#19191e;color:white}
+.history .aiplan{gap:0;animation:none}
+.history .aiplan>strong{font-size:15px;margin:3px 0 6px}
+.history .aiplan>div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 9px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.history .aiplan .face{grid-row:1/3;width:28px!important;height:auto}
+.history .aiplan small{grid-column:2;white-space:normal}
+#toast:not(.bad) .mark-water{background:#246ade}
+#toast:not(.bad) .mark-heart{background:#008367}
+#toast:not(.bad) .mark-check{background:#a94114}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) :is(.prefShortcuts button,.promptList button,.groupHint,.dayFocus,.recordActions button){transition:scale .22s cubic-bezier(.2,.8,.25,1)}
+ body:not(.quiet) :is(.prefShortcuts button,.promptList button,.groupHint,.dayFocus,.recordActions button):active{scale:.98}
+ body:not(.quiet) #toast.on .mark-check .ic{stroke-dasharray:50;animation:traceCheck .48s ease-out}
+ body:not(.quiet) #toast.on .mark-heart .ic{animation:beatOnce .54s ease-in-out}
+ body:not(.quiet) #toast.on .mark-water .ic{animation:dropOnce .52s ease-out}
+}
+@keyframes traceCheck{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
+@keyframes beatOnce{35%{scale:1.24}65%{scale:.95}82%{scale:1.08}}
+@keyframes dropOnce{0%{translate:0 -4px;scale:.8 1.12}45%{translate:0 2px;scale:1.18 .87}75%{translate:0 -1px;scale:.96 1.04}}
+dialog.profileSheet[open]{height:var(--sheet-height,92dvh)}
+.profileSheet.compact .phead{display:none}
+.profileSheet.compact .prefSearch{margin-top:10px}
+#toast:not(.bad) .mark-wallet{background:#2454b4}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) #toast.on .mark-wallet .ic{animation:walletOnce .46s ease-out}
+}
+@keyframes walletOnce{35%{rotate:-12deg;scale:1.13}70%{rotate:5deg}}
+
+/* Dois contornos contínuos. As pontas acompanham o movimento da base. */
+.groupArt .sceneBase{transform-origin:68px 106px}
+.groupArt[data-scene=business] .sceneBase{transform-origin:6px 103px}
+.groupArt .inkline{stroke-dasharray:1;stroke-dashoffset:0}
+.tabArt{overflow:visible}
+.tabArt .heartFill,.tabArt .houseBase,.tabArt .plannerFrame rect,.tabArt .lead circle{fill:currentColor;fill-opacity:0}
+.selected .tabArt :is(.heartFill,.houseBase,.plannerFrame rect,.lead circle){fill-opacity:.16}
+.tabArt .heartShine{stroke-width:1.4;opacity:0}
+.selected .tabArt .heartShine{opacity:1}
+.tabArt .homeEyes{stroke-width:2.5}
+.tabArt .chartBars{stroke-width:3.1}
+@media(max-width:800px){
+ header nav:not(.noTab)::before{
+  --half:min(7%,28px);
+  left:calc(10% + var(--tab,0)*20% - var(--half));
+  right:calc(90% - var(--tab,0)*20% - var(--half));
+  width:auto;transform:none
+ }
+}
+@media(prefers-reduced-motion:no-preference){
+ .groupArt .inkline{animation:traceScene .84s cubic-bezier(.38,.05,.18,1) backwards}
+ .groupArt[data-scene=family] .sceneBase .inkline{animation-delay:.28s}
+ .groupArt[data-scene=business] .sceneTip .inkline{animation-delay:.38s;animation-duration:.52s}
+ .groupArt[data-scene=family] .sceneBase{animation:houseBreathe 7s ease-in-out infinite}
+ .groupArt[data-scene=family] .sceneTip{animation:liftRoof 7s ease-in-out infinite}
+ .groupArt[data-scene=business] .sceneBase{animation:riseLine 8s ease-in-out infinite}
+ .groupArt[data-scene=business] .sceneTip{animation:risePoint 8s ease-in-out infinite}
+ @keyframes traceScene{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+ @keyframes houseBreathe{20%,80%{transform:none}42%,58%{transform:scaleY(1.085)}}
+ @keyframes liftRoof{20%,80%{transform:none}42%,58%{transform:translateY(-5.27px)}}
+ @keyframes riseLine{15%,76%{transform:none}28%{transform:scale(.94)}49%,60%{transform:scale(1.075)}}
+ @keyframes risePoint{15%,76%{transform:none}28%{transform:translate(-6.78px,4.62px)}49%,60%{transform:translate(8.475px,-5.775px)}}
+ @media(max-width:800px){
+  body:not(.quiet) header nav::before{
+   transition:left .55s cubic-bezier(.32,.14,.16,1),right .51s cubic-bezier(.23,.38,.16,1)
+  }
+  body:not(.quiet) header nav.reverse::before{
+   transition:left .51s cubic-bezier(.23,.38,.16,1),right .55s cubic-bezier(.32,.14,.16,1)
+  }
+ }
+ .tabArt :is(path,rect,circle){transition:fill-opacity .28s,opacity .28s}
+ .tabArt :is(g,path){transform-box:fill-box;transform-origin:center}
+ .selected .roof{animation:roofHello .74s ease-in-out}
+ .selected .homeEyes{animation:winkHome .82s ease-in-out}
+ .selected .lead{animation:leadNod .78s ease-in-out;transform-origin:50% 95%}
+ .selected .partner{animation:partnerNod .76s .1s ease-in-out;transform-origin:50% 95%}
+ .selected .pulse{animation:familyBeat .86s ease-in-out}
+ .selected .chartBars path{transform-box:view-box;transform-origin:12px 20px;animation:growColumn .65s ease-in-out}
+ .selected .chartBars path:nth-child(2){animation-delay:.09s}
+ .selected .chartBars path:nth-child(3){animation-delay:.18s}
+ .selected .plannerFrame{animation:plannerTurn .64s ease-in-out}
+ .selected .plannerTick{stroke-dasharray:1;animation:tickDay .78s ease-in-out}
+ @keyframes roofHello{18%{transform:translateY(1px)}46%{transform:translateY(-3px) rotate(-6deg)}73%{transform:translateY(.5px)}}
+ @keyframes winkHome{15%,75%{transform:none}38%{transform:translateY(-1px) scaleY(.18)}54%{transform:translateY(-1px) scaleY(1.12)}}
+ @keyframes leadNod{26%{transform:rotate(-9deg)}54%{transform:rotate(7deg) translateY(-1.5px)}}
+ @keyframes partnerNod{24%{transform:translateX(1px) rotate(8deg)}53%{transform:translate(-.8px,-2px) rotate(-5deg)}}
+ @keyframes familyBeat{15%{transform:scale(.88,.85)}32%{transform:scale(1.21,1.17)}50%{transform:scale(.97,.95)}68%{transform:scale(1.12)}}
+ @keyframes growColumn{24%{transform:scaleY(.4)}62%{transform:scaleY(1.19)}}
+ @keyframes plannerTurn{32%{transform:rotate(-9deg) translateY(-1px)}65%{transform:rotate(3deg)}}
+ @keyframes tickDay{0%,100%{stroke-dashoffset:0}24%,39%{stroke-dashoffset:1}87%{stroke-dashoffset:0}}
+}

@@ -159,12 +159,29 @@ function draw(t){
   }
  }
  // Os ciclos dos personagens e do mar usam o mesmo relógio mesmo após um redesenho.
+ let sceneKey='',sceneStart=0
  function syncScene(root){
+  const key=root.querySelector('.groupArt')?.dataset.scene||''
+  if(key!==sceneKey){
+   sceneKey=key
+   sceneStart=document.timeline?.currentTime??0
+  }
   if(reduced()||!root.getAnimations)return
   for(const animation of root.getAnimations({subtree:true})){
+   // O desenho acompanha a entrada na aba, sem recomeçar quando chegam dados.
+   if(animation.animationName==='traceScene')animation.startTime=sceneStart
    if(animation.effect?.getTiming().iterations===Infinity && animation.animationName &&
       animation.effect.target?.closest?.('.face,.tide,.groupArt'))animation.startTime=0
   }
  }
- return {opening,progress,forget,reduced,syncScene}
+ // Cada ícone tem partes articuladas, preservadas entre renderizações.
+ const tabArt={
+  0:'<path class="houseBase" d="M4 10v10q0 1 1 1h14q1 0 1-1V10"/><path class="roof" d="M2 11 11 3.5Q12 2.7 13 3.5L22 11"/><g class="homeEyes"><path d="M10 13v3m4-3v3"/></g>',
+  1:'<g class="partner"><path d="M16 4a3.6 3.6 0 0 1 0 7.2M17 14q5 .6 5 6"/></g><g class="lead"><circle cx="9" cy="7.5" r="4"/><path d="M2 21v-1.5Q2 14 9 14t7 5.5V21"/></g>',
+  4:'<g class="pulse"><path class="heartFill" d="'+paths.heart+'"/><path class="heartShine" d="M5 9Q5 6 8 6"/></g>',
+  5:'<g class="chartBars"><path d="M4 20V13"/><path d="M12 20V9"/><path d="M20 20V5"/></g>',
+  3:'<g class="plannerFrame"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/></g><path class="plannerTick" pathLength="1" d="M8 15l3 3 5-5"/>'
+ }
+ const tabIcon=id=>'<svg class="ic tabArt" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+tabArt[id]+'</svg>'
+ return {opening,progress,forget,reduced,syncScene,tabIcon}
 })()

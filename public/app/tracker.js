@@ -22,7 +22,7 @@ const Tracker=(()=>{
    '<form data-entry="0">'+field('Quantidade em ml','ml',sel,'number','required min="10" max="3000" inputmode="numeric"')+'<button class="primary wide">Confirmar</button></form>'+
    (log.length?'<p class="wq">Registrado hoje</p><div class="wlog">'+log.map(([ts,ml])=>'<div><span>'+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+ml+' ml</b>'+btn('sip-undo',ts,icon('x',16),'round mini','Apagar '+ml+' ml')+'</div>').join('')+'</div>':''),f=>{
    const ml=Math.round(+f.ml);if(!(ml>0))return
-   const undo=checkpoint(['diary']);water(ml);if(save()){dlg.close();render(false);note('+'+ml+' ml de água',undo)}
+   const undo=checkpoint(['diary']);water(ml);if(save()){dlg.close();render(false);note('+'+ml+' ml de água',undo,'info','water')}
   })
   const fieldMl=$('#inside [name=ml]'),confirm=$('#inside .entrySave button')
   function selectAmount(){

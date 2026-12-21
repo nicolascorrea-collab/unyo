@@ -17,6 +17,26 @@ const Home=(()=>{
  let pendingMood=null,moodDay
  function setMood(i){const undo=checkpoint(["diary"]);state.diary??={};const d=state.diary[date]??={};delete d.sample;d.mood=i;pendingMood=null;if(save()){render(false);note('Humor · '+['Muito mal','Mal','Ok','Bem','Ótimo'][i],undo)}}
  // Atalhos do topo do Início.
+ function upcoming(now=new Date()){
+  if(date!==day()||!order().includes('tasks'))return
+  const minute=now.getHours()*60+now.getMinutes()
+  return tasks().find(t=>{
+   if(t.done||!t.time)return false
+   const [h,m]=t.time.split(':').map(Number),gap=h*60+m-minute
+   return gap>=0&&gap<=90
+  })
+ }
+ function focus(now=new Date(),next=upcoming(now)){
+  if(date!==day())return ''
+  const visible=order(),e=entry(),hour=now.getHours()
+  const prompt=(agent,label,title,act,v)=>btn(act,v,face(agent,38)+'<span><small>'+esc(label)+'</small><b>'+esc(title)+'</b></span>'+icon('right',17),'dayFocus')
+  if(next)return prompt(2,'Próxima tarefa · '+next.time,next.name,'editT',state.tasks.indexOf(next))
+  const health=state.profile?.health
+  if(hour>=5&&hour<12&&visible.includes('sleep')&&e.sleep==null)return prompt(0,'Sono da noite passada','Como você dormiu?','logSleep',date)
+  if(hour>=19&&visible.includes('mood')&&health?.checkin!==false&&e.mood==null)return prompt(0,'Diário de hoje','Como foi seu dia?','diary',date)
+  if(hour>=12&&hour<19&&visible.includes('water')&&health?.water!==false&&!(e.water>0))return prompt(0,'Água de hoje','Registrar o primeiro copo','sip',0)
+  return ''
+ }
  function quick(){
   const cup=typeof Tracker!=='undefined'?Tracker.cup():250
   const items=[['editT',-1,'circle','Tarefa','#a13a11'],['editH',-1,'heart','Hábito','#036853'],['editM',-1,'wallet','Gasto','#204eb8'],['sip',cup,'water','+ Água','#2184e8'],['logSleep',0,'clock','Sono','#7655e0'],['stmt-pick',0,'download','Extrato','#204eb8'],['area',-1,'team','Equipe','#5634b5']]
@@ -83,5 +103,5 @@ const Home=(()=>{
   if(b.dataset.act==='home-reset')delete state.home
   save();render(false);customize()
  })
- return {order,card,customize,quick}
+ return {order,card,customize,quick,focus,upcoming}
 })()

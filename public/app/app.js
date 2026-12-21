@@ -52,7 +52,7 @@ let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
 // Cada conversa guarda as últimas 300 mensagens; as mais antigas saem para o salvamento continuar leve.
 function trimLogs(){for(const k in state.logs||{}){const l=state.logs[k];if(Array.isArray(l)&&l.length>300)l.splice(0,l.length-300)}}
 function save(){Goals.sync();syncHabits();trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
-function note(msg,undo=null,status="info"){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
+function note(msg,undo=null,status="info",effect=''){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
  // Aviso no topo: ícone de ok, ou de atenção quando algo não deu certo.
  const bad=status==='error'
  t.className=bad?'bad':msg.includes('outro aparelho')?'synced':'';t.innerHTML=(msg.startsWith('Tudo feito')?face(6,30):'<span class="ticon">'+(bad?'!':status==='info'&&!undo?'i':'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')+'</span>')+'<span class="tmsg"></span>';t.querySelector('.tmsg').textContent=msg
@@ -61,6 +61,10 @@ function note(msg,undo=null,status="info"){let t=$('#toast');(dlg.open?dlg:docum
   b.textContent='Desfazer'
   b.onclick=()=>{if(state===owner){t.classList.remove('on');undo()}}
   t.append(b)
+ }
+ if(effect&&!bad){
+  const mark=t.querySelector('.ticon')
+  if(mark){mark.classList.add('mark-'+effect);mark.innerHTML=icon(effect,16)}
  }
  void t.offsetWidth;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),undo?6000:2800)}
 function warn(msg){note(msg,null,'error')}
@@ -131,7 +135,7 @@ function planner(){
  return '<div class="planner"><div class="week card"><div class="between">'+btn('shift',-7,icon('left',18),'round','Semana anterior')+btn('date',0,fmt(date,{month:'long',year:'numeric'}),'month')+btn('shift',7,icon('right',18),'round','Próxima semana')+'</div><div class="weekdays">'+days+'</div></div>'+
  '<div class="planSummary">'+face(2,78)+'<div><small>'+summary+'</small><strong>'+msg+'</strong>'+sub+'</div>'+btn('editT',-1,icon('plus',23),'round','Nova tarefa')+'</div></div>'
 }
-function stats(){
+function stats(highlight){
  if(view===3)return planner()
  const a=tasks(),n=a.filter(x=>x.done).length,h=dueCount(date),k=habits(date)
  const week=Array.from({length:7},(_,j)=>shift(date,j-6)),vals=week.map(balance)
@@ -150,7 +154,7 @@ function stats(){
   '<svg class="trend" viewBox="-5 0 130 70" aria-label="Saldo nos últimos sete dias"><defs><linearGradient x1="0" y1="0" x2="0" y2="1" id="balanceFill"><stop stop-color="#347dff" stop-opacity=".35"/><stop offset="1" stop-color="#347dff" stop-opacity="0"/></linearGradient></defs><path d="'+path+' L120 70H0Z" fill="url(#balanceFill)"/><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="120" cy="'+(range?52-44*(vals[6]-low)/range:31)+'" r="4" fill="currentColor"/></svg>'
  ]
  const pending=a.find(x=>!x.done),nextHabit=state.habits.find(x=>dueOn(x,date)&&!x.days.includes(date))
- const info=[pending?((pending.time?pending.time+' · ':'')+pending.name):'Tudo feito!',nextHabit?nextHabit.name:'Hábitos em dia!',range?'Últimos 7 dias':'Sem variação em 7 dias']
+ const info=[highlight?pct+'% das tarefas concluídas':pending?((pending.time?pending.time+' · ':'')+pending.name):'Tudo feito!',nextHabit?nextHabit.name:'Hábitos em dia!',range?'Últimos 7 dias':'Sem variação em 7 dias']
  const values=[n+' <small>de '+a.length+'</small>',k+' <small>de '+h+'</small>',cash]
  const base=['Tarefas','Hábitos','Saldo'].map((s,i)=>{
   const add=['editT','editH','editM'][i],id=[2,0,1][i]
@@ -201,15 +205,19 @@ function syncTabs(){
  const nav=$('nav')
  if(!nav.children.length){
   nav.setAttribute('aria-label','Navegação principal')
-  nav.innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Family','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s)).join('')
+  nav.innerHTML=[[0,'Início'],[1,'Equipe'],[4,'Family'],[5,'Business'],[3,'Rotina']].map(([v,s])=>btn('go',v,Motion.tabIcon(v)+s)).join('')
  }
+ const last=nav.querySelector('.selected')
  const nested=Desk.index!==-1 || (view===4&&typeof Family!=='undefined'&&Family.group.inSection) || (view===5&&typeof Team!=='undefined'&&Team.group.inSection)
  for(const [j,b] of [...nav.children].entries()){
   const active=+b.dataset.v===view
   b.classList.toggle('selected',active)
   b.disabled=active&&!nested
   if(active){
-   nav.style.setProperty('--tab',j)
+   if(last!==b){
+    nav.classList.toggle('reverse',j<Number(nav.style.getPropertyValue('--tab')))
+    nav.style.setProperty('--tab',j)
+   }
    b.setAttribute('aria-current','page')
   }else b.removeAttribute('aria-current')
  }
@@ -227,8 +235,9 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  const gated=!user&&!session&&!sessionStorage.guest
  document.body.classList.toggle('gated',gated)
  if(gated){main.innerHTML=gate();return}
+ const highlight=view===0?Home.upcoming():null
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  Motion.syncScene(main)
  if(typeof Family!=='undefined')Family.preload()
@@ -310,7 +319,7 @@ for(const eventName of ['input','change'])document.addEventListener(eventName,e=
  if(input.matches('.nativePicker input'))input.nextElementSibling.firstElementChild.textContent=pickerText(input.type,input.value)
 })
 const submit=(s='Salvar')=>'<button class="primary wide">'+s+'</button>'
-function update(msg){if(save()){if(view!==1&&location.hash)Desk.leave();dlg.close();render(false);if(msg)note(msg)}}
+function update(msg,effect){if(save()){if(view!==1&&location.hash)Desk.leave();dlg.close();render(false);if(msg)note(msg,null,'info',effect)}}
 // Detalhes da tarefa: repetir, aviso, prioridade e checklist.
 const REPEAT={'':'Não repete',day:'Todo dia',weekdays:'Seg a sex',week:'Toda semana',month:'Todo mês'}
 const REMIND={'':'Na hora',5:'5 min antes',10:'10 min antes',30:'30 min antes',60:'1 hora antes',1440:'1 dia antes',off:'Sem aviso'}
@@ -415,7 +424,7 @@ function edit(kind,id,message,fromDay){
   date=x.date||fromDay
   render(false);chat(6,date);return
  }
- update((user?'Salvando na conta…':'Salvo no dispositivo'))
+ update((user?'Salvando na conta…':'Salvo no dispositivo'),f?'wallet':'')
  if(f)finance()
  })
  // Comentários só seus, embaixo da tarefa ou do hábito.
@@ -612,7 +621,7 @@ function toggleRoutine(kind,index,d){
  if(task&&done)spawnNext(item)
  if(task&&!done&&item.series)state.tasks=state.tasks.filter(t=>t.generatedBy!==item.uid||!item.uid||t.done||t.modified)
  if(!save()){state.tasks=oldTasks;item[prop]=before;return null}
- note(done?(task?'Tarefa concluída':'Hábito concluído'):'Marcação removida',undo)
+ note(done?(task?'Tarefa concluída':'Hábito concluído'):'Marcação removida',undo,'info',done?(task?'check':'heart'):'')
  return done
 }
 function markInSummary(button){
@@ -649,17 +658,18 @@ function chat(i,briefDate=null){
 function scrollReplies(area){
  const log=LOG()[talk]||[]
  const last=log.at(-1)
+ if(!last){area.scrollTop=0;return}
  const first=last?.visit?area.children[log.length-2]:null
  area.scrollTop=first?first.offsetTop:area.scrollHeight
 }
 function messages(){
  const log=LOG()[talk]||[],area=$('.history')
- area.innerHTML='<div class="bubble">'+greetings[talk]+' '+['Experimente “dormi 7h15”.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan">'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
+ area.innerHTML='<div class="bubble hello">'+greetings[talk]+' '+['Experimente “dormi 7h15”.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan"><strong>Plano da equipe</strong>'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
  const last=log.at(-1)
- const chips=$('.chips')
- for(const b of chips.querySelectorAll('[data-act="ask"]'))b.remove()
- const seen=new Set(log.slice(-8).filter(m=>m.agent===-1).map(m=>m.text))
- const choices=prompts[talk].map((s,j)=>({s,j})).filter(o=>!seen.has(o.s))
+ // Exemplos ficam na conversa inicial. Tocá-los apenas preenche o campo.
+ if(!log.length&&!window.chatScope){
+  area.insertAdjacentHTML('beforeend','<div class="promptList"><small>Toque para editar uma sugestão</small>'+prompts[talk].slice(0,3).map((s,j)=>btn('ask',j,esc(s)+icon('edit',15))).join('')+'</div>')
+ }
  $('#suggest').innerHTML=last?.flow?Flow.chips(last.flow):last?.login?btn('access','login',icon('team')+'Entrar para conversar com a IA','primary wide'):last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?'':last?.plan?btn('flow-start',0,icon('team',17)+'Montar o plano com a equipe','primary wide'):last?.suggestTask?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }
@@ -861,6 +871,9 @@ function profile(){
  const group=(title,rows)=>'<section class="pgroup"><h3>'+title+'</h3><div>'+rows+'</div></section>'
  modal('Meu perfil','<div class="phead"><label class="pavatar" aria-label="Trocar foto">'+(state.avatar?'<img src="'+state.avatar+'" alt="">':'<span>'+esc(state.name.slice(0,2).toUpperCase())+'</span>')+'<i>'+icon('edit',14)+'</i><input type="file" accept="image/*" id="avatarFile" hidden></label>'+
   '<div><b>'+esc(state.name)+'</b><small>'+(user?esc(user.email):'Modo visitante')+'</small><em class="pplan">'+plan.name+'</em></div></div>'+
+  '<label class="prefSearch">'+icon('search',19)+'<input type="search" placeholder="Buscar no perfil" aria-label="Buscar no perfil" autocomplete="off"></label>'+
+  '<div class="prefShortcuts">'+btn('homeEdit',0,icon('edit',17)+'Início')+btn('setupTeam',0,icon('team',17)+'Equipe')+btn('help',0,icon('book',17)+'Ajuda')+'</div>'+
+  '<p class="noPrefs" role="status" hidden>Nenhum ajuste encontrado. Tente “senha” ou “tema”.</p>'+
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
@@ -874,6 +887,25 @@ function profile(){
    (state.seed?row('examples',0,icon('trash',18),'Remover dados de exemplo'):'')+(user?row('erase',0,icon('trash',18),'Excluir minha conta'):row('reset',0,icon('trash',18),'Apagar dados locais')))+
   (user?btn('logout',0,'Sair da conta','wide link'):''))
  dlg.classList.add('profileSheet')
+ const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const search=dlg.querySelector('.prefSearch input')
+ search.oninput=()=>{
+  const query=clean(search.value.trim()).split(/\s+/)
+  let found=false
+  for(const group of dlg.querySelectorAll('.pgroup')){
+   const title=group.querySelector('h3').textContent
+   for(const row of group.querySelectorAll('.prow')){
+    const content=clean(title+' '+row.textContent)
+    row.hidden=!query.every(word=>content.includes(word))
+   }
+   group.hidden=!group.querySelector('.prow:not([hidden])')
+   if(!group.hidden)found=true
+  }
+  dlg.querySelector('.prefShortcuts').hidden=!!search.value.trim()
+  const logout=dlg.querySelector('[data-act=logout]')
+  if(logout)logout.hidden=!query.every(word=>clean(logout.textContent).includes(word))
+  dlg.querySelector('.noPrefs').hidden=found||!!(logout&&!logout.hidden)
+ }
 }
 function editName(){
  modal('Seu nome','<form>'+field('Seu nome ou apelido','name',state.name,'text','required maxlength="16"')+submit()+'</form>',d=>{state.name=d.name.trim();if(save()){profile();render(false);note('Nome salvo')}})
@@ -1053,7 +1085,16 @@ document.addEventListener('click',e=>{
  case 'newDayItem':edit(v+'s',-1,null,summaryDay);break
  case 'dayFunds':date=summaryDay;render(false);finance();break
  case 'chat':chat(i);break
- case 'ask':send(prompts[talk][i]);break
+ case 'ask':{
+  const input=dlg.querySelector('.compose input')
+  if(!input||talk<0)break
+  if(!input.value.trim()||input.value===input.dataset.example){
+   input.value=prompts[talk][i]
+   input.dataset.example=input.value
+  }else note('Seu rascunho foi mantido. Limpe o campo para usar uma sugestão.')
+  input.focus();input.setSelectionRange(input.value.length,input.value.length)
+  break
+ }
  case 'sound':sound(i);break
  case 'reviewGoal':previewGoal();break
  case 'review':{

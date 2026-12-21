@@ -104,7 +104,7 @@ const Family=(()=>{
    [ev?.at===d?2:9,agendaCard],[note_?.pin?3:10,notesCard],
    [6,shopCard],[7,menuCard],[7,habitsCard],[8,goalsCard],[a.unread()?2.5:10.5,a.actWidget()],[11,fairCard]
   ].sort(([a],[b])=>a-b).map(([,card])=>card)
-  return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
+  return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'),billAlert?'money':ev?.at===d?'agenda':mine.length?'house':'')+
    a.crew([[6,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[2,'goals','Metas']])+
    a.grid(dashboard)
  }
