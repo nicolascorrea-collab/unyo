@@ -33,7 +33,7 @@
    requestAnimationFrame(tick)
    const t=state.timer
    return panel('Tempo de foco','<div class="timer" id="timerFace"><strong id="countdown">–</strong><small>'+esc(t?.name||'Escolha a duração')+'</small></div>'+
-    buttons(t?link('timerToggle','','Pausar','action')+link('timerCancel','','Cancelar','soft'):[15,25,50].map(n=>link('timerStart',n,n+' min')).join(''))+line('O relógio continua ao trocar de tela. Registre a sessão ao terminar.'))+
+    buttons(t?link('timerToggle','','Pausar','action')+link('timerCancel','','Cancelar','soft'):[15,25,50].map(n=>link('timerStart',n,n+' min')).join('')+link('timerBreak',0,'Pausa de 5 min','soft'))+line('A sessão é registrada ao terminar, mesmo se você trocar de tela. Se o navegador suspender o app, o aviso aparece ao voltar.'))+
     panel('Seu histórico',banner('Foco de hoje',minutesToday()+' min','Sessões concluídas')+(state.sessions||[]).slice(-8).reverse().map(x=>line(short(x.date)+' · '+x.name+' · '+x.minutes+' min')).join(''))
   }
   const a=tasks(date)
@@ -46,7 +46,26 @@
    buttons(link('block',2,'Reservar bloco'),link('editT',-1,'Nova tarefa','soft'))+a.map(task).join(''))+
    panel('Seu ritmo',stats(['Tarefas feitas',a.filter(t=>t.done).length+' de '+a.length],['Foco hoje',minutesToday()+' min'])+line('Toque no nome de uma tarefa para priorizar, escolher horário ou iniciar foco. Use a duração para reservar um bloco.')+buttons(link('section',1,'Priorizar','soft'),link('section',2,'Entrar em foco')))
  }
+ let audio
+ function chime(){
+  if(!audio||audio.state!=='running')return
+  const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
+  osc.frequency.value=660;osc.frequency.setValueAtTime(880,now+.15)
+  gain.gain.setValueAtTime(.075,now);gain.gain.exponentialRampToValueAtTime(.001,now+.6)
+  osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.61)
+ }
+ function finish(){
+  const t=state.timer
+  if(!t||remaining()>0)return
+  if(!t.rest&&!(state.sessions||[]).some(x=>x.end===t.end))(state.sessions??=[]).push({date:day(t.end),end:t.end,minutes:t.minutes,name:t.name})
+  delete state.timer
+  save();render(false);chime()
+  const title=t.rest?'Pausa concluída':'Foco concluído · '+t.minutes+' min registrados'
+  note(title)
+  if(document.hidden&&window.Notification?.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?.showNotification('Lume',{body:title,tag:'focus',data:{url:'./#produtividade/2'}})).catch(()=>{})
+ }
  function tick(){
+  finish()
   if(!$('#countdown'))return
   const t=state.timer,s=remaining()
   $('#countdown').textContent=clock(s)
@@ -54,18 +73,21 @@
   if(t)$('[data-act=timerToggle]').textContent=!s?'Registrar sessão':t.end?'Pausar':'Continuar'
  }
  setInterval(tick,500)
- function start(n,name='Sessão livre'){
+ function start(n,name='Sessão livre',rest=false){
+  try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}
   if(state.timer)return note('Já existe uma sessão de foco.')
-  change(()=>{state.timer={name,minutes:n,end:Date.now()+60000*n}})
+  change(()=>{state.timer={name,rest,minutes:n,end:Date.now()+60000*n}})
   if(Desk.index===2)Desk.select(2)
   else Desk.open(2,'pushState',day(),2)
   tick()
  }
  on('timerStart',n=>start(+n))
+ on('timerBreak',()=>start(5,'Pausa',true))
+ document.addEventListener('visibilitychange',tick)
  on('timerCancel',()=>change(()=>delete state.timer))
  on('timerToggle',()=>change(()=>{
   const t=state.timer,left=remaining()
-  if(!left){(state.sessions??=[]).push({date:day(),minutes:t.minutes,name:t.name});delete state.timer}
+  if(!left)finish()
   else if(t.end){t.left=left;t.end=0}
   else t.end=Date.now()+1000*left
  }))

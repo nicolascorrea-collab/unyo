@@ -76,7 +76,7 @@ const Push={
  }}
 function reminders(){
  const on=Push.on()
- modal('Lembretes','<p>'+(on?'Os lembretes estão ligados neste aparelho.':'Receba um aviso quando uma tarefa com horário estiver chegando.')+'</p><p class="fine">Incluem tarefas com horário, hábitos programados e avisos de saúde configurados com a Vivi. No iPhone, a Unyo precisa estar instalada na tela de início (iOS 16.4 ou mais novo).</p><div role="alert" id="authError"></div>'+
+ modal('Lembretes','<p>'+(on?'Os lembretes estão ligados neste aparelho.':'Receba um aviso quando uma tarefa com horário estiver chegando.')+'</p><p class="fine">Incluem tarefas com horário, hábitos programados, avisos da Vivi e vencimentos do Nico. No iPhone, a Unyo precisa estar instalada na tela de início (iOS 16.4 ou mais novo).</p><div role="alert" id="authError"></div>'+
   (on?btn('push-off',0,'Desligar lembretes','wide link'):'<button class="primary wide" data-act="push-on" data-v="0">Ligar lembretes</button>'))
 }
 document.addEventListener('click',async e=>{
@@ -124,10 +124,10 @@ function access(mode='login'){
   field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
   '<label>Por onde começar?<select name="focus"><option value="">Escolher depois</option><option>Organizar meus gastos</option><option>Criar uma rotina de leitura</option><option>Planejar o dia</option></select></label>':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+
-  (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"'))+
+  (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"')+btn('showPass',0,eyeMarkup(true)+' senha','link passToggle'))+
   (reg?'<p class="fine">Ao criar a conta você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> do beta.</p>':'')+'<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
   (mode==='login'?btn('access','register','Criar conta','wide link')+btn('access','recover','Esqueci minha senha','wide link'):btn('access','login','Já tenho conta','wide link')),async d=>{
-    const form=$('#inside form'),button=form.querySelector('button'),error=$('#authError')
+    const form=$('#inside form'),button=form.querySelector('button.primary'),error=$('#authError')
     busy(button,true);error.textContent=''
     const email=d.email.trim().toLowerCase()
     try{
@@ -164,7 +164,7 @@ async function boot(){
  if(session){
   try{enter(await load())}
   catch(e){if(e==='invite'){render();askInvite()}else{if(e===401)keep(null);render();if(e!==401)note('Não foi possível carregar a conta. Confira a conexão.')}}
- }else{render();if(returning!=='error'&&!localStorage.getItem(key)&&!sessionStorage.guest)welcome()}
+ }else render()
  if(returning==='recovery'&&user)newPassword()
  else if(returning==='error')note('Link expirado ou inválido. Peça um novo.')
 }
@@ -194,7 +194,8 @@ function deleteAccount(){
  })
 }
 function welcome(){
- modal('Boas-vindas à Unyo','<div class="welcome">'+[2,6,0,1].map(i=>face(i,65)).join('')+'</div><p>Organize seus hábitos, sua rotina e suas finanças com a sua equipe.</p>'+btn('access','register','Criar conta','wide primary')+btn('access','login','Entrar','wide link')+btn('guest',0,'Explorar com exemplos','wide link'))
+ if(user||session||sessionStorage.guest||localStorage.getItem(key))return ''
+ return '<section class="guestBar">'+btn('access','register','Criar conta','primary')+btn('access','login','Entrar','soft')+btn('guest',0,'Explorar com exemplos','link')+'</section>'
 }
 window.addEventListener('online',flush)
 // Sincronização automática: ao voltar ao app (e a cada minuto com ele aberto), busca a versão
@@ -218,3 +219,36 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()})
 setInterval(pull,60000)
 
 window.addEventListener('beforeunload',e=>{if(pending){e.preventDefault();e.returnValue=true}})
+
+function changeEmail(){
+ if(!user)return
+ modal('Trocar e-mail','<p>Endereço atual · '+esc(user.email)+'</p><form>'+field('Novo e-mail','email','','email','required maxlength="254" autocomplete="email"')+
+ '<p class="fine">Pode ser preciso confirmar a mudança nas duas caixas de entrada.</p>'+submit('Solicitar alteração')+'</form>',async data=>{
+  const email=data.email.trim().toLowerCase(),button=$('#inside form button')
+  if(email===user.email)return warn('Este já é seu e-mail.')
+  busy(button,true)
+  try{
+   const result=await call('/auth/v1/user?redirect_to='+encodeURIComponent(here()),{method:'PUT',body:{email}})
+   if(result?.email===email)user.email=email
+   if(button.isConnected){profile();note(user.email===email?'E-mail alterado':'Confira os links de confirmação por e-mail.')}
+  }catch{busy(button,false);warn('Não foi possível alterar o e-mail. Confira o endereço e tente mais tarde.')}
+ })
+}
+function helpPage(){
+ modal('Ajuda','<p>Unyo · beta 0.55</p><details open><summary>Onde encontro cada área?</summary><p>Em Equipe, toque no nome do assistente. O seletor no topo troca de área.</p></details>'+
+ '<details><summary>Como registrar pelo chat?</summary><p>Escreva “gastei 50 no mercado” ou “bebi 300 ml”. Confira a sugestão e toque em Confirmar. Para corrigir, use Editar ou Desfazer.</p></details>'+
+ '<details><summary>Onde ficam os dados?</summary><p>Como visitante, os dados ficam neste navegador. Com conta ativada, sincronizam com a nuvem. Você pode exportá-los no Perfil.</p></details>'+
+ btn('feedback',0,'Enviar sugestão','primary wide'))
+}
+function feedback(){
+ modal('Enviar sugestão','<form><label>Sua sugestão<textarea required maxlength="1000" rows="6" name="message"></textarea></label>'+
+ '<p class="fine">A equipe recebe apenas este texto e a versão do app. Evite incluir informações pessoais.</p>'+submit('Enviar sugestão')+'</form>',async d=>{
+  const button=$('#inside form button')
+  if(!d.message.trim())return warn('Digite uma sugestão.')
+  busy(button,true)
+  try{
+   await call('/rest/v1/rpc/unyo_feedback',{body:{p_message:d.message,p_version:'0.55'},auth:false})
+   if(button.isConnected){profile();note('Sugestão enviada. Obrigado!')}
+  }catch{busy(button,false);warn('Não foi possível enviar agora. Seu texto continua aqui.')}
+ })
+}

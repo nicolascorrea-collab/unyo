@@ -2,7 +2,8 @@
  const {panel,value,line,link,row,short,on,form,option,change,stats,banner,buttons,bars,response}=Desk
  const moods=['Muito baixo','Baixo','Regular','Bom','Ótimo']
  const visits=()=>state.tasks.filter(x=>x.visit).sort((a,b)=>a.date.localeCompare(b.date))
- const week=()=>Array.from({length:7},(_,j)=>shift(day(),j-6))
+ let offset=0,month=''
+ const week=()=>Array.from({length:7},(_,j)=>shift(day(),j-6+(Desk.index===0&&Desk.tab===2?offset*7:0)))
  const entry=d=>state.diary?.[d]
  const average=key=>{
   const data=week().map(d=>entry(d)?.[key]).filter(n=>n!=null)
@@ -18,7 +19,7 @@
  }
  function history(){
   const dates=Object.keys(state.diary||{}).sort().reverse()
-  return dates.map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+(moods[entry(d).mood]??'Sem humor'),['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':localNum(entry(d)[k])+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
+  return dates.filter(d=>!month||d.startsWith(month)).map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+(moods[entry(d).mood]??'Sem humor'),['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':localNum(entry(d)[k])+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
  }
  function page(tab){
   const today=entry(day()),list=visits()
@@ -29,8 +30,8 @@
   }).join('')+'</div>'
   const add=link('diary',day(),today?'Editar hoje':'Registrar hoje')
   const habitList=state.habits.map((h,i)=>!dueOn(h,day())?'':row('wellHabit',i,h.name,week().filter(d=>dueOn(h,d)&&h.days.includes(d)).length+' de '+week().filter(d=>dueOn(h,d)).length+' dias',icon(h.days.includes(day())?'circle':'heart'))).join('')
-  if(tab===1)return panel('Registros',history(),add)+panel('Meus hábitos',habitList||line('Adicione um hábito para acompanhar a frequência.'),link('editH',-1,'Novo','soft'))
-  if(tab===2)return chart('sleep','Sono','h','#7655e0')+chart('water','Hidratação','ml','#2184e8')+chart('move','Movimento','min','#00a680')+panel('Humor na semana',bars(week().map(d=>({label:short(d).split(' ')[0],val:entry(d)?.mood!=null?entry(d).mood+1:null})),'#ef821c',5)+line('Escala de 1 (muito baixo) a 5 (ótimo).'))
+  if(tab===1)return panel('Registros',field('Filtrar por mês','wellMonth',month,'month','id="wellMonth"')+history(),add)+panel('Meus hábitos',habitList||line('Adicione um hábito para acompanhar a frequência.'),link('editH',-1,'Novo','soft'))
+  if(tab===2)return panel('Período',line(short(week()[0])+' a '+short(week()[6]))+buttons(link('wellWeek',-1,'Anterior','soft'),offset?link('wellWeek',1,'Próxima','soft'):''))+chart('sleep','Sono','h','#7655e0')+chart('water','Hidratação','ml','#2184e8')+chart('move','Movimento','min','#00a680')+panel('Humor na semana',bars(week().map(d=>({label:short(d).split(' ')[0],val:entry(d)?.mood!=null?entry(d).mood+1:null})),'#ef821c',5)+line('Escala de 1 (muito baixo) a 5 (ótimo).'))
   const agenda=panel('Consultas',list.map(x=>{
    const b=state.bills?.find(b=>b.id===x.visit)
    const paid=state.money.find(t=>t.ref?.startsWith(x.visit+':'))
@@ -46,6 +47,8 @@
    stats(['Sono',today?.sleep!=null?Tracker.dur(today.sleep):'– h'],['Água',(today?.water??'–')+' ml'],['Atividade',(today?.move??'–')+' min'])+buttons(add,link('section',2,'Evolução','soft')))+
    panel('Hábitos',value(habits(day())+' de '+dueCount(day()),'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
  }
+ on('wellWeek',n=>{offset=Math.min(0,offset+ +n);render(false)})
+ document.addEventListener('change',e=>{if(e.target.id==='wellMonth'){month=e.target.value;render(false)}})
  on('sip',ml=>Tracker.waterSheet(+ml))
  on('setupHealth',()=>Setup.run(0))
  on('logSleep',()=>Tracker.sleepForm())
@@ -58,7 +61,7 @@
   form('Diário da Vivi',line(user?'Os registros serão salvos na sua conta. Preencha somente o que quiser.':'Os registros ficam neste navegador. Preencha somente o que quiser.')+
    field('Dia','date',d,'date','required min="1900-01-01" max="'+day()+'"')+option('Como foi seu dia?','mood',moods,x.mood??-1).replace('<select name="mood">','<select name="mood"><option value="">Não informar</option>')+num('Sono em horas','sleep',24,'any')+num('Água em ml','water',99999,1)+num('Movimento em minutos','move',1440,1),'Salvar dia',data=>{
    if(data.date!==d&&entry(data.date))return note('Esse dia já foi registrado. Edite pelo diário.')
-   const record={...x}
+   const record={...x};delete record.sample
    for(const k of ['sleep','water','move','mood']){
     if(data[k]==='')delete record[k];else record[k]=+data[k]
    }

@@ -70,6 +70,29 @@ Deno.serve(async (req) => {
       if (await deliver(d, { title: NAMES[d.agent] ?? "Vivi", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
+    // Um resumo das contas de ontem em atraso, de hoje e de daqui a três dias.
+    // A tela bloqueada nunca recebe descrições de compras, nomes nem valores.
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
+    const local = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const date = [local.year, local.month, local.day].join("-");
+    if (local.hour === "09") {
+      const { data: accounts, error: errorFinance } = await admin.rpc("unyo_finance_due", { p_day: date });
+      if (errorFinance) console.error("unyo_finance_due", errorFinance.code);
+      for (const account of accounts ?? []) {
+        const { data: subs, error: subError } = await admin.rpc("push_subs_of", { p_user: account.user_id });
+        if (subError) continue;
+        const stages = [account.overdue && "em atraso", account.today && "hoje", account.upcoming && "em 3 dias"].filter(Boolean);
+        const summary = (account.card ? "Fatura e vencimentos" : "Vencimentos") + " · " + stages.join(" · ");
+        let delivered = false;
+        for (const sub of subs ?? []) {
+          if (await deliver(sub, { title: "Nico", body: summary, tag: "nico-" + date, url: "./#financas/2" })) { delivered = true; sent++; }
+        }
+        if (delivered || !subs?.length) {
+          const marked = await admin.from("unyo_finance_notified").upsert({ user_id: account.user_id, sent_on: date });
+          if (marked.error) console.error("unyo_finance_notified", marked.error.code);
+        }
+      }
+    }
     return out(200, { sent });
   }
 

@@ -50,6 +50,7 @@ function checkpoint(keys=['tasks','habits','money','bills','diary','goals','deal
  }
 }
 const Records=(()=>{
+ const stable=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v)
  const health=d=>['water','sleep','move','activity'].includes(d.kind)
  const units={water:'ml',sleep:'h',move:'min',activity:'km'}
  function controls(m,j){
@@ -59,7 +60,7 @@ const Records=(()=>{
  }
  function attach(m,x,d){
   x.recordId=crypto.randomUUID()
-  m.saved={draft:d,id:x.recordId,at:JSON.stringify(x)}
+  m.saved={draft:d,id:x.recordId,at:stable(x)}
  }
  function display(d){
   if(d.kind==='money')return (d.amount>0?'Receita':'Despesa')+' · '+money(Math.abs(d.amount))+' · '+d.name
@@ -71,7 +72,7 @@ const Records=(()=>{
   if(!d)return
   if(health(d)){
    state.diary??={}
-   const prev=state.diary[d.date]||{},x=state.diary[d.date]={...prev}
+   const prev=state.diary[d.date]||{},x=state.diary[d.date]={...prev,sample:false}
    if(d.kind==='water'){
     x.water=(prev.water||0)+d.value
     x.sips=[...(prev.sips||[]),[Date.now(),d.value]].slice(-40)
@@ -82,7 +83,7 @@ const Records=(()=>{
     if(d.kind==='move')x.move=(prev.move||0)+d.value
     x.activities=[...(prev.activities||[]),{name:d.name,value:d.value,unit:units[d.kind]}]
    }
-   m.saved={draft:d,prev,at:JSON.stringify(x)}
+   m.saved={draft:d,prev,at:stable(x)}
   }else{
    if(!['money','habits','tasks'].includes(d.kind))return
    const {kind,...x}=d
@@ -95,11 +96,11 @@ const Records=(()=>{
  function undo(m){
   const {draft:d,prev,id,at}=m.saved
   if(health(d)){
-   if(JSON.stringify(state.diary?.[d.date])!==at)return warn('O dia mudou. Revise o registro no diário da Vivi.')
+   if(stable(state.diary?.[d.date])!==at)return warn('O dia mudou. Revise o registro no diário da Vivi.')
    if(Object.keys(prev).length)state.diary[d.date]=prev;else delete state.diary[d.date]
   }else{
    const a=state[d.kind],i=a.findIndex(x=>x.recordId===id)
-   if(i<0||JSON.stringify(a[i])!==at)return warn('O registro mudou. Confira na área do agente.')
+   if(i<0||stable(a[i])!==at)return warn('O registro mudou. Confira na área do agente.')
    a.splice(i,1)
   }
   m.draft=d;m.text=display(d);delete m.saved
@@ -145,8 +146,8 @@ function quickTask(i,complete){
  if(!item||item.done)return
  if(complete)toggleRoutine('task',i,item.date)
  else{
-  const undo=checkpoint(['tasks'])
-  item.date=day();item.modified=true
+  const undo=checkpoint(['tasks','bills','deals'])
+  item.date=day();item.modified=true;item.sample=false;Desk.syncLink(item)
   if(save())note('Movida para hoje',undo)
  }
  render(false)

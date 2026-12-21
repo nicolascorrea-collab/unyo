@@ -4,6 +4,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unyo · Sua vida, uma equipe.</title>
 <meta name="description" content="Conheça os sete assistentes pessoais da Unyo e experimente montar um plano para o seu dia.">
+<meta property="og:title" content="Unyo · Sua vida, uma equipe.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://nicolascorrea-collab.github.io/unyo/">
+<meta property="og:description" content="Sete assistentes para organizar sua rotina, dos estudos às finanças. Peça seu convite para o beta.">
+<meta property="og:image" content="https://nicolascorrea-collab.github.io/unyo/app/512.png">
+<meta property="og:image:alt" content="Juno, da Unyo">
 <link rel="icon" href="marca/vetores/Juno.svg">
 <link rel="stylesheet" href="site.css">
 <body>
@@ -17,7 +24,7 @@
 <section class="hero">
 <h1>Sua vida,<br><em>uma equipe.</em></h1>
 <p>Assistentes de IA que trabalham juntos para organizar<br class="desk"> sua rotina, suas finanças e seus projetos.</p>
-<div class="actions"><a class="btn" href="#demonstracao">Experimentar <span class="arrow">→</span></a><button class="btn ghost" id="watch"><i class="play"></i> Ver filme</button></div>
+<div class="actions"><a class="btn" href="#convite">Pedir convite <span class="arrow">→</span></a><button class="btn ghost" id="watch"><i class="play"></i> Ver filme</button></div>
 <div class="cast" id="cast">
 <svg class="decor" viewBox="0 0 1200 320" aria-hidden="true">
 <path d="M77 91Q80 128 109 130Q78 134 77 173Q74 134 45 130Q74 126 77 91M1107 58Q1109 91 1137 93Q1110 96 1107 128Q1104 96 1079 93Q1104 90 1107 58M786 31Q788 51 806 54Q788 56 786 77Q784 56 768 54Q784 51 786 31"/>
@@ -51,19 +58,26 @@
 <section id="planos" class="wrap pad"><h2>Escolha <em>seu plano.</em></h2>
 <p>Compare as modalidades previstas. A demonstração é gratuita e não exige cartão.</p>
 <div class="plans">
-<article><img src="marca/vetores/Juno.svg" alt=""><h3>Unyo</h3><p>Para organizar o dia.</p><ul><li>Juno e cinco especialistas</li><li>Conversas por texto e voz</li><li>Planos e tarefas na rotina</li></ul><a href="app/" class="btn">Testar o app <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
-<article><img src="marca/vetores/Zuri.svg" alt=""><h3>Premium</h3><p>Para tirar ideias do papel.</p><ul><li>Tudo do Unyo</li><li>Zuri, agente de negócios</li><li>Testes de ideias com clientes</li></ul><a href="#equipe" id="zuri" class="btn">Conhecer a Zuri <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
-<article><div class="trio" id="trio"></div><h3>Business</h3><p>Para você e sua equipe.</p><ul><li>Zuri incluída</li><li>Uma família por pessoa</li><li>Colaboração entre famílias</li></ul><a href="#business" class="btn">Explorar Business <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
+<article><img src="marca/vetores/Juno.svg" alt=""><h3>Unyo</h3><b>Grátis</b><p>Para organizar o dia.</p><ul><li>Juno e cinco especialistas</li><li>Conversas por texto e voz</li><li>Planos e tarefas na rotina</li></ul><a href="app/" class="btn">Testar o app <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
+<article><img src="marca/vetores/Zuri.svg" alt=""><h3>Premium</h3><b>R$ 19,90 por mês</b><p>Para tirar ideias do papel.</p><ul><li>Tudo do Unyo</li><li>Zuri, agente de negócios</li><li>Testes de ideias com clientes</li></ul><a href="#equipe" id="zuri" class="btn">Conhecer a Zuri <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
+<article><div class="trio" id="trio"></div><h3>Business (em breve)</h3><b>R$ 39,90 por pessoa ao mês</b><p>Para você e sua equipe.</p><ul><li>Zuri incluída</li><li>Uma família por pessoa</li><li>Colaboração entre famílias</li></ul><a href="#business" class="btn">Explorar Business <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></article>
 </div></section>
+<section class="wrap pad grid" id="convite">
+<div><h2>Entre na <em>lista de espera.</em></h2><p>Vamos avisar por e-mail quando houver uma vaga no beta.</p></div>
+<form id="inviteForm">
+<label>Quero usar a Unyo<select name="kind"><option value="personal">Para mim</option><option value="business">Na minha empresa</option></select></label>
+<label>Seu e-mail<input required type="email" name="email" autocomplete="email" placeholder="voce@exemplo.com" maxlength="254"></label>
+<small>Usaremos seu e-mail para o convite. <a href="app/privacidade.html">Privacidade</a></small>
+<button class="btn" type="submit">Pedir convite</button><div role="status" id="inviteStatus"></div></form></section>
 <section class="wrap pad grid" id="duvidas"><h2>Ficou com<br><em>dúvidas?</em></h2><div>
-<details open><summary>Já posso usar a Unyo?</summary><p>Você pode <a href="app/">abrir o app</a> no navegador e explorar com exemplos. Contas estão em beta fechado, por convite. As respostas ainda são simuladas, e a versão completa e as assinaturas estão em desenvolvimento.</p></details>
+<details open><summary>Já posso usar a Unyo?</summary><p>Você pode <a href="app/">abrir o app</a> no navegador e explorar com exemplos. Contas estão em beta fechado, por convite. Visitantes podem usar os exemplos locais. O beta com conta inclui conversas com IA, sujeitas a limite diário.</p></details>
 <details><summary>Como funcionam as vozes?</summary><p>Cada agente tem uma voz própria. Na seção Assistentes, escolha um personagem e toque em Ouvir voz. O ditado no app depende do navegador e da permissão para o microfone.</p></details>
 <details><summary>Onde ficam os meus dados?</summary><p>Sem conta, tudo fica só neste navegador. Com conta, seus dados ficam em servidores em São Paulo, e só você acessa. Em Meu perfil você exporta ou exclui tudo. Veja a <a href="app/privacidade.html">política de privacidade</a>. A demonstração desta página guarda as escolhas só até você recarregar.</p></details>
-<details><summary>Quanto custa a assinatura?</summary><p>Os preços ainda não foram definidos. Na aba Equipe, escolha a Zuri para testar a demonstração sem cobrança.</p></details>
+<details><summary>Quanto custa a assinatura?</summary><p>Os preços são provisórios. O plano básico é gratuito, o Premium custa R$ 19,90 por mês e o Business está previsto por R$ 39,90 por pessoa ao mês. Na aba Equipe, escolha a Zuri para testar a demonstração sem cobrança.</p></details>
 <details><summary>O Business já conecta funcionários?</summary><p>O filme mostra o conceito em desenvolvimento. O protótipo atual é individual e não compartilha conversas entre pessoas.</p></details>
 </div></section>
 </main>
 <footer><div class="wrap"><a class="logo" href="#inicio"><img src="app/logo.svg" alt="Unyo"></a><a href="unyo/">Filmes <svg class="dir" aria-hidden="true" style="transform:rotate(-45deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a><a href="app/privacidade.html">Privacidade</a><a href="unyo/instagram/Unyo-Instagram.zip" download>Kit de imprensa <svg class="dir" aria-hidden="true" style="transform:rotate(90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a><a href="#inicio">Topo <svg class="dir" aria-hidden="true" style="transform:rotate(-90deg)" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></a></div></footer>
 <dialog><button id="close" aria-label="Fechar vídeo">×</button><video controls playsinline></video><div id="status" role="status"></div></dialog>
-<script src="site.js"></script>
+<script src="app/config.js"></script><script src="site.js"></script>
 </body></html>

@@ -10,21 +10,16 @@
   }
   return {cost,remaining:p.limit-cost,shares}
  }
- const summary=()=>plans().length?plans().length+' roteiros · passeios e custos':'Passeios, roteiros e gastos em grupo'
+ const summary=()=>plans().length?plans().length+(plans().length===1?' grupo':' grupos')+' · passeios e custos':'Passeios, roteiros e gastos em grupo'
  function planCard(p,i,tab){
   const {cost,remaining,shares}=totals(p)
   const a=stops(p)
+  if(p.standalone)return ''
   let body=banner(fmt(p.date,{dateStyle:'medium'}),money(cost),remaining>=0?'Restam '+money(remaining)+' no orçamento':'Acima do orçamento em '+money(-remaining))+
    meter(p.limit?100*cost/p.limit:cost?100:0)
   if(tab===0)body+=line('Orçamento total de '+money(p.limit)+' · '+p.people+(p.people===1?' pessoa':' pessoas'))+buttons(link('addStop',i,'Adicionar parada'),link('section',1,'Ver roteiro','soft'))
   if(tab===1)body+=buttons(link('addStop',i,'Nova parada'),link('section',2,'Ver divisão','soft'))+
-    (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,short(x.date)+' · '+x.time+' · '+money(x.cost),icon(x.done?'circle':'edit',17))+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
-  if(tab===2){
-   body+=stats(['Pessoas',p.people],['Minha parte',money(shares[0])])
-   body+=line('Divisão igual por parada. Quando sobram centavos, as primeiras pessoas pagam um centavo a mais.')+
-    '<details><summary>Ver divisão completa</summary>'+shares.map((n,j)=>line((j?'Pessoa '+(j+1):'Você')+' · '+money(n))).join('')+'</details>'+
-    line('Adicione sua parte como previsão ao criar cada parada. Pagamentos ficam nas contas do Nico.')+buttons(link('section',3,'Registrar gastos'))+Desk.launch(1)
-  }
+    (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,short(x.date)+' · '+x.time+' · '+money(x.cost),icon(x.done?'circle':'edit',17))+(x.place?'<a class="mapLink" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.place)+'" target="_blank" rel="noopener noreferrer">'+esc(x.place)+' · Abrir no Maps</a>':'')+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
   return panel(esc(p.name),body,link('trip',i,'Editar','soft'))
  }
  const ideas=[
@@ -34,7 +29,8 @@
  ]
  const scene=()=>'<div class="tripScene"><small>Com Sol</small><strong>Tempo pra você.</strong>'+face(5,84)+'<svg class="sea" viewBox="0 0 350 47" preserveAspectRatio="none"><path fill="#62cfff" d="M0 10 Q45 -7 90 10T180 10T270 10T360 10V50H0Z"/><path fill="#3269e9" d="M0 25 Q45 9 90 25T180 25T270 25T360 25V50H0Z"/></svg></div>'
  function page(tab){
-  const intro=tab===0?panel('Planejar com Sol',scene()+buttons(link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):
+  const prefs=state.profile?.leisure||{}
+  const intro=tab===0?panel('Planejar com Sol',scene()+line([prefs.likes?.join(' · '),prefs.budget?'Orçamento mensal '+money(prefs.budget*100):''].filter(Boolean).join(' · '))+buttons(link('splitQuick','','Dividir conta','soft'),link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):
    tab===1?panel('Itinerário',line('Cada parada aparece na agenda. Toque no nome para editar os horários.')+buttons(link('trip',-1,'Novo roteiro'))):
    panel('Divisão de gastos',line('Os custos das paradas são divididos pelas pessoas do passeio. Simule um orçamento sem salvar ou crie um roteiro.')+buttons(link('quickOuting','','Simular'),link('trip',-1,'Novo roteiro','soft')))
   const ideasPanel=panel('Ideias para começar',ideas.map(([title,a,b],i)=>row('tripIdea',i,title,a+' · '+b)).join(''))
@@ -61,7 +57,7 @@
    const limit=amountOf(d.limit)
    if(!limit&&!/^0([,.]00?)?$/.test(d.limit))return note('Confira o orçamento.')
    if(current&&stops(current).some(t=>t.date<d.date))return note('Há paradas anteriores ao início escolhido.')
-   const x={name:d.name,date:d.date,people:+d.people,limit}
+   const x={sample:false,name:d.name,date:d.date,people:+d.people,limit}
    change(()=>{if(current)Object.assign(current,x);else (state.outings??=[]).push({...x,id:crypto.randomUUID()})})
   },current?link('removeTrip',v,'Excluir roteiro','danger'):'')
  })
@@ -74,19 +70,19 @@
  on('addStop',v=>{
   const p=plans()[v]
   form('Parada em '+esc(p.name),field('Atividade','name','','text','required maxlength="54"')+Desk.dateField('Dia',p.date)+
-   field('Horário','time','','time','required')+moneyField('Custo do grupo','amount',0)+check('budget','Prever minha parte em Finanças')+line('Também reserva 30 minutos na rotina.'),'Adicionar parada',d=>{
+   field('Local','place','','text','maxlength="100" placeholder="Endereço ou estabelecimento"')+field('Horário','time','','time','required')+moneyField('Custo do grupo','amount',0)+check('budget','Prever minha parte em Finanças')+line('Também reserva 30 minutos na rotina.'),'Adicionar parada',d=>{
    const cost=amountOf(d.amount)
    if(!cost&&!/^0([,.]00?)?$/.test(d.amount))return note('Confira o custo.')
    if(d.date<p.date)return note('A data é anterior ao começo do roteiro.')
    if(Desk.modules[2].busy(d.date,d.time))return note('Há outra atividade nesse horário.')
-   const task={name:d.name,cost,trip:p.id,time:d.time,date:d.date,done:false,agent:5}
+   const task={name:d.name,place:d.place,cost,trip:p.id,time:d.time,date:d.date,done:false,agent:5}
    change(()=>{
     state.tasks.push(task)
     if(d.budget&&cost)Desk.attachBill(task,Math.ceil(cost/p.people),'Lazer')
    },'Parada adicionada à rotina')
   })
  })
- Desk.register(5,{tabs:['Passeios','Roteiro','Divisão'],page,summary,plans,totals,
+ Desk.register(5,{tabs:['Passeios','Roteiro'],page,summary,plans,totals,
   query:q=>/quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Monte as paradas do roteiro. Lume verifica os horários e Nico pode prever sua parte.'):null})
 })()
 
@@ -120,17 +116,34 @@
  }
  function page(){
   const info=line('Informe quem pagou cada gasto. O Sol divide igualmente e sugere como acertar. As paradas planejadas e o saldo do Nico ficam separados.')
-  if(!plans().length)return panel('Acertos em grupo',artStat('arrows','Depois do passeio','Quem paga quem?','Registre os gastos e divida os centavos entre amigos.')+buttons(link('trip',-1,'Criar roteiro'))+info)
-  return plans().map((p,i)=>{
+  if(!plans().length)return panel('Acertos em grupo',artStat('arrows','Depois do passeio','Quem paga quem?','Registre os gastos e divida os centavos entre amigos.')+buttons(link('splitQuick','','Dividir conta'),link('trip',-1,'Criar roteiro','soft'))+info)
+  return panel('Divisão e acertos',buttons(link('splitQuick','','Dividir outra conta')))+plans().map((p,i)=>{
    const group=names(p),f=split(p),my=f.balances[0]
+   const plan=Desk.modules[5].totals(p)
+   const message=[p.name,...f.moves.map(m=>group[m.from]+' deve '+money(m.amount)+' a '+group[m.to])].join('\n')
+   const wa=f.moves.length&&!state.hideMoney?'<a class="mapLink" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(message)+'">Compartilhar no WhatsApp</a>':''
    return panel(esc(p.name),artStat('arrows','Gastos do grupo',money(f.total),my?(my<0?'Falta você pagar ':'Você tem a receber ')+money(Math.abs(my)):'Sua parte está em dia')+
     stats(['Você pagou',money(f.paid[0])],['Sua parte',money(f.share[0])])+
     buttons(link('groupCost',i,'Novo gasto'),link('members',i,'Pessoas','soft'))+
     (f.moves.length?'<h3>Quem paga quem</h3>'+f.moves.map((m,j)=>row('settle',i+','+j,group[m.from]+' → '+group[m.to],'Registrar acerto','<b>'+money(m.amount)+'</b>')).join(''):line(records(p).length?'Todos os acertos em dia.':'Insira o primeiro gasto para ver os acertos.'))+
+    wa+(plan.cost?'<details><summary>Divisão das paradas previstas</summary>'+group.map((n,j)=>line(n+' · '+money(plan.shares[j]))).join('')+'</details>':'')+
     '<details><summary>Por pessoa</summary>'+group.map((n,j)=>line(n+' · pagou '+money(f.paid[j])+' · parte '+money(f.share[j]))).join('')+'</details>'+
-    '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?'':' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,link('trip',i,'Editar','soft'))
+    '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?'':' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,p.standalone?link('removeTrip',i,'Excluir','soft'):link('trip',i,'Editar','soft'))
   }).join('')+panel('Outro grupo',buttons(link('trip',-1,'Novo roteiro')))
  }
+ on('splitQuick',()=>{
+  form('Dividir conta',field('Descrição','name','','text','required maxlength="52" placeholder="Jantar"')+
+   moneyField('Total em reais','amount')+field('Participantes, separados por vírgula','people',state.name+', ','text','required maxlength="500"')+line('Coloque seu nome primeiro. No próximo passo, escolha quem pagou.'),'Continuar',d=>{
+    const members=d.people.split(',').map(s=>s.trim()).filter(Boolean),amount=amountOf(d.amount)
+    if(members.length<2||members.length>100||new Set(members.map(Desk.plain)).size!==members.length||members.some(n=>n.length>22))return warn('Informe de 2 a 100 nomes distintos de até 22 caracteres.')
+    if(!amount)return warn('Confira o total da conta.')
+    form('Quem pagou?',option('Pessoa','from',members,0)+line('Divisão igual de '+money(amount)+' entre '+members.length+' pessoas.'),'Confirmar divisão',data=>{
+     const undo=checkpoint(['outings'])
+     ;(state.outings??=[]).push({id:crypto.randomUUID(),standalone:true,name:d.name,limit:amount,date:day(),members,people:members.length,expenses:[{name:d.name,date:day(),amount,from:+data.from}]})
+     if(save()){dlg.close();Desk.select(Desk.modules[5].tool.tab);note('Conta dividida',undo)}
+    })
+  })
+ })
  on('members',i=>{
   const p=plans()[i]
   form('Quem participou?',line('Você é a primeira pessoa do grupo.')+names(p).map((n,j)=>field(j?'Pessoa '+(j+1):'Seu nome','person'+j,n,'text','required maxlength="22"')).join(''),'Salvar nomes',d=>{
@@ -161,7 +174,7 @@
   const [i,j]=v.split(','),p=plans()[i],x=records(p)[j]
   Desk.remove('Excluir registro?',(x.name||'Acerto')+' · '+money(x.amount)+'. Os valores serão recalculados.',()=>p.expenses.splice(+j,1))
  })
- Desk.addTool(5,{label:'Acertos',page,split,match:/quem (deve|paga)|acerto[s]?\b|dividir (a )?conta/,describe:()=>{
+ Desk.addTool(5,{label:'Divisão e acertos',page,split,match:/quem (deve|paga)|acerto[s]?\b|dividir (a )?conta/,describe:()=>{
   const n=plans().reduce((s,p)=>s+split(p).moves.length,0)
   return n?'Há '+n+' acertos pendentes nos seus roteiros. Confira os valores por pessoa.':'Informe quem pagou cada despesa do passeio e eu calculo a divisão.'
  }})

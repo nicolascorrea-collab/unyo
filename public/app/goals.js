@@ -12,6 +12,16 @@ const Goals=(()=>{
   6:[['Dias com o plano em dia',7,'x',1]]}
  const fmtVal=(g,n)=>g.unit==='money'?money(Math.round(n*100)):(Math.round(n*10)/10).toLocaleString('pt-BR')+' '+(g.unit==='x'&&n===1?'vez':UNITS[g.unit])
  const pct=(a,b)=>b>0?Math.min(100,Math.round(a*100/b)):0
+ const counters=['Manual','Tarefas concluídas','Sessões de foco','Dias com hábito']
+ function sync(){
+  for(const g of state.goals||[]){
+   if(!g.auto)continue
+   const valid=d=>d>=g.since&&d<=(g.until||day())&&d<=day()
+   if(g.auto===1)g.current=state.tasks.filter(t=>t.done&&valid(t.date)).length
+   if(g.auto===2)g.current=(state.sessions||[]).filter(t=>valid(t.date)).length
+   if(g.auto===3)g.current=new Set(state.habits.flatMap(h=>h.days.filter(d=>valid(d)&&dueOn(h,d)))).size
+  }
+ }
  const list=i=>(state.goals||[]).filter(g=>g.agent===i)
  function week(){const t=new Date(day()+'T12:00'),start=shift(day(),-((t.getDay()+6)%7));return [start,shift(start,6)]}
  function bar(p,color){return '<div class="gbar"><i style="width:'+p+'%;'+(color?'background:'+color:'')+'"></i></div>'}
@@ -21,7 +31,7 @@ const Goals=(()=>{
   const goals=list(i)
   const tasks=mine.length?'<div class="gtask"><div class="grow"><b>Tarefas da semana</b><span>'+done+' de '+mine.length+'</span></div>'+bar(pct(done,mine.length))+'</div>':''
   const items=goals.map(g=>{const p=pct(g.current,g.target);return '<div class="goal'+(p>=100?' done':'')+'"><button type="button" class="grow gopen" data-act="goal-edit" data-v="'+g.id+'"><b>'+esc(g.name)+'</b><span>'+fmtVal(g,g.current)+' de '+fmtVal(g,g.target)+'</span></button>'+bar(p)+
-   '<div class="gact"><span>'+(p>=100?'Meta concluída!':p+'%'+(g.until?' · até '+fmt(g.until,{day:'numeric',month:'short'}):''))+'</span>'+(p>=100?'':btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip'))+'</div></div>'}).join('')
+   '<div class="gact"><span>'+(p>=100?'Meta concluída!':p+'%'+(g.until?' · até '+fmt(g.until,{day:'numeric',month:'short'}):''))+'</span>'+(g.auto?'<small>'+counters[g.auto]+'</small>':p>=100?'':btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip'))+'</div></div>'}).join('')
   return '<section class="workPanel goals"><div class="workTitle"><h2>Progresso</h2>'+btn('goal-new',i,icon('plus',16)+'Meta','soft')+'</div>'+tasks+(items||'<p class="fine">Crie uma meta e acompanhe a barra encher a cada registro.</p>')+'</section>'
  }
  // Histórico da meta: gráfico do acumulado, previsão de quando termina e desfazer registros.
@@ -45,12 +55,15 @@ const Goals=(()=>{
    '<div class="two">'+field('Objetivo','target',g?.target??'','number','required min="0.1" step="any" inputmode="decimal"')+
    '<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((g?.unit||(i===1?'money':'x'))===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
    '<div class="two">'+field('Cada registro soma','step',g?.step??1,'number','required min="0.1" step="any" inputmode="decimal"')+field('Prazo (opcional)','until',g?.until||'','date',g?'':'min="'+day()+'"')+'</div>'+
-   (g?field('Já feito','current',g.current,'number','min="0" step="any" inputmode="decimal"'):'')+
+   Desk.option('Como contar','auto',counters,g?.auto||0)+'<p class="fine">A contagem automática considera a rotina toda a partir de hoje. Cada dia com um ou mais hábitos concluídos vale uma vez.</p>'+
+   (g&&!g.auto?field('Já feito','current',g.current,'number','min="0" step="any" inputmode="decimal"'):'')+
    (i===1?'<p class="fine">Metas de dinheiro acompanham quanto você guardou. Elas não mexem no seu saldo.</p>':'')+submit(g?'Salvar':'Criar meta')+'</form>'+(g?'<div class="ghist">'+history(g)+'</div>'+btn('goal-del',g.id,'Excluir meta','danger'):''),d=>{
+   const undo=checkpoint(['goals'])
    const n=v=>Math.max(0,+String(v).replace(',','.')||0)
-   if(g){Object.assign(g,{name:d.name.trim(),target:n(d.target),unit:d.unit,step:n(d.step)||1,until:d.until||null,current:n(d.current)})}
-   else (state.goals??=[]).push({id:Date.now().toString(36),agent:i,name:d.name.trim(),target:n(d.target),unit:d.unit,step:n(d.step)||1,until:d.until||null,current:0,log:[]})
-   if(save()){dlg.close();render(false);note(g?'Meta salva':'Meta criada')}
+   const mode={auto:+d.auto,since:g?.auto===+d.auto?g.since:day(),unit:+d.auto?'x':d.unit}
+   if(g){Object.assign(g,{sample:false,name:d.name.trim(),target:n(d.target),...mode,step:n(d.step)||1,until:d.until||null,current:n(d.current??g.current)})}
+   else (state.goals??=[]).push({id:Date.now().toString(36),agent:i,name:d.name.trim(),target:n(d.target),...mode,step:n(d.step)||1,until:d.until||null,current:0,log:[]})
+   if(save()){dlg.close();render(false);note(g?'Meta salva':'Meta criada',undo)}
   })
   dlg.dataset.agent=i
  }
@@ -72,5 +85,5 @@ const Goals=(()=>{
    case 'goal-preset':{const [i,k]=v.split(':').map(Number),[n,t,u,s]=PRESETS[i][k],f=$('#inside form');f.name.value=n;f.target.value=t;f.unit.value=u;f.step.value=s;break}
   }
  })
- return {panel}
+ return {panel,sync}
 })()

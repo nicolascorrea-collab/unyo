@@ -46,8 +46,8 @@ const Setup=(()=>{
   4:()=>{const s=P().study||{}
    return ['Oi, eu sou a Pipa',intro(4,'O que você está estudando agora? Eu monto revisões curtas a partir disso.')+'<form>'+
     field('Matéria ou assunto','subject',s.subject||'','text','maxlength="60"')+num('Minutos por dia','minutes',s.minutes??25,'min="5" max="240" step="5"')+
-    field('Prova ou meta (opcional)','goal',s.goal||'','text','maxlength="60" placeholder="Ex.: ENEM, inglês para viagem"')+submit('Salvar')+'</form>'+later(4),d=>{
-     P().study={subject:d.subject.trim(),minutes:+d.minutes||25,goal:d.goal.trim()};done(4,'Bora estudar um pouco por dia')}]},
+    field('Prova ou meta (opcional)','goal',s.goal||'','text','maxlength="60" placeholder="Ex.: ENEM, inglês para viagem"')+field('Data da prova (opcional)','exam',s.exam||'','date')+submit('Salvar')+'</form>'+later(4),d=>{
+     P().study={exam:d.exam,subject:d.subject.trim(),minutes:+d.minutes||25,goal:d.goal.trim()};done(4,'Bora estudar um pouco por dia');if(d.exam>day())study()}]},
   5:()=>{const l=P().leisure||{}
    const likes=['Música','Natureza','Filmes e séries','Comer fora','Esporte','Leitura','Viagens','Jogos']
    return ['Oi, eu sou o Sol',intro(5,'Quero achar espaço para aquilo de que você gosta, cabendo no seu bolso.')+'<form>'+
@@ -56,9 +56,16 @@ const Setup=(()=>{
      P().leisure={budget:d.budget===''?null:+String(d.budget).replace(',','.'),likes:likes.filter(x=>d['like_'+x])};done(5,'Vou trazer ideias que combinam com você')}]}
  }
  function done(i,msg){(state.setup??={})[keys[i]]=true;if(save()){dlg.close();render(false);note(msg)}}
- function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn);dlg.classList.add('tour');const key=keys[i];dlg.addEventListener('close',()=>{if(!dlg.open&&!state.setup?.[key]){(state.setup??={})[key]=true;save()}},{once:true})}
+ function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn);dlg.classList.add('tour');dlg.dataset.tour=keys[i]}
+ function dismiss(){
+  const key=dlg.dataset.tour
+  if(!key||!dlg.classList.contains('tour'))return
+  delete dlg.dataset.tour
+  if(!state.setup?.[key]){(state.setup??={})[key]=true;save()}
+ }
+ dlg.addEventListener('close',()=>{if(!dlg.open)dismiss()})
  // Chamado ao abrir a página de um agente.
  function maybe(i){if(forms[i]&&!state.setup?.[keys[i]]&&!state.seed)setTimeout(()=>{if(!dlg.open&&Desk.index===i&&view===1&&!state.setup?.[keys[i]])run(i)},350)}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="setup-later"]');if(!b)return;(state.setup??={})[keys[+b.dataset.v]]=true;save();dlg.close()})
- return {run,maybe,waterGoal,liters}
+ return {run,dismiss,maybe,waterGoal,liters}
 })()

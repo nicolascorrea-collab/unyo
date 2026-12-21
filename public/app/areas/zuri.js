@@ -5,16 +5,18 @@
  const active=()=>deals().filter(x=>x.stage<3)
  const total=a=>a.reduce((n,x)=>n+x.amount,0)
  function summary(){return active().length?active().length+' oportunidades em andamento':'Vendas, clientes e ponto de equilíbrio'}
- const dealRow=x=>row('deal',deals().indexOf(x),x.name,steps[x.stage]+(x.next?' · '+short(x.next):''),'<b>'+money(x.amount)+'</b>')
+ const dealRow=x=>row('deal',deals().indexOf(x),(x.next&&x.next<day()?'Atrasado · ':'')+x.name,steps[x.stage]+(x.next?' · '+short(x.next):''),'<b>'+money(x.amount)+'</b>')
  function page(tab){
   const a=active(),won=deals().filter(x=>x.stage===3),closed=deals().length-a.length
-  if(tab===1)return panel('Próximos contatos',a.slice().sort((x,y)=>x.next.localeCompare(y.next)).map(dealRow).join('')||line('Crie uma oportunidade para planejar o próximo contato.'),link('deal',-1,'Nova','soft'))+
+  const late=a.filter(x=>x.next&&x.next<day()),business=state.profile?.business||{}
+  const follow=late.length?'<div class="lateTasks">'+panel('Retornos atrasados',late.map(dealRow).join(''))+'</div>':''
+  if(tab===1)return follow+panel('Próximos contatos',a.filter(x=>!late.includes(x)).sort((x,y)=>x.next.localeCompare(y.next)).map(dealRow).join('')||line('Crie uma oportunidade para planejar o próximo contato.'),link('deal',-1,'Nova','soft'))+
     panel('Encerradas',deals().filter(x=>x.stage>=3).map(dealRow).join('')||line('Nenhuma venda encerrada.'))
   if(tab===2)return panel('Resultado',banner('Vendas ganhas',money(total(won)),'Total acumulado · separado do saldo pessoal')+
     stats(['Ganhas',won.length],['Perdidas',closed-won.length],['Conversão',closed?Math.round(100*won.length/closed)+'%':'—'])+
     line('Conversão considera apenas oportunidades encerradas.'))+
     panel('Ponto de equilíbrio',line('Compare o preço, o custo de cada unidade e os custos fixos mensais.')+buttons(link('breakEven','','Calcular')))
-  return panel('Funil de vendas',banner('Em aberto',money(total(a)),'Valor potencial das propostas e contatos')+
+  return follow+panel('Funil de vendas',line([business.name,business.offer,business.client].filter(Boolean).join(' · '))+banner('Em aberto',money(total(a)),'Valor potencial das propostas e contatos')+
    '<div class="pipeline">'+steps.slice(0,3).map((s,j)=>{
     const items=a.filter(x=>x.stage===j)
     return '<div style="width:'+(100-12*j)+'%"><b>'+s+' · '+items.length+'</b><span>'+money(total(items))+'</span></div>'
@@ -28,6 +30,8 @@
    return modal('Venda recebida',Desk.value(money(old.amount),old.name)+line('Para alterar esta venda, primeiro desfaça o recebimento no caixa.')+link('receivedSale',v,'Ver recebimento','wide primary'))
   }
   form('Oportunidade',field('Cliente ou projeto','name',old?.name||'','text','required maxlength="45"')+moneyField('Valor da venda','amount',old?.amount)+
+   field('WhatsApp com DDD','phone',old?.phone||'','tel','maxlength="21" placeholder="(11) 99999-9999"')+
+   '<label>Notas<textarea name="notes" rows="3" maxlength="600">'+esc(old?.notes||'')+'</textarea></label>'+
    Desk.option('Etapa','stage',steps,old?.stage||0)+
    '<div id="followFields">'+Desk.dateField('Próximo contato',old?.next||day())+field('Hora opcional','time',old?.time||'','time')+
    line('Aparece na rotina enquanto o negócio estiver aberto. Nenhum contato será enviado.')+'</div>','Salvar',d=>{
@@ -35,13 +39,16 @@
    if(!amount)return note('Confira o valor da venda.')
    const id=old?.id||crypto.randomUUID(),task=state.tasks.find(t=>t.deal===id)
    if(stage<3&&Desk.modules[2].busy(d.date,d.time,30,task))return note('Escolha um horário livre na rotina.')
-   const x={id,name:d.name,amount,stage,next:stage<3?d.date:'',time:stage<3?d.time:''}
+   let phone=d.phone.replace(/\D/g,'')
+   if(phone&&!d.phone.startsWith('+')&&[10,11].includes(phone.length))phone='55'+phone
+   if(d.phone&&!/^\d{10,15}$/.test(phone))return warn('Confira o número e o DDD.')
+   const x={id,sample:false,name:d.name,phone,notes:d.notes,amount,stage,next:stage<3?d.date:'',time:stage<3?d.time:''}
    change(()=>{
     if(old)Object.assign(old,x);else (state.deals??=[]).push(x)
     if(task)state.tasks.splice(state.tasks.indexOf(task),1)
     if(stage<3)state.tasks.push({name:'Retorno · '+d.name,date:d.date,time:d.time,done:false,agent:3,deal:id})
    },'Oportunidade atualizada')
-  },old?link('removeDeal',v,'Excluir oportunidade','danger'):'')
+  },(old?.phone?'<a class="mapLink" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+encodeURIComponent(old.phone)+'">Abrir WhatsApp</a>':'')+(old?link('removeDeal',v,'Excluir oportunidade','danger'):''))
   const select=$('[name=stage]')
   select.onchange=()=>{$('#followFields').hidden=Number(select.value)>=3}
   select.onchange()
@@ -77,20 +84,21 @@
     line('Para uma venda do funil, registre o recebimento aqui uma única vez.'),link('section',0,'Funil','soft'))+
    '<div class="widePanel">'+panel('Movimentações',a.map(x=>row('cashDetail',entries().indexOf(x),x.name,short(x.date)+' · '+x.category,'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum movimento registrado neste mês.'))+'</div>'
  }
- function register(sign,deal){
+ function register(sign,deal,old){
   const categories=sign===1?['Vendas','Serviços','Aporte','Outras entradas']:['Fornecedores','Pessoal','Marketing','Impostos','Operação','Outras saídas']
-  const title=deal?'Receber venda':sign===1?'Nova entrada':'Nova saída'
-  form(title,(deal?Desk.value(money(deal.amount),deal.name):field('Descrição','name','','text','required maxlength="64"')+moneyField('Valor em reais','amount')+option('Categoria','category',categories,0))+
-   field('Data do movimento','date',day(),'date','required min="1900-01-01" max="'+day()+'"')+
+  const title=old?'Editar movimentação':deal?'Receber venda':sign===1?'Nova entrada':'Nova saída'
+  form(title,(deal?Desk.value(money(deal.amount),deal.name):field('Descrição','name',old?.name||'','text','required maxlength="64"')+moneyField('Valor em reais','amount',old?Math.abs(old.amount):null)+option('Categoria','category',categories,Math.max(0,categories.indexOf(old?.category))))+
+   field('Data do movimento','date',old?.date||day(),'date','required min="1900-01-01" max="'+day()+'"')+
    line(deal?'Confirme apenas se o valor integral já entrou no caixa.':'Para uma venda do funil, use Vendas a receber.'),'Registrar',d=>{
-   if(deal&&!pending().includes(deal))return note('Esta venda já foi recebida.')
+   if(deal&&!old&&!pending().includes(deal))return note('Esta venda já foi recebida.')
    const amount=deal?deal.amount:amountOf(d.amount)
    if(!amount)return note('Confira o valor.')
    change(()=>{
     date=d.date
-    ;(state.cashbook??=[]).push({date:d.date,amount:sign*amount,deal:deal?.id,name:deal?.name||d.name,category:deal?'Venda do funil':categories[d.category]})
+    const data={date:d.date,amount:sign*amount,deal:deal?.id,name:deal?.name||d.name,category:deal?'Venda do funil':categories[d.category]}
+    if(old)Object.assign(old,data);else (state.cashbook??=[]).push(data)
    },'Caixa atualizado')
-  })
+  },old?link('dropCash',entries().indexOf(old),'Excluir movimentação','danger'):'')
  }
  on('receivedSale',v=>{
   const item=entries().find(x=>x.deal===state.deals[v].id)
@@ -98,7 +106,8 @@
  })
  on('cashEntry',v=>register(+v))
  on('receipt',v=>register(1,state.deals[v]))
- on('cashDetail',v=>{
+ on('cashDetail',v=>{const x=entries()[v];register(Math.sign(x.amount),state.deals?.find(t=>t.id===x.deal),x)})
+ on('dropCash',v=>{
   const x=entries()[v]
   Desk.remove('Excluir movimentação?',x.name+' · '+money(x.amount)+(x.deal?'. A venda voltará para a lista de valores a receber.':''),()=>entries().splice(+v,1))
  })

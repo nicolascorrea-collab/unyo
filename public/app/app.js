@@ -39,13 +39,19 @@ function seed(){
  s.tasks=['Revisar prioridades','Responder e-mails','Reunião de projeto','Praticar inglês','Caminhar no parque'].map((name,i)=>({name,date,time:['08:00','09:30','11:00','15:00','18:00'][i],agent:[2,2,2,4,0][i],done:i<2}))
  s.habits=['Beber água','Ler 10 páginas','Meditar','Dormir cedo'].map((name,i)=>({name,days:[2,3,1,4,2,4,3].flatMap((v,k)=>i<v?[shift(date,k-6)]:[])}))
  s.money=[320000,-42300,54000,-67000,88000,-50000,11000].map((amount,k)=>({name:['Salário','Mercado','Projeto','Aluguel','Freelance','Cartão','Reembolso'][k],date:shift(date,k-6),amount}))
+ s.diary={[date]:{sleep:7.25,water:1250,mood:3,move:25,sample:true}}
+ s.goals=[{id:'demo-reserva',name:'Reserva de emergência',agent:1,target:3000,current:1200,step:100,unit:'money',sample:true}]
+ s.outings=[{id:'demo-passeio',name:'Sábado no parque',date:shift(date,2),limit:15000,people:3,members:[s.name,'Ana','Bia'],sample:true}]
+ s.tasks.push({name:'Piquenique',date:shift(date,2),agent:5,time:'10:00',place:'Parque Ibirapuera',cost:7500,trip:'demo-passeio',done:false})
+ s.deals=[{id:'demo-negocio',name:'Projeto de identidade visual',amount:250000,stage:1,next:shift(date,1),time:'14:30',sample:true}]
+ s.tasks.push({name:'Retorno · Projeto de identidade visual',agent:3,time:'14:30',date:shift(date,1),deal:'demo-negocio',done:false})
  for(const x of [...s.tasks,...s.habits,...s.money])x.sample=true
  return s
 }
 let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
 // Cada conversa guarda as últimas 300 mensagens; as mais antigas saem para o salvamento continuar leve.
 function trimLogs(){for(const k in state.logs||{}){const l=state.logs[k];if(Array.isArray(l)&&l.length>300)l.splice(0,l.length-300)}}
-function save(){trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
+function save(){Goals.sync();trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
 function note(msg,undo=null,status="info"){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
  // Aviso no topo: ícone de ok, ou de atenção quando algo não deu certo.
  const bad=status==='error'
@@ -153,6 +159,7 @@ function team(logs=false){
  }).join('')+'</div></section>'
 }
 function render(motion=true){
+ Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
@@ -160,14 +167,17 @@ function render(motion=true){
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
 function modal(title,html,submit){
+ delete dlg.dataset.tour
+ const backToProfile=dlg.open&&(dlg.classList.contains('profileSheet')||dlg.hasAttribute('data-from-profile'))&&title!=='Meu perfil'
+ dlg.toggleAttribute('data-from-profile',backToProfile)
  play.pause();talk=-1;summaryDay=null;dlg.className=''
  $('#inside').onchange=null
- $('#inside').innerHTML='<div class="between top"><h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
+ $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
  dlg.setAttribute('aria-labelledby','title')
  if(!dlg.open)dlg.showModal()
  // O teclado só abre quando a pessoa toca num campo.
@@ -185,7 +195,7 @@ function modal(title,html,submit){
   }
   if(data.name!==undefined&&!data.name.trim()){e.target.elements.name.focus();return}submit(data)}
 }
-dlg.onclose=()=>{if(!dlg.open){play.pause();window.speechSynthesis?.cancel();talk=-1;summaryDay=null;document.body.append($('#toast'));rollover()}}
+dlg.onclose=()=>{if(!dlg.open){dlg.removeAttribute('data-from-profile');play.pause();window.speechSynthesis?.cancel();talk=-1;summaryDay=null;document.body.append($('#toast'));rollover()}}
 dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}}
 function pickerText(type,value){
  if(type==='time')return value||'Selecionar horário'
@@ -248,7 +258,7 @@ function edit(kind,id,message,fromDay){
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64"'+(h?' placeholder="Ex.: Caminhar, ler, beber água"':''))+
  (h?habitFields(initial):'')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="20"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="20"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
  if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')
@@ -274,6 +284,12 @@ function edit(kind,id,message,fromDay){
   if(x.time&&x.duration&&+x.time.slice(0,2)*60+ +x.time.slice(3)+x.duration>1440)return note('O bloco precisa terminar no mesmo dia.')
   if(x.trip&&x.date<state.outings.find(p=>p.id===x.trip)?.date)return note('A parada não pode vir antes do roteiro.')
   if(x.time&&x.duration&&Desk.modules[2].busy(x.date,x.time,x.duration,obj)&&(!obj||x.time!==obj.time||x.date!==obj.date||x.duration!==obj.duration))return note('Já existe uma tarefa neste horário.')
+  if(x.trip){
+   if(numberBR(d.cost)==null)return warn('Confira o custo.')
+   x.cost=amountOf(d.cost)
+   const forecast=state.bills?.find(b=>b.id===x.forecast)
+   if(forecast&&!state.money.some(y=>y.ref?.startsWith(x.forecast+':')))forecast.amount=Math.ceil(x.cost/state.outings.find(p=>p.id===x.trip).people)
+  }
   Desk.syncLink(x)
  }
  if(!h)date=x.date
@@ -482,6 +498,7 @@ function toggleRoutine(kind,index,d){
  const undo=checkpoint([task?'tasks':'habits']),oldTasks=state.tasks.slice()
  const prop=task?'done':'days',before=item[prop]
  const done=task?!before:!before.includes(d)
+ item.sample=false
  item[prop]=task?done:done?[...before,d]:before.filter(s=>s!==d)
  if(!task&&item.progress)delete item.progress[d]
  if(task&&done)spawnNext(item)
@@ -509,7 +526,7 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
- modal(face(i,34)+names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+prompts[i].map((s,j)=>btn('ask',j,s)).join('')+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(face(i,34)+names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
@@ -521,8 +538,13 @@ function scrollReplies(area){
 }
 function messages(){
  const log=state.logs[talk]||[],area=$('.history')
- area.innerHTML='<div class="bubble">'+greetings[talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan">'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
+ area.innerHTML='<div class="bubble">'+greetings[talk]+' '+['Experimente “dormi 7h15”.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan">'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
  const last=log.at(-1)
+ const chips=$('.chips')
+ for(const b of chips.querySelectorAll('[data-act="ask"]'))b.remove()
+ const seen=new Set(log.slice(-8).filter(m=>m.agent===-1).map(m=>m.text))
+ const choices=prompts[talk].map((s,j)=>({s,j})).filter(o=>!seen.has(o.s))
+ for(const o of choices.slice(0,4-chips.children.length))chips.insertAdjacentHTML('beforeend',btn('ask',o.j,esc(o.s)))
  $('#suggest').innerHTML=last?.flow?Flow.chips(last.flow):last?.login?btn('access','login',icon('team')+'Entrar para conversar com a IA','primary wide'):last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?'':last?.plan?btn('flow-start',0,icon('team',17)+'Montar o plano com a equipe','primary wide'):last?.suggestTask?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }
@@ -551,14 +573,16 @@ function send(s){
  // Pedido que as regras do app não reconhecem: com conta, a IA responde; sem conta, a mensagem de sempre.
  if(!known&&user&&typeof askAI==='function')return aiReply(text,log,Voice.spoken)
  const replies=known||(user?Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.'):[{agent:talk,login:true,ts:Date.now(),text:'Para eu responder qualquer pergunta, como “o que fazer amanhã”, entre na sua conta. Sem conta, eu só entendo os atalhos desta conversa.'}])
- log.push({agent:-1,text,ts:Date.now()},...replies)
+ const privateEntry=replies.some(m=>m.draft||m.visit||m.goal||m.workspace!=null||m.tool!=null)
+ if(privateEntry)for(const m of replies)m.private=true
+ log.push({agent:-1,text,ts:Date.now(),private:privateEntry},...replies)
  save();messages();$('.compose input').value=''
  if(Voice.spoken)Voice.say(replies)
  ;[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.30)+'s';b.classList.add('reply')})
  $('.stage').classList.add('hop');setTimeout(()=>$('.stage')?.classList.remove('hop'),700)
 }
 async function aiReply(text,log,voice=false){
- const agent=talk,history=log.filter(m=>!m.private).slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
+ const agent=talk,history=log.filter((m,i)=>!m.private&&!m.draft&&!m.saved&&!m.local&&!log[i+1]?.draft&&!log[i+1]?.saved).slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
  const question={agent:-1,text,ts:Date.now()};log.push(question);save();messages();$('.compose input').value=''
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,40)+names[agent]+'</b><span>Pensando…</span></div>');area.scrollTop=area.scrollHeight
  let replies
@@ -701,13 +725,14 @@ function profile(){
  const group=(title,rows)=>'<section class="pgroup"><h3>'+title+'</h3><div>'+rows+'</div></section>'
  modal('Meu perfil','<div class="phead"><label class="pavatar" aria-label="Trocar foto">'+(state.avatar?'<img src="'+state.avatar+'" alt="">':'<span>'+esc(state.name.slice(0,2).toUpperCase())+'</span>')+'<i>'+icon('edit',14)+'</i><input type="file" accept="image/*" id="avatarFile" hidden></label>'+
   '<div><b>'+esc(state.name)+'</b><small>'+(user?esc(user.email):'Modo visitante')+'</small><em class="pplan">'+plan.name+'</em></div></div>'+
-  group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
+  group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('plans',0,icon('credit',18),'Plano',plan.name))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+
    '<label class="prow"><span class="pic">'+icon('moon',18)+'</span><span class="plabel">Tema escuro</span><input type="checkbox" class="switch" data-pref="dark" '+(state.dark?'checked':'')+'></label>'+row('opening',0,icon('spark',18),'Rever abertura')+row('install',0,icon('download',18),'Instalar Unyo'))+
+  group('Suporte',row('help',0,icon('book',18),'Ajuda','Versão 0.55')+row('feedback',0,icon('chat',18),'Enviar sugestão'))+
   group('Privacidade e dados',row('export',0,icon('download',18),'Exportar meus dados')+'<a class="prow" href="privacidade.html" target="_blank" rel="noopener"><span class="pic">'+icon('book',18)+'</span><span class="plabel">Política de privacidade</span>'+icon('right',16)+'</a>'+
    (state.seed?row('examples',0,icon('trash',18),'Remover dados de exemplo'):'')+(user?row('erase',0,icon('trash',18),'Excluir minha conta'):row('reset',0,icon('trash',18),'Apagar dados locais')))+
   (user?btn('logout',0,'Sair da conta','wide link'):''))
@@ -789,7 +814,7 @@ document.addEventListener('click',e=>{
  const act=b.dataset.act,v=b.dataset.v,i=Number(v)
  switch(act){
  case 'access':access(v);break
- case 'guest':sessionStorage.guest='1';dlg.close();break
+ case 'guest':sessionStorage.guest='1';dlg.close();render(false);break
  case 'logout':signOut();break
  case 'export':exportData();break
  case 'erase':deleteAccount();break
@@ -806,7 +831,7 @@ document.addEventListener('click',e=>{
  case 'removeBill':state.bills.splice(i,1);save();finance();break
  case 'finance':finance();break
  case 'health':Desk.open(0);break
- case 'close':dlg.close();break
+ case 'close':Setup.dismiss();dlg.close();break
  case 'go':date=day();go(i);break
  case 'back':Back.go();break
  case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}
@@ -817,6 +842,13 @@ document.addEventListener('click',e=>{
  case 'calNew':calendarLink(true);note('Link novo gerado. Assine de novo no calendário.');break
  case 'calCopy':navigator.clipboard?.writeText($('#inside').dataset.cal).then(()=>note('Link copiado'),()=>note('Não foi possível copiar.'));break
  case 'profile':profile();break
+ case 'showPass':{
+  const input=$('[name=password]');input.type=input.type==='text'?'password':'text'
+  b.innerHTML=eyeMarkup(input.type==='password')+' senha';break}
+ case 'password':newPassword();break
+ case 'emailChange':changeEmail();break
+ case 'help':helpPage();break
+ case 'feedback':feedback();break
  case 'install':installApp();break
  case 'memory':memory();break
  case 'flow-start':Flow.start();break
@@ -831,7 +863,7 @@ document.addEventListener('click',e=>{
  case 'plans':Checkout.plans();break
  case 'mic':Voice.listen(b);break
  case 'forget':Motion.forget(i);break
- case 'opening':Motion.opening(true);break
+ case 'opening':Motion.opening();break
  case 'theme':state.dark=!state.dark;save();render(false);break
  case 'pending':Inbox.open();break
  case 'jump':date=v;if(dlg.open)dlg.close();if(view===3)render(false);else go(3);break
@@ -863,7 +895,9 @@ document.addEventListener('click',e=>{
  $('[data-act=pending]').classList.toggle('red',Inbox.unread()>0)
  break}
  case 'examples':modal('Remover exemplos?','<p>Seus lançamentos, tarefas, hábitos e conversas serão mantidos. Os itens de exemplo que você editou também ficam.</p>'+btn('drop',0,'Remover só os exemplos','primary wide'));break
- case 'drop':for(const k of ['money','tasks','habits'])state[k]=state[k].filter(x=>!x.sample);state.seed=false;update('Exemplos removidos');break
+ case 'drop':for(const k of ['money','tasks','habits','goals','deals','outings'])state[k]=(state[k]||[]).filter(x=>!x.sample||x.expenses?.length||x.log?.length||k==='outings'&&state.tasks.some(t=>t.trip===x.id)||k==='deals'&&state.cashbook?.some(y=>y.deal===x.id))
+ for(const [d,x] of Object.entries(state.diary||{}))if(x.sample)delete state.diary[d]
+ state.seed=false;update('Exemplos removidos');break
  case 'reset':modal('Começar do zero?','<p>Isso apaga tarefas, hábitos, lançamentos e conversas deste app, inclusive os que você adicionou.</p>'+btn('clean',0,'Apagar e recomeçar','primary wide'));break
  case 'clean':Library.clearGuest().catch(()=>note('Verifique a biblioteca local.'));state={...fresh(state.name),dark:state.dark,quiet:state.quiet};view=0;date=day();update('Dados apagados');profile();break
  case 'summary':chat(6,date);break

@@ -105,3 +105,17 @@ function menu(open){$('#menu').classList.toggle('open',open);$('#hamb').setAttri
 $('#hamb').onclick=()=>menu(!$('#menu').classList.contains('open'))
 document.addEventListener('click',e=>{if(!e.target.closest('#hamb'))menu(false)})
 document.onkeydown=e=>{if(e.key==='Escape')menu(false)}
+$('#inviteForm').addEventListener('submit',async e=>{
+ e.preventDefault()
+ const form=e.currentTarget,button=form.querySelector('button'),status=$('#inviteStatus')
+ const data=new FormData(form)
+ button.disabled=true;status.textContent='Enviando…'
+ try{
+  const res=await fetch(SUPABASE_URL+'/rest/v1/rpc/unyo_invite_request',{method:'POST',
+   headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({p_email:data.get('email').trim(),p_kind:data.get('kind')}),signal:AbortSignal.timeout(12000)})
+  if(!res.ok)throw new Error()
+  form.reset();status.textContent='Pedido recebido. Vamos avisar quando houver uma vaga.'
+ }catch{status.textContent='Não foi possível confirmar seu pedido. Tente de novo mais tarde.'}
+ finally{button.disabled=false}
+})

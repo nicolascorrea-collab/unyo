@@ -9,7 +9,7 @@ const Tracker=(()=>{
  function hours(bed,wake){let d=wake-bed;if(d<=0)d+=1440;return Math.round(d/60*100)/100}
  const dur=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0')+' min':'')}
  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
- function water(ml){const d=entryOf();d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push([Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
+ function water(ml){const d=entryOf();delete d.sample;d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push([Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
  // Janela da água: escolhe a quantidade, confirma, e dá para desfazer o que foi registrado hoje.
  function waterSheet(pre){
   const d=entryOf(),goal=state.profile?.health?.goal||2000,cup=cup_(),w=d.water||0
@@ -28,7 +28,7 @@ const Tracker=(()=>{
  }
  function undoSip(ts){const d=entryOf(),k=(d.sips||[]).findIndex(s=>s[0]==ts);if(k<0)return;const [,ml]=d.sips.splice(k,1)[0];d.water=Math.max(0,(d.water||0)-ml);if(save()){render(false);waterSheet();note('Apagado: '+ml+' ml')}}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="sip-undo"]');if(b)undoSip(+b.dataset.v)})
- function sleep(h,bed,wake,date=day()){const d=entryOf(date);d.sleep=h;if(bed!=null){d.bed=hm(bed);d.wake=hm(wake)}else{delete d.bed;delete d.wake};return d}
+ function sleep(h,bed,wake,date=day()){const d=entryOf(date);delete d.sample;d.sleep=h;if(bed!=null){d.bed=hm(bed);d.wake=hm(wake)}else{delete d.bed;delete d.wake};return d}
  function move(min){const d=entryOf();d.move=(d.move||0)+min
   // Metas da Vivi em minutos (ex.: caminhar na semana) andam junto.
   for(const g of (state.goals||[]))if(g.agent===0&&g.unit==='min'){g.current=Math.round((g.current+min)*10)/10;(g.log??=[]).push([day(),min])}

@@ -15,7 +15,7 @@ const Home=(()=>{
  const moodFace=i=>{const y=[21,26,32,40,46][i];return '<svg aria-hidden="true" viewBox="0 0 50 50"><circle cx="25" cy="25" r="23" fill="'+['#f49187','#ffb580','#ffda6d','#8dddd4','#49d09a'][i]+'"/><path d="M17 17v4 M33 17v4 M15 31Q25 '+y+' 35 31" stroke="#272531" stroke-width="3.6" stroke-linecap="round" fill="none"/></svg>'}
  // Humor com um toque: grava o dia sem abrir o formulário.
  let pendingMood=null,moodDay
- function setMood(i){const undo=checkpoint(["diary"]);state.diary??={};const d=state.diary[date]??={};d.mood=i;pendingMood=null;if(save()){render(false);note('Humor · '+['Muito mal','Mal','Ok','Bem','Ótimo'][i],undo)}}
+ function setMood(i){const undo=checkpoint(["diary"]);state.diary??={};const d=state.diary[date]??={};delete d.sample;d.mood=i;pendingMood=null;if(save()){render(false);note('Humor · '+['Muito mal','Mal','Ok','Bem','Ótimo'][i],undo)}}
  // Atalhos do topo do Início.
  function quick(){
   const cup=typeof Tracker!=='undefined'?Tracker.cup():250

@@ -168,3 +168,12 @@ h1{font-size:clamp(83px,min(9.5vw,13.2vh),161px)}
 #business{overflow:clip} @media(max-width:720px){.decor{width:100%;left:0}}
 
 .bizmark img.neg{filter:invert(1)}
+:root{scroll-padding-top:105px}
+header.wrap{position:sticky;top:0;z-index:12;background:var(--paper);box-shadow:0 0 0 100vmax var(--paper);clip-path:inset(0 -100vmax -1px)}
+#inviteForm{display:grid;gap:16px;background:#e8e2ff;padding:clamp(18px,4vw,36px);border-radius:28px;width:100%;min-width:0}
+#inviteForm label{display:grid;gap:7px;font-weight:600}
+#inviteForm input,#inviteForm select{font:inherit;font-size:16px;font-weight:400;width:100%;min-width:0;min-height:52px;border-radius:14px;padding:12px;background:#fff;color:var(--ink);border:1px solid #d5cdea}
+#inviteForm small a{text-decoration:underline}
+#inviteStatus:empty{display:none}
+#inviteForm button:disabled{opacity:.7}
+@media(max-width:900px){header.wrap{clip-path:none;box-shadow:none}header.wrap:before{content:"";position:absolute;z-index:-1;inset:0 calc((100% - 100vw)/2);background:var(--paper)}}

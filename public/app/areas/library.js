@@ -1,7 +1,8 @@
 // Keep attachments and their searchable text outside the synced account payload.
 const Library=(()=>{
  const {on,form,row,line,link,change,plain}=Desk
- const owner=()=>user?'account-'+user.id+'-'+user.email:'guest'
+ const owner=()=>user?'account-'+user.id:'guest'
+ const mine=f=>f.owner===owner()||user&&f.owner.startsWith(owner()+'-')
  let database
  function connect(){
   return database??=new Promise((resolve,reject)=>{
@@ -20,7 +21,7 @@ const Library=(()=>{
    t.oncomplete=()=>resolve(request?.result)
   })
  }
- const files=()=>{const key=owner();return store(s=>s.index('owner').getAll(key))}
+ const files=()=>{const key=owner();return store(s=>s.index('owner').getAll(user?IDBKeyRange.bound(key,key+'-\uffff'):key))}
  async function clearGuest(){
   if(!window.indexedDB)return
   await store(s=>{
@@ -48,14 +49,15 @@ const Library=(()=>{
   }finally{await task.destroy()}
  }
  function library(){
-  modal('Minha biblioteca',line('Os arquivos ficam só neste navegador. Salve também uma cópia fora da Unyo. As fontes e os cartões seguem seu perfil.')+
+  modal('Minha biblioteca',line(user?'Pesquise arquivos deste aparelho, da conta e artigos salvos. O texto dos arquivos locais também entra na busca.':'Os arquivos ficam neste navegador. Entre na sua conta para usar a nuvem.')+
+   (user?'<label>Onde guardar<select id="storageMode"><option value="local">Neste aparelho</option><option value="cloud">Na minha conta · PDF e fotos até 10 MB</option></select></label>':'')+
    '<label class="attach">'+icon('plus')+'Guardar arquivo<input type="file" id="material" accept=".pdf,.txt,.md,.docx,.pptx,.png,.jpg,.jpeg"></label>'+
    line('PDF, TXT, MD, DOCX, PPTX, JPG ou PNG · até 12 MB cada')+
    '<div id="uploadStatus" role="status"></div>'+field('Pesquisar na biblioteca','keywords','','search','placeholder="Título, assunto ou trecho"')+
    '<div id="shelf"></div>'+line('Busca no texto de PDFs digitais, TXT e MD, até 100 páginas ou 400 mil caracteres. Outros arquivos e digitalizações são localizados pelo nome.')+
    link('papers','','Buscar artigos','wide soft'))
   const place=$('#shelf'),status=$('#uploadStatus'),input=$('#material'),filter=$('[name=keywords]')
-  let docs=[]
+  let docs=[],cloud=[]
   function show(){
    const q=plain(filter.value)
    const articles=(state.sources||[]).map((r,i)=>plain(r.title+' '+r.credit).includes(q)?row('source',i,r.title,r.credit):'').join('')
@@ -65,11 +67,16 @@ const Library=(()=>{
     const hint=q&&pos>=0?'…'+f.body.slice(Math.max(0,pos-35),pos+80)+'…':Math.ceil(f.file.size/1024)+' KB · Neste aparelho'
     return row('document',f.id,f.name,hint)
    }).join('')
-   place.innerHTML=matches+articles||line(q?'Nenhum material encontrado.':'Adicione um material ou salve uma fonte para começar.')
+   const online=cloud.filter(f=>plain(Files.label(f.name)).includes(q)).map(f=>Files.rowHTML(4,f)).join('')
+   place.innerHTML=matches+articles+(online?'<h3>Na minha conta</h3>'+online:'')||line(q?'Nenhum material encontrado.':'Adicione um material ou salve uma fonte para começar.')
   }
   async function refresh(){
    try{docs=await files()}catch{status.textContent='Armazenamento indisponível neste navegador.'}
    show()
+   if(user){
+    try{cloud=await Files.list(4,true);if(place.isConnected)show()}
+    catch{status.textContent='Não consegui carregar os arquivos da conta. A busca local continua disponível.'}
+   }
   }
   filter.oninput=show
   input.onchange=async()=>{
@@ -80,12 +87,18 @@ const Library=(()=>{
    }
    input.disabled=true;status.textContent='Preparando arquivo…'
    try{
+    if($('#storageMode')?.value==='cloud'){
+     if(!/\.(pdf|png|jpe?g)$/i.test(file.name)||file.size>10485760){status.textContent='Na conta, escolha um PDF, PNG ou JPG de até 10 MB.';return}
+     await Files.upload(4,file)
+     if(account!==owner()||!input.isConnected)return
+     status.textContent='Arquivo enviado à sua conta.';filter.value='';await refresh();return
+    }
     const found=await extract(file).catch(()=>({body:'',failed:true}))
     if(account!==owner()||!input.isConnected)return
     await store(s=>s.put({file,name:file.name,owner:account,id:crypto.randomUUID(),...found}),'readwrite')
     status.textContent=found.failed?'Guardado. Não foi possível extrair texto.':'Arquivo guardado neste aparelho.'
     filter.value='';await refresh()
-   }catch{status.textContent='Não foi possível guardar o arquivo. Confira o espaço livre.'}
+   }catch{status.textContent='Não foi possível guardar o arquivo. Confira o espaço livre e a conexão.'}
    finally{input.value='';input.disabled=false}
   }
   refresh()
@@ -93,7 +106,7 @@ const Library=(()=>{
  on('library',library)
  on('document',async id=>{
   const f=await store(s=>s.get(id))
-  if(!f||f.owner!==owner())return library()
+  if(!f||!mine(f))return library()
   modal('Material de estudo','<h3 class="wrapText">'+esc(f.name)+'</h3>'+line(f.limit?'Índice parcial. Baixe o original para consultar tudo.':'Neste navegador')+
    '<button class="primary wide" id="downloadDoc">Baixar original</button>'+
    (f.body?'<div class="reading">'+esc(f.body)+'</div>':'')+
@@ -130,7 +143,7 @@ const Library=(()=>{
    a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
   }
   $('#erase').onclick=()=>form('Excluir arquivo?',line(f.name),'Excluir deste aparelho',async()=>{
-   if(owner()!==f.owner)return
+   if(!mine(f))return
    await store(s=>s.delete(id),'readwrite');library()
   })
  })

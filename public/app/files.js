@@ -1,6 +1,7 @@
 // Arquivos de cada assistente (exames, recibos, PDFs de estudo...) guardados no Supabase Storage.
 // Pasta privada por conta: <id da conta>/<assistente>/<arquivo>. Só a própria pessoa vê.
 const Files=(()=>{
+ let activeUser
  const BUCKET='arquivos',MAX=10*1024*1024,cache={},loading={}
  const TYPES='image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf'
  async function token(){if(session.expires_at-60<Date.now()/1000)await refresh();return session.access_token}
@@ -14,10 +15,14 @@ const Files=(()=>{
  const label=n=>n.replace(/^\d+-/,'').replace(/_/g,' ')
  const size=b=>b>1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(b/1024))+' KB'
  const isImg=n=>/\.(jpe?g|png|webp|heic|heif)$/i.test(n)
+ function resetCache(){if(activeUser!==user?.id){activeUser=user?.id;for(const key in cache)delete cache[key]}}
  async function list(i,force){
+  resetCache()
   if(!user)return []
   if(cache[i]&&!force)return cache[i]
+  const account=user.id
   const d=await req('object/list/'+BUCKET,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:folder(i),limit:100,sortBy:{column:'created_at',order:'desc'}})})
+  if(account!==user?.id)return []
   return cache[i]=(d||[]).filter(f=>f.id).map(f=>({name:f.name,size:f.metadata?.size||0,at:f.created_at}))
  }
  // Foto grande vira JPEG de até 2000 px: sobe mais rápido e ocupa menos espaço.
@@ -30,7 +35,9 @@ const Files=(()=>{
   }catch{return file}
  }
  async function upload(i,file){
+  const account=user?.id
   file=await shrink(file)
+  if(!account||account!==user?.id)throw 'conta'
   if(file.size>MAX)throw 'grande'
   const safe=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]+/g,'_').slice(-60)||'arquivo'
   await req('object/'+BUCKET+'/'+folder(i)+Date.now()+'-'+safe,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','x-upsert':'false'},body:file,timeout:60000})
@@ -43,6 +50,7 @@ const Files=(()=>{
  function rowHTML(i,f){return '<button type="button" class="frow" data-act="file-open" data-v="'+i+'|'+esc(f.name)+'"><span class="ficon">'+(isImg(f.name)?icon('spark',18):'PDF')+'</span><span class="fname"><b>'+esc(label(f.name))+'</b><small>'+fmt(f.at.slice(0,10),{day:'numeric',month:'short'})+' · '+size(f.size)+'</small></span>'+icon('right',16)+'</button>'}
  // Cartão da página do assistente. Carrega a lista depois e preenche no lugar.
  function panel(i){
+  resetCache()
   const hints=['exames, receitas e atestados','recibos, boletos e comprovantes','documentos e anotações','propostas e notas','PDFs e fotos do caderno','ingressos e reservas','documentos da equipe']
   if(!user)return '<section class="workPanel files"><div class="workTitle"><h2>Arquivos</h2></div><p class="fine">Entre na sua conta para guardar '+hints[i]+'.</p></section>'
   const body=cache[i]?(cache[i].length?cache[i].slice(0,4).map(f=>rowHTML(i,f)).join('')+(cache[i].length>4?btn('file-all',i,'Ver todos ('+cache[i].length+')','link wide'):''):'<p class="fine">Guarde aqui '+hints[i]+'. Fotos e PDFs de até 10 MB.</p>'):'<p class="fine">Carregando…</p>'
@@ -51,12 +59,14 @@ const Files=(()=>{
  }
  function all(i){modal('Arquivos',(cache[i]||[]).map(f=>rowHTML(i,f)).join(''))}
  async function open(i,name){
-  modal(label(name),'<p class="fine">Abrindo…</p>')
+  modal(esc(label(name)),'<p class="fine">Abrindo…</p>')
   try{
+   const place=$('#inside .fine'),account=user?.id
    const u=await url(i,name)
+   if(!place?.isConnected||user?.id!==account||!dlg.open)return
    $('#inside').innerHTML=$('#inside').innerHTML.replace(/<p class="fine">Abrindo…<\/p>/,'')+
     (isImg(name)?'<img class="fview" src="'+u+'" alt="'+esc(label(name))+'">':'<p class="fine">PDF guardado com segurança. O link vale por 10 minutos.</p><a class="primary wide btnlink" href="'+u+'" target="_blank" rel="noopener">Ver PDF</a>')+
-    btn('file-del',i+'|'+name,'Excluir arquivo','danger')
+    btn('file-del',i+'|'+esc(name),'Excluir arquivo','danger')+(i===4?btn('library','','Voltar à biblioteca','wide link'):'')
   }catch{$('#inside .fine').textContent='Não foi possível abrir o arquivo agora.'}
  }
  function pick(i){
@@ -79,8 +89,8 @@ const Files=(()=>{
    case 'file-add':pick(+v);break
    case 'file-all':all(+v);break
    case 'file-open':{const [i,n]=v.split('|');open(+i,n);break}
-   case 'file-del':{const [i,n]=v.split('|');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir de vez';return}try{await remove(+i,n);dlg.close();note('Arquivo excluído');list_(+i)}catch{note('Não foi possível excluir agora.')}break}
+   case 'file-del':{const [i,n]=v.split('|');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir de vez';return}try{await remove(+i,n);dlg.close();note('Arquivo excluído');if(+i===4)Desk.run('library');else list_(+i)}catch{note('Não foi possível excluir agora.')}break}
   }
  })
- return {panel,wipe}
+ return {panel,wipe,list,upload,label,rowHTML}
 })()

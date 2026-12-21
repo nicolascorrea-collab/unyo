@@ -4,9 +4,9 @@
 #toast button{color:inherit;font-weight:600;text-decoration:underline;min-height:36px}
 #toast:not(.bad) .ticon{background:#596172}
 /* Abertura em primeiro plano, inclusive quando o convite já está aberto. */
-dialog.opening[open]{position:fixed;inset:0;margin:0;display:block;width:100%;height:100%;max-width:none;max-height:none;padding:0;border-radius:0;background:#faf9f6;animation:none;overflow:hidden}
-dialog.opening button,dialog.opening canvas{display:block;width:100%;height:100%;padding:0;margin:0;outline:none;border:0;background:#faf9f6;transform:none}
-dialog.opening::backdrop{background:#faf9f6}
+dialog.opening[open]{position:fixed;inset:0;margin:0;display:block;width:100%;height:100%;max-width:none;max-height:none;padding:0;border-radius:0;background:transparent;animation:none;overflow:hidden;box-shadow:none}
+dialog.opening .skipIntro,dialog.opening canvas{display:block;width:100%;height:100%;padding:0;margin:0;outline:none;border:0;background:transparent;transform:none}
+dialog.opening::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 @keyframes revealUnyo{from{opacity:0;translate:0 9px}to{opacity:1;translate:0 0}}
 @keyframes softFade{from{opacity:0}to{opacity:1}}
 @keyframes eyeSearch{0%,90%,100%{translate:0}25%,37%{translate:5px -4px}65%,71%{translate:-4px 0}}
@@ -82,3 +82,13 @@ dialog.chat #title .face{flex:none}
 .dark .hero:not(.slim){background:#332c4f;color:#faf8ff}
 .dark .hero:not(.slim) .briefBtn{color:#19191e;background:#e7dfff}
 .dark .hero .date,.dark .hero .intro p{color:#eeeaff}
+.mapLink{display:block;width:fit-content;max-width:100%;overflow-wrap:anywhere;background:var(--pale);color:var(--ink);padding:12px 16px;border-radius:18px;font-weight:600;text-decoration:none;margin:8px 0}
+.passToggle{justify-self:end;display:flex;gap:5px;align-items:center;margin-top:-6px}
+dialog[data-from-profile] .top{gap:8px}
+dialog[data-from-profile] .top h2{flex:1}
+dialog.opening .introSound{position:absolute;left:50%;bottom:max(36px,calc(18px + env(safe-area-inset-bottom)));translate:-50% 0;display:flex;align-items:center;gap:7px;white-space:nowrap;padding:12px 18px;border-radius:30px;color:#18181c;background:#e6e0ff;font-size:14px;font-weight:600}
+dialog.opening .introSound[hidden]{display:none}
+dialog.opening .skipIntro:focus-visible{outline:none}
+.guestBar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;padding:10px 0 0}
+.guestBar button{min-height:40px;font-size:14px;padding:8px 14px}
+@media(max-width:475px){.guestBar button.link{font-size:13px;padding:6px;min-height:34px}}

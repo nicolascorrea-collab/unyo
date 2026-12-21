@@ -102,7 +102,7 @@ const Desk=(()=>{
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    (m.tool.tab===tab?m.tool.page():m.page(tab))+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.
-   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
+   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(i!==4&&tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
  }
  // Seletor de assistente com o visual da Unyo (no lugar do menu do sistema).
  document.addEventListener('click',e=>{

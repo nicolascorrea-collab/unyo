@@ -1,22 +1,37 @@
 // Abertura original de 6,4 s. Os contornos, centros e cores vêm dos SVGs do próprio app.
 const Motion=(()=>{
  const reduced=()=>state.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
- const seen='unyo.intro.1'
- function opening(replay=false){
-  if(!replay&&localStorage.getItem(seen)&&!new URLSearchParams(location.search).has('abertura'))return
-  if($('.opening'))return
+ let initialized=false
+ window.addEventListener('pageshow',event=>{if(event.persisted)opening()})
+ document.addEventListener('visibilitychange',()=>{
+  if(!initialized)return
+  if(document.hidden)$('.opening .skipIntro')?.click()
+  else if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)opening()
+ })
+ function opening(){
+  initialized=true
+  if($('.opening')||document.hidden)return
   const still=reduced()
   const layer=document.createElement('dialog')
   layer.className='opening'
-  layer.setAttribute('aria-label','Unyo. Sua vida, uma equipe.')
+  layer.setAttribute('aria-label','Abertura da Unyo')
   const skip=document.createElement('button')
+  skip.className='skipIntro'
   skip.setAttribute('aria-label','Pular abertura')
   layer.append(skip)
-  let frame,timer
+  const music=new Audio('abertura.m4a')
+  const enable=document.createElement('button')
+  enable.className='introSound'
+  enable.innerHTML=icon('sound',17)+'Ativar som'
+  enable.hidden=true
+  layer.append(enable)
+  let frame,closed=false
   function end(){
-   cancelAnimationFrame(frame);clearTimeout(timer)
+   if(closed)return
+   closed=true;cancelAnimationFrame(frame)
+   music.pause()
+   music.removeAttribute('src');music.load()
    layer.close();layer.remove()
-   try{localStorage.setItem(seen,'1')}catch{}
   }
   const paths=[],palette=[],centers=[]
   for(const svg of faces){
@@ -32,7 +47,7 @@ const pi=Math.PI, sin=Math.sin,cos=Math.cos
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),mix=(a,b,x)=>a+(b-a)*x
 function draw(t){
  const u=(a,b)=>clamp((t-a)/(b-a)), e=(a,b)=>ease(u(a,b)),out=(a,b)=>1-(1-u(a,b))**4
- const ink=palette[6],paper='#faf9f6'
+ const ink=palette[6],paper=state.dark?'#252334':'#faf9f6'
  const c=ctx
  const w=canvas.width,h=canvas.height,k=Math.min(w/1080,h/1100);c.setTransform(k,0,0,k,w/2,h/2)
  c.fillStyle=paper;c.fillRect(-w/k,-h/k,2*w/k,2*h/k)
@@ -41,6 +56,7 @@ function draw(t){
  }
  function actor(i,x,y,size,angle,gazeX,gazeY,blink,stretch=1){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/100*stretch,size/100/stretch);c.translate(-50,-50)
+  if(i===6&&state.dark){c.strokeStyle='#ada2dc';c.lineWidth=1.5;c.stroke(paths[i])}
   c.fillStyle=palette[i];c.fill(paths[i])
   const [a,b]=centers[i]
   c.translate(a+gazeX,b+gazeY)
@@ -68,35 +84,63 @@ function draw(t){
   const z=(219+9*sin(t*4+k))*(1-.62*collapse)
   actor(i,x,y,z, (1-v)*2+.18*sin(t*3+k*2)+collapse*.8,-cos(theta)*5,-sin(theta)*5,pulse(1.89+.098*k,.046),1+.08*sin(6*t+k)*(1-v))
  }
- const size= (mix(1160,285,focus)+24*pulse(.74,.15)+36*pulse(3.55,.13))*(1-.36*lock)
- const glance=sin(e(.43,1.65)*pi*2)*6
- actor(6,-257*lock,-38*lock,size,-.14+.14*lock+.1*sin(t*4)*(1-lock),glance+4*pulse(4.37,.28),-4*pulse(.79,.17),pulse(.33,.052)+pulse(2.47,.055)+pulse(3.55,.06)+pulse(5.42,.055),1+.09*pulse(.73,.1)-.12*pulse(3.49,.13))
- c.fillStyle=ink;c.font='900 206px Arial';c.letterSpacing='-13px'
- let x=-135
- for(const [k,ch] of [...'unyo.'].entries()){
-  const a=3.94+k*.078,f=out(a,a+.55)
-  c.save();c.globalAlpha=f;c.translate(x,23+100*(1-f)-6*pulse(a+.34,.105))
-  c.fillText(ch,0,0);c.restore();x+=c.measureText(ch).width
+ // Depois de reunir a equipe, a viseira de Juno se abre sobre a tela já renderizada.
+ const size=mix(1160,285,focus)+24*pulse(.74,.15)+36*pulse(3.55,.13)+lock*112-25*pulse(4.81,.15)
+ const glance=sin(e(.43,1.65)*pi*2)*6+5*pulse(4.26,.21)
+ const blink=pulse(.33,.052)+pulse(2.47,.055)+pulse(3.55,.06)+pulse(4.84,.055)
+ const angle=(-.14+.1*sin(t*4))*(1-lock)
+ const y=-15*pulse(4.02,.29)+10*pulse(4.79,.13)
+ actor(6,0,y,size,angle,glance,-4*pulse(.79,.17),blink,1+.09*pulse(.73,.1)-.12*pulse(3.49,.13))
+ if(t>4.88){
+  const open=e(4.88,6.36),iris=e(4.88,5.34)
+  const x0=(centers[6][0]-50)*size/100,y0=(centers[6][1]-50)*size/100+y
+  const rw=mix(size*.48,w/k+12,open),rh=mix(size*.26,h/k+12,open)
+  const cx=x0*(1-open),cy=y0*(1-open),radius=Math.min(rw/2,rh/2,65+open*170)*(1-e(5.76,6.36))
+  c.save()
+  c.fillStyle=ink
+  const rim=24*(1-e(5.28,6.27))
+  pill(cx,cy,rw+rim*2,rh+rim*2,radius+rim,ink)
+  pill(cx,cy,rw,rh,radius,'#fff')
+  const eyes=1-e(4.88,5.14)
+  if(eyes>0)for(const side of [-1,1])pill(cx+side*size*.085,cy,size*.07*eyes,size*.14*eyes*(1-blink*.89),size*.035*eyes,ink)
+  c.globalCompositeOperation='destination-out'
+  c.globalAlpha=iris
+  pill(cx,cy,rw,rh,radius,'#fff')
+  c.restore()
  }
- c.save();c.textAlign='center';c.font='500 43px Arial';c.letterSpacing='0px'
- c.globalAlpha=e(4.58,5.12);c.fillText('Sua vida, uma equipe.',0,151+27*(1-out(4.58,5.2)));c.restore()
 }
   if(!ctx||!ctx.roundRect)return
   skip.append(canvas)
-  skip.onclick=end
+  layer.addEventListener('click',event=>{if(!enable.contains(event.target))end()})
   layer.oncancel=e=>{e.preventDefault();end()}
   document.body.append(layer)
   layer.showModal()
   const start=performance.now()
+  // Safari pode exigir interação direta para o áudio. Mantemos o gesto de pular no restante da tela.
+  function soundtrack(){
+   if(closed)return
+   enable.hidden=true
+   music.play().then(()=>{
+    if(closed){music.pause();return}
+    const elapsed=(performance.now()-start)/1000
+    if(Math.abs(music.currentTime-elapsed)>.08)music.currentTime=Math.min(elapsed,6.39)
+   }).catch(e=>{
+    if(!closed&&e.name==='NotAllowedError')enable.hidden=false
+   })
+  }
+  enable.onclick=soundtrack
+  soundtrack()
   function tick(now){
    const scale=Math.min(window.devicePixelRatio||1,2.5)
    const w=Math.round(layer.clientWidth*scale),h=Math.round(layer.clientHeight*scale)
    if(!w||!h)return end()
-   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+   const resized=canvas.width!==w||canvas.height!==h
+   if(resized){canvas.width=w;canvas.height=h}
    const t=(now-start)/1000
-   draw(still?6.4:t)
-   if(still)timer=setTimeout(end,550)
-   else if(t<6.4)frame=requestAnimationFrame(tick)
+   if(!still||t===0||resized)draw(still?4.53:t)
+   if(still)layer.style.opacity=clamp((6.4-t)/.32)
+   if(t>=5.7)enable.hidden=true
+   if(t<6.4)frame=requestAnimationFrame(tick)
    else end()
   }
   tick(start)

@@ -12,10 +12,14 @@
     '<div class="workBtns">'+link('library','',icon('book',18)+'Meus arquivos')+link('papers','',icon('spark',18)+'Pesquisar','soft')+'</div>'+
     (state.sources||[]).map((x,i)=>row('source',i,x.title,x.credit)).slice(tab===1?0:-3).join(''))
   const flash=
-   panel('Cartões de revisão','<div class="paperStack"><small>'+due().length+' para revisar</small><strong>'+esc(due()[0]?.question||'Crie perguntas para testar sua memória.')+'</strong></div>'+
+   panel('Cartões de revisão','<div class="paperStack"><small>'+due().length+' para revisar</small><strong>'+esc(due()[0]?.question||(cards().length?'Tudo revisado por hoje!':'Crie perguntas para testar sua memória.'))+'</strong></div>'+
     '<div class="workBtns">'+(due().length?link('reviewCard','','Revisar agora'):'')+link('makeCard','',icon('plus',17)+'Criar cartão','soft')+'</div>'+
     (cards().length?'<details><summary>Todos os cartões</summary>'+cards().map((c,i)=>row('cardInfo',i,c.question,'Próxima revisão · '+short(c.next))).join('')+'</details>':''))
-  const exams=
+  const prefs=state.profile?.study||{}
+  const exam=studies.find(t=>t.exam&&t.date>=day())
+  const left=exam?Math.round((Date.parse(exam.date)-Date.parse(day()))/86400000):0
+  const exams=(exam?panel(esc(exam.name),value(left>1?'Faltam '+left+' dias':left?'Amanhã':'Hoje',fmt(exam.date,{dateStyle:'long'})),link('editT',state.tasks.indexOf(exam),'Editar','soft')):'')+
+   (prefs.subject||prefs.goal?panel('Meu estudo',line([prefs.subject,prefs.goal,prefs.minutes+' min por dia'].filter(Boolean).join(' · ')),link('exam','','Planejar','soft')):'')+
    panel('Próximas revisões',studies.map(x=>row('jump',x.date,x.name,short(x.date))).join('')||line('Informe a data da prova para distribuir as revisões na rotina.'),link('exam','','Planejar','soft'))+
    panel('Hora de estudar',line('Reserve um bloco sem conflito na sua agenda ou inicie um período de foco com o Lume.')+'<div class="workBtns">'+link('block',4,'Reservar horário','soft')+Desk.launch(2,'Foco')+'</div>')
   const schedule=panel('Hoje com Pipa','<div class="paperStack"><small>Revisão espaçada</small><strong>'+esc(due()[0]?.question||(cards().length?'Tudo revisado por hoje!':'O que você quer memorizar?'))+'</strong></div>'+Desk.buttons(due().length?link('reviewCard','','Começar revisão'):link('makeCard','','Criar cartão'),link('section',2,'Ver cartões','soft')))
@@ -27,7 +31,7 @@
   const reference=i!==''?state.sources?.[i]:null
   form('Novo cartão',field('Pergunta','name','','text','required maxlength="150"')+
    '<label>Resposta<textarea name="answer" required maxlength="1200" rows="5"></textarea></label>'+
-   field('Matéria opcional','topic','','text','maxlength="36" placeholder="Ex. História"')+
+   field('Matéria opcional','topic',state.profile?.study?.subject||'','text','maxlength="36" placeholder="Ex. História"')+
    (reference?line('Fonte · '+reference.title):'')+line('Cartões são salvos no perfil. Não inclua dados sensíveis.'),'Criar cartão',d=>{
    if(!d.answer.trim())return note('Escreva a resposta.')
    change(()=>{(state.cards??=[]).push({topic:d.topic.trim(),question:d.name.trim(),answer:d.answer.trim(),next:day(),step:0,source:reference?.doi})},'Cartão criado')
@@ -35,21 +39,32 @@
  })
  on('cardInfo',i=>{
   const c=cards()[i]
-  modal('Cartão','<h3 class="wrapText">'+esc(c.question)+'</h3><div class="reading">'+esc(c.answer)+'</div>'+line((c.topic?c.topic+' · ':'')+'Próxima revisão em '+fmt(c.next,{dateStyle:'short'}))+(c.source?line('DOI · '+c.source):'')+link('dropCard',i,'Excluir cartão','danger'))
+  modal('Cartão','<h3 class="wrapText">'+esc(c.question)+'</h3><div class="reading">'+esc(c.answer)+'</div>'+line((c.topic?c.topic+' · ':'')+'Próxima revisão em '+fmt(c.next,{dateStyle:'short'}))+(c.source?line('DOI · '+c.source):'')+link('editCard',i,'Editar cartão','wide primary')+link('dropCard',i,'Excluir cartão','danger'))
+ })
+ on('editCard',i=>{
+  const c=cards()[i]
+  form('Editar cartão',field('Pergunta','name',c.question,'text','required maxlength="150"')+
+   '<label>Resposta<textarea required maxlength="1200" rows="5" name="answer">'+esc(c.answer)+'</textarea></label>'+
+   field('Matéria','topic',c.topic||'','text','maxlength="60"'),'Salvar',d=>{
+   if(!d.answer.trim())return warn('Preencha a resposta.')
+   change(()=>Object.assign(c,{question:d.name.trim(),answer:d.answer.trim(),topic:d.topic.trim()}),'Cartão atualizado')
+  })
  })
  on('dropCard',i=>Desk.remove('Excluir cartão?',cards()[i].question,()=>state.cards.splice(+i,1)))
- on('reviewCard',()=>{
+ on('reviewCard',(counts)=>{
+  if(!Array.isArray(counts))counts=[0,0,0]
   const c=due()[0]
-  if(!c)return note('Revisões de hoje concluídas!')
+  if(!c)return modal('Tudo revisado por hoje!',Desk.stats(['Errei',counts[0]],['Difícil',counts[1]],['Acertei',counts[2]])+line('A Pipa agendou as próximas revisões.')+link('close',0,'Concluir','primary wide'))
   modal('Revisão · '+due().length+' restantes','<h3 class="wrapText">'+esc(c.question)+'</h3><button class="primary wide" id="reveal">Mostrar resposta</button><div hidden id="grade"><div class="reading">'+esc(c.answer)+'</div>'+line('Quando revisar novamente?')+'</div>')
   const grade=$('#grade')
   $('#reveal').onclick=e=>{e.target.hidden=true;e.target.style.display='none';grade.hidden=false}
   for(const [label,step] of [['Errei',0],['Difícil',Math.max(0,c.step-1)],['Acertei',Math.min(5,c.step+1)]]){
-   const days=[1,3,7,14,30,60][step]
+   const days=label==='Difícil'?2:[1,3,7,14,30,60][step]
    const b=document.createElement('button')
    b.className='soft wide';b.textContent=label+' · '+(days===1?'amanhã':days+' dias')
    b.onclick=()=>{
-    if(change(()=>{c.step=step;c.next=shift(day(),days)}))Desk.run('reviewCard')
+    counts[['Errei','Difícil','Acertei'].indexOf(label)]++
+    if(change(()=>{c.step=step;c.next=shift(day(),days)}))Desk.run('reviewCard',counts)
    }
    grade.append(b)
   }
@@ -99,9 +114,9 @@
    Desk.check('retry','Antecipar a revisão dos erros para amanhã',true)+
    line('As questões são sorteadas entre seus cartões. As notas são salvas ao concluir. Fechar antes descarta a tentativa.'),'Começar',d=>{
     const pool=unique(cards().filter(c=>d.topic==='0'||c.topic===topics[d.topic]),'question')
-    const answers=unique(pool,'answer')
-    if(answers.length<2)return note('Use pelo menos duas perguntas e respostas diferentes nesta matéria.')
-    runQuiz(shuffle(pool).slice(0,+d.count),answers,topics[d.topic],d.retry)
+    const eligible=pool.filter(c=>pool.some(x=>plain(x.topic||'')===plain(c.topic||'')&&plain(x.answer)!==plain(c.answer)))
+    if(!eligible.length)return note('Use pelo menos duas perguntas e respostas diferentes nesta matéria.')
+    runQuiz(shuffle(eligible).slice(0,+d.count),eligible,topics[d.topic],d.retry)
    })
  })
  on('quizTrial',()=>{
@@ -117,7 +132,7 @@
   let index=0
   function present(){
    const card=items[index]
-   const wrong=pool.filter(c=>plain(c.answer)!==plain(card.answer))
+   const wrong=unique(pool.filter(c=>plain(c.topic||'')===plain(card.topic||'')&&plain(c.answer)!==plain(card.answer)),'answer')
    const choices=shuffle([card,...shuffle(wrong).slice(0,3)])
    modal('Questão '+(index+1)+' de '+items.length,meter(100*index/items.length)+'<h3 class="wrapText">'+esc(card.question)+'</h3>'+
     '<div class="answers">'+choices.map((x,i)=>'<button><b>'+String.fromCharCode(65+i)+'</b><span>'+esc(x.answer)+'</span></button>').join('')+'</div><div id="feedback" aria-live="polite"></div>')
