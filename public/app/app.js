@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),main=$('main')
-const paths={cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
+const paths={search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4.2-4.2',cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
 chart:'M4 19V9M12 19V4M20 19v-6',list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',
 activity:'M2 12h5l3-9 4 18 3-9h5',credit:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
 folder:'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2Z',funnel:'M3 5h18l-7 9v5l-4 2v-7Z',
@@ -219,7 +219,7 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
  syncTabs()
  if(typeof Plans!=='undefined')Plans.applyTheme()
-  $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
+  $('#tools').innerHTML=btn('s-open',0,icon('search',22),'round','Buscar')+btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()

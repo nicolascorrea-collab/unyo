@@ -394,3 +394,8 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .goalsFunds{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 8px}.goalsFunds div{background:color-mix(in srgb,var(--tint) 80%,var(--surface));border-radius:18px;padding:12px 14px}.goalsFunds span{display:block;font-size:13px;color:var(--tone);font-weight:600}.goalsFunds b{display:block;font-size:22px;letter-spacing:-.03em}.goalsFunds b.neg{color:#c2362f}
 .goalPlan{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px;margin:4px 0}.goalPlan.due{color:var(--tone);font-weight:700}
 .fundSplit{display:block;color:var(--sub);font-size:13px;margin:2px 0 8px}
+
+/* Busca geral */
+.searchbox input{width:100%;margin:0 0 10px}
+.searchres{display:flex;flex-direction:column;gap:2px;max-height:60vh;overflow-y:auto}
+.srow{display:grid;justify-items:start;text-align:left;gap:1px;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 2px;font:inherit;color:var(--ink);width:100%}.srow small{font-size:12px;font-weight:700;color:var(--accent)}.srow b{font-weight:600;overflow-wrap:anywhere}.srow span{font-size:13px;color:var(--sub)}

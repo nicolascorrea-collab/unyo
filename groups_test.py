@@ -296,6 +296,11 @@ with sync_playwright() as p:
     t.wait_for_function("Team.group.api.list('tasks').some(x=>x.name==='Enviar orçamento')")
     t.wait_for_timeout(300)
     assert any(p.get('action')=='group' and p.get('to')==['outra'] and 'Enviar orçamento' in p.get('text','') for p in pushes), pushes[-3:]
+    # Busca geral: acha tarefa pessoal pelo comentário e a tarefa da empresa
+    assert any(r['label']=='Ligar pro banco' for r in ev("Search.results('protocolo')"))
+    click('[data-act="s-open"]'); t.fill('#searchq', 'orcamento'); t.wait_for_selector('#searchres .srow')
+    t.locator('#searchres .srow').first.dispatch_event('click')
+    t.wait_for_function("view===5 && !!document.querySelector('#grp-business') && !dlg.open"); t.wait_for_timeout(400)
     # Zuri na área Negócios
     if os.getenv('SHOT'): ev("Team.group.api.open('home')"); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True)
     ev('Desk.open(3)'); t.wait_for_selector('.workspace .zcard')
