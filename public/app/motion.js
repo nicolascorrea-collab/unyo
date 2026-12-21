@@ -1,15 +1,26 @@
 // Abertura original de 6,4 s. Os contornos, centros e cores vêm dos SVGs do próprio app.
 const Motion=(()=>{
  const reduced=()=>state.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches
- let initialized=false
- window.addEventListener('pageshow',event=>{if(event.persisted)opening()})
+ // A sessão pertence à janela do PWA. Retomar, recarregar ou voltar não reinicia a trilha.
+ const introKey='unyo.intro.played'
+ let pendingIntro=false
+ function start(){
+  try{
+   if(sessionStorage.getItem(introKey))return
+   sessionStorage.setItem(introKey,'1')
+  }catch{
+   if(['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type))return
+  }
+  if(document.hidden)pendingIntro=true
+  else opening()
+ }
+ function stopIntro(){document.querySelector('.opening .skipIntro')?.click()}
+ window.addEventListener('pagehide',stopIntro)
  document.addEventListener('visibilitychange',()=>{
-  if(!initialized)return
-  if(document.hidden)$('.opening .skipIntro')?.click()
-  else if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)opening()
+  if(document.hidden)stopIntro()
+  else if(pendingIntro){pendingIntro=false;opening()}
  })
  function opening(){
-  initialized=true
   if($('.opening')||document.hidden)return
   const still=reduced()
   const layer=document.createElement('dialog')
@@ -183,5 +194,21 @@ function draw(t){
   3:'<g class="plannerFrame"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7 3v4m10-4v4M3 10h18"/></g><path class="plannerTick" pathLength="1" d="M8 15l3 3 5-5"/>'
  }
  const tabIcon=id=>'<svg class="ic tabArt" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+tabArt[id]+'</svg>'
- return {opening,progress,forget,reduced,syncScene,tabIcon}
+ // O quadro anterior já contém os valores desenhados, inclusive ao desfazer.
+ function updateMeters(previous,current){
+  if(!previous||!current||previous.dataset.day!==current.dataset.day||reduced())return
+  const timing={duration:520,easing:'cubic-bezier(.22,.8,.24,1)'}
+  function animatePair(selector,frames){
+   const old=previous.querySelectorAll(selector)
+   current.querySelectorAll(selector).forEach((el,i)=>{
+    if(!old[i])return
+    const from=frames(old[i]),to=frames(el)
+    if(Object.keys(to).some(k=>from[k]!==to[k]))el.animate([from,to],timing)
+   })
+  }
+  animatePair('.dial circle+circle',el=>({strokeDasharray:el.getAttribute('stroke-dasharray'),opacity:el.getAttribute('opacity')}))
+  animatePair('.columns i',el=>({height:el.style.height}))
+  animatePair('.t-water .tbar i',el=>({width:el.style.width}))
+ }
+ return {start,opening,progress,forget,reduced,syncScene,tabIcon,updateMeters}
 })()

@@ -172,7 +172,7 @@ function stats(highlight){
  // No Início a pessoa escolhe os cartões e a ordem (Personalizar início).
  if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
  const map={tasks:base[0],habits:base[1],money:base[2]}
- return '<div class="stats home">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')+'</div>'
+ return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')+'</div>'
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
@@ -235,11 +235,13 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  const gated=!user&&!session&&!sessionStorage.guest
  document.body.classList.toggle('gated',gated)
  if(gated){main.innerHTML=gate();return}
+ const previousMeters=view===0?main.querySelector('.stats.home'):null
  const highlight=view===0?Home.upcoming():null
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  Motion.syncScene(main)
+ if(previousMeters)Motion.updateMeters(previousMeters,main.querySelector('.stats.home'))
  if(typeof Family!=='undefined')Family.preload()
  if(typeof Team!=='undefined')Team.preload()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
@@ -1133,7 +1135,7 @@ async function initApp(){
  if(state.heroCompact==null&&localStorage.getItem('unyo.home.visited')){state.heroCompact=true;render(false)}
  localStorage.setItem('unyo.home.visited','1')
  if(location.hash)Desk.restore()
- Motion.opening()
+ Motion.start()
 }
 document.readyState==='loading'?addEventListener('DOMContentLoaded',initApp):initApp()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>note('Modo offline indisponível neste navegador.'))

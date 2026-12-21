@@ -116,7 +116,28 @@ with sync_playwright() as p:
     assert not ev('Home.focus()')
     print('OK · busca do perfil, atalhos, rascunhos e prioridades do dia')
     ev("user=null;dlg.close()")
+    ev('''() => {
+      state=fresh('Alex');date=day()
+      state.tasks=[{name:'Ler',date}]
+      state.habits=[{name:'Alongar',days:[]}]
+      state.diary={[date]:{water:250}}
+      go(0)
+    }''')
+    meters='''.dial circle+circle,.columns i,.t-water .tbar i'''
+    def change_meters(done):
+        return ev('''([done,selectors])=>{
+          state.tasks[0].done=done
+          state.habits[0].days=done?[date]:[]
+          state.diary[date].water=done?500:250
+          render(false)
+          return [...main.querySelectorAll(selectors)].flatMap(el=>el.getAnimations().map(a=>a.effect.getKeyframes()[0]))
+        }''',[done,meters])
+    frames=change_meters(True)
+    assert len(frames)==3 and any(f.get('width')=='12.5%' for f in frames),frames
+    assert any(f.get('width')=='25%' for f in change_meters(False))
+    assert not change_meters(False)
     t.emulate_media(reduced_motion='reduce')
+    assert not change_meters(True)
     assert ev("getComputedStyle(document.querySelector('#logo .face')).animationName==='none'")
     ev("go(4)")
     assert ev("document.querySelectorAll('.groupArt .inkline').length===2 && [...document.querySelectorAll('nav .tabArt *, .groupArt .inkline')].every(e=>getComputedStyle(e).animationName==='none')")
