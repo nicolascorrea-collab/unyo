@@ -88,9 +88,9 @@ const Family=(()=>{
   const allGoals=a.list('goals'),gsum=guardado(a)
   const goalRow=x=>{const p=Math.min(1,(x.current||0)/x.target),cash=x.type!=='count';return '<span class="gwgoal'+(x===dueGoal?' due':'')+'"><span><b>'+esc(x.name)+'</b><small>'+(x===dueGoal?'dia de guardar '+money(x.monthly):cash?money(x.current||0)+' de '+money(x.target):(x.current||0)+' de '+x.target)+'</small></span><em>'+Math.round(p*100)+'%</em>'+bar(p)+'</span>'}
   const goalsCard=allGoals.length>1?a.widget('goals',2,'Metas','<strong>'+money(gsum)+'<small> guardado em '+allGoals.length+' metas</small></strong>'+(openGoals.length?openGoals.slice(0,3).map(goalRow).join('')+(openGoals.length>3?'<span class="hint">+'+(openGoals.length-3)+(openGoals.length-3>1?' metas':' meta')+'</span>':''):'<span class="hint">Todas alcançadas!</span>'),
-    openGoals[0]?btn('fam-give',openGoals[0].id,icon('plus',15)+(openGoals[0].type==='count'?'+1 em ':'Guardar em ')+esc(openGoals[0].name.length>14?openGoals[0].name.slice(0,13)+'…':openGoals[0].name),'chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'),true)
+    openGoals.length?btn('fam-give',-1,icon('plus',15)+'Guardar','chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'),true)
    :a.widget('goals',2,'Metas',dueGoal?'<strong class="gwsmall">Dia de guardar</strong><span class="hint">'+money(dueGoal.monthly)+' para '+esc(dueGoal.name)+'</span>'+bar((dueGoal.current||0)/dueGoal.target):goal?'<strong>'+Math.min(99,Math.round((goal.current||0)*100/goal.target))+'%</strong><span class="hint">'+esc(goal.name)+'</span>'+bar((goal.current||0)/goal.target):'<strong class="gwsmall">Criar juntos</strong><span class="hint">Viagem, reserva, reforma</span>',
-    dueGoal?btn('fam-give',dueGoal.id,icon('plus',15)+'Guardar','chip'):goal?btn('fam-give',goal.id,goal.type==='count'?'+1':'Guardar','chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'))
+    (dueGoal||goal)?btn('fam-give',-1,icon('plus',15)+'Guardar','chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'))
   const agendaCard=a.widget('agenda',5,'Agenda',ev?'<strong class="gwsmall">'+esc(ev.name)+'</strong><span class="hint">'+when(ev.at)+(ev.time?' · '+esc(ev.time):'')+'</span>':'<strong class="gwsmall">Nada marcado</strong><span class="hint">Aniversários e compromissos</span>',btn('fam-event',-1,icon('plus',15)+'Marcar','chip'))
   const notesCard=a.widget('notes',6,'Recados',note_?'<span class="gwnote" style="--pc:'+color(a,note_.by)+'">“'+esc(note_.text)+'”<small>'+a.who(note_.by)+' · '+ago(note_.at)+'</small></span>':'<span class="hint">Um recado na geladeira para todos.</span>','',true)
   const fairCard=a.widget('house',6,'Divisão da casa',F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+'</span>').join('')+'</div>':'<span class="hint">Concluam tarefas para acompanhar os pontos da semana.</span>','',true)
@@ -169,7 +169,7 @@ const Family=(()=>{
  function metas(a){
   const list=a.list('goals')
   const gd=guardado(a),lv=livre(a)
-  const title='<div class="familyFunds goalsFunds"><div><span>Guardado nas metas</span><b>'+money(gd)+'</b></div><div><span>Livre no saldo</span><b class="'+(lv<0?'neg':'')+'">'+(lv<0?'−':'')+money(Math.abs(lv))+'</b></div></div>'+head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
+  const title='<div class="goalsFunds"><div><span>Guardado nas metas</span><b>'+money(gd)+'</b></div><div><span>Livre no saldo</span><b class="'+(lv<0?'neg':'')+'">'+(lv<0?'−':'')+money(Math.abs(lv))+'</b></div></div>'+head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
   if(!list.length)return title+'<p class="empty">Juntem dinheiro para o Natal, a casa própria ou uma viagem. O que vocês guardam fica separado no saldo da família.</p>'
   return title+'<div class="goalCards">'+list.map(x=>{
    const cash=x.type!=='count',current=x.current||0,left=Math.max(0,x.target-current),done=left===0
@@ -312,20 +312,22 @@ const Family=(()=>{
      field('Unidade (para vezes, opcional)','unit',x?.unit||'','text','maxlength="20" placeholder="Ex.: passeios"'),
      d=>{const isM=d.type==='money',tg=isM?amountOf(d.target):Math.round(numberBR(d.target)||0);if(!tg){note('Confira o alvo.',null,'error');return false}
       return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),type:d.type,target:tg,deadline:d.deadline||'',unit:isM?'':d.unit.trim(),monthly:isM?amountOf(d.monthly)||null:null,day:Math.min(28,Math.max(1,+d.day||5))};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
-   case 'fam-give':{const x=find('goals',v);if(!x)break
+   case 'fam-give':{let x=find('goals',v),gid=v;const open=a.list('goals').filter(q=>(q.current||0)<q.target);if(!x&&v!=='-1')break;if(v==='-1'&&!open.length){note('Crie uma meta primeiro.');break}
     const add=async(n,src)=>{let msg='';const inc=src!=='free'?{id:a.uid(),name:'Para '+x.name,amount:n,date:today(),by:me,goal:x.id}:null
-     const ok=await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me,src]);const after=y.current/y.target
+     const ok=await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===gid);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me,src]);const after=y.current/y.target
       if(inc)(p.incomes??=[]).push(inc)
       for(const m of [.25,.5,.75,1])if(before<m&&after>=m)msg=m===1?'Meta alcançada! '+y.name:m===.5?'Metade do caminho!':Math.round(m*100)+'% da meta'},null)
      if(!ok)return false
      if(src==='mine'&&inc){state.money??=[];state.money.push({name:'Meta da família · '+x.name,category:'Outros',amount:-n,date:today(),ref:'family-in:'+inc.id});save()}
      note(msg||'+'+(x.type==='count'?n:money(n))+' em '+x.name);if(msg&&typeof celebrate==='function')celebrate()
      if(msg)a.notify(a.everyone(),msg.startsWith('Meta')?'viu a meta '+x.name+' ser alcançada!':'levou a meta '+x.name+' a '+msg.toLowerCase(),'goal');return true}
-    if(x.type==='count'){add(1,'free');break}
+    if(x&&x.type==='count'){add(1,'free');break}
     const lv=livre(a)
-    a.form('Guardar para '+esc(x.name),field('Quanto','amount',x.monthly?cents(x.monthly):'','text','required inputmode="decimal" placeholder="0,00"')+
+    // Pelo widget: a pessoa escolhe em qual meta guarda.
+    a.form(x?'Guardar para '+esc(x.name):'Guardar',(x?'':sel('Em qual meta','goal',open.map(q=>[q.id,q.name+' · '+(q.type==='count'?(q.current||0)+' de '+q.target:money(q.current||0)+' de '+money(q.target))]),(open[0]||{}).id))+field('Quanto','amount',x?.monthly?cents(x.monthly):'','text','inputmode="decimal" placeholder="0,00"')+
      sel('De onde vem','src',[...(lv>0?[['free','Do saldo livre da família ('+money(lv)+')']]:[]),['mine','Das minhas finanças (sai como gasto meu)'],['new','Dinheiro novo (entra no saldo e já vai para a meta)']],lv>0?'free':'mine'),
-     d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
+     d=>{if(!x){x=find('goals',d.goal);gid=d.goal;if(!x)return false;if(x.type==='count')return add(1,'free')}
+      const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
       if(d.src==='free'&&n>livre(a)){note('O saldo livre tem só '+money(livre(a))+'.',null,'error');return false}
       return add(n,d.src)});break}
    case 'fam-take':{const x=find('goals',v);if(!x)break

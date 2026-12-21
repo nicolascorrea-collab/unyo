@@ -234,6 +234,11 @@ with sync_playwright() as p:
     fill(name='Lasanha', ing='massa, carne moída, queijo')
     t.wait_for_function("Family.group.api.list('shop').some(x=>x.name==='carne moída') && Family.group.api.P().dishes.Lasanha.length===3")
     t.wait_for_selector('.meal.set')
+    # Guardar pelo widget: escolhe a meta
+    ev("Family.group.api.open('home')"); click('[data-act="fam-give"][data-v="-1"]')
+    gid = ev("Family.group.api.list('goals').find(x=>x.name==='Natal').id"); c0 = ev(f"Family.group.api.list('goals').find(x=>x.id==='{gid}').current")
+    fill(goal=gid, amount='50,00', src='free')
+    t.wait_for_function(f"Family.group.api.list('goals').find(x=>x.id==='{gid}').current==={c0}+5000")
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])
