@@ -36,15 +36,16 @@
    const b=state.bills?.find(b=>b.id===x.visit)
    const paid=state.money.find(t=>t.ref?.startsWith(x.visit+':'))
    return row('editT',state.tasks.indexOf(x),x.name,[fmt(x.date,{dateStyle:'medium'}),x.time,x.done?'Concluída':'Planejada',paid?'Pago '+money(-paid.amount):b?'Previsto '+money(b.amount):''].filter(Boolean).join(' · '))
-  }).join('')||line('Guarde o horário na rotina e escolha se deseja prever o custo.'),link('visit',0,'Planejar','soft'))
+  }).join('')||line('Reserve o horário e inclua uma previsão de custo se quiser.')+buttons(link('visit',0,'Planejar consulta')),list.length?link('visit',0,'Planejar','soft'):'')
   if(tab===3)return agenda+panel('Acompanhamento',line('A confirmação é feita com a clínica. Registre pagamentos nas contas do Nico. A Unyo não faz diagnóstico.')+buttons(Desk.launch(1),Desk.launch(2,'Agenda')))
   const h=state.profile?.health,goal=h?.goal||2000,drunk=today?.water||0
   const water=goal?panel('Água de hoje',value(Setup.liters(drunk)+' de '+Setup.liters(goal),drunk>=goal?'Meta do dia cumprida!':'Faltam '+Setup.liters(goal-drunk)+'. Um copo de cada vez.')+
    '<div class="waterbar"><i style="width:'+Math.min(100,Math.round(drunk*100/goal))+'%"></i></div>'+buttons(link('sip',0,icon('plus',16)+'Registrar água'),link('cupSize',0,'Meu copo','soft')),link('setupHealth',0,'Ajustar','soft'))
    :panel('Água de hoje',line('Conte seu peso para a Vivi calcular sua meta de água.'),link('setupHealth',0,'Configurar','soft'))
   const sl=today?.sleep,sleepCard=panel('Sono',sl!=null?value(Tracker.dur(sl),(today.bed?'Dormiu às '+today.bed+' e acordou às '+today.wake+'. ':'')+(sl<6?'Noite curta.':sl<=9?'Bom descanso.':'Bastante descanso.'))+'<div class="waterbar sleepbar"><i style="width:'+Math.min(100,Math.round(sl*100/8))+'%"></i></div>':line('Conte a que horas dormiu e acordou. Também dá para escrever no chat: “dormi 23h e acordei 7h”.'),link('logSleep',0,sl!=null?'Corrigir':'Registrar','soft'))
-  return water+sleepCard+panel('Como você está?',facesMood+line(today?.mood!=null?'Hoje · '+moods[today.mood]:'Escolha como foi o seu dia.')+
-   stats(['Sono',today?.sleep!=null?Tracker.dur(today.sleep):'– h'],['Água',(today?.water??'–')+' ml'],['Atividade',(today?.move??'–')+' min'])+buttons(add,link('section',2,'Evolução','soft')))+
+  const overview='<div class="wellToday">'+[['logSleep','Sono',sl!=null?Tracker.dur(sl):'Registrar'],['diary','Humor',moods[today?.mood]||'Registrar'],['diary','Movimento',today?.move!=null?today.move+' min':'Registrar']].map(([act,label,v])=>link(act,day(),'<small>'+label+'</small><b>'+v+'</b>','wellItem')).join('')+'</div>'
+  return overview+water+sleepCard+panel('Como você está?',facesMood+line(today?.mood!=null?'Hoje · '+moods[today.mood]:'Escolha como foi o seu dia.')+
+   buttons(add,link('section',2,'Evolução','soft')))+
    panel('Hábitos',value(habits(day())+' de '+dueCount(day()),'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
  }
  on('wellWeek',n=>{offset=Math.min(0,offset+ +n);render(false)})
@@ -90,6 +91,7 @@
   const goal=state.exerciseGoal
   const series=days.map(d=>({label:fmt(d,{weekday:'short'}).slice(0,3),val:completed.filter(t=>t.date===d).reduce((s,t)=>s+t.duration,0)}))
   const remaining=items.reduce((s,t)=>s+t.duration,0)-minutes
+  if(!items.length)return panel('Treinos da semana',line(goal?'Sua meta é de '+goal+' min por semana.':'Escolha o primeiro horário da semana.')+buttons(link('workout','','Planejar treino'),link('exerciseGoal','',goal?'Editar meta':'Definir meta','soft')))+panel('Na agenda',Desk.launch(2,'Lume'))
   return panel('Treinos da semana',artStat('activity','Minutos concluídos',minutes+' min',goal?(minutes>=goal?'Meta alcançada':'Faltam '+(goal-minutes)+' min para a sua meta'):'Defina uma meta pessoal se quiser.',goal?Desk.meter(minutes*100/goal):'')+
    stats(['Sessões',completed.length+' de '+items.length],['A fazer',remaining+' min'])+
    buttons(link('workout','','Planejar treino'),link('exerciseGoal','',goal?'Editar meta':'Definir meta','soft'))+

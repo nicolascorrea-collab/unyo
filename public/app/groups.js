@@ -116,7 +116,7 @@ function Group(kind,cfg){
    '<div class="heroActions">'+actions+'</div></section>'
  }
  // Fileira da equipe: cada assistente abre a seção que cuida no grupo.
- const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
+ const crew=L=>'<div class="toolbox grpcrew" style="--crew:'+L.length+'">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
  // Cada widget leva a cor do assistente que cuida daquilo, como os cartões do Início.
  const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team',standup:'chat',menu:'heart',activity:'bell',clients:'team',receivables:'wallet'}
@@ -130,7 +130,7 @@ function Group(kind,cfg){
  function people(){
   const canInvite=kind==='family'||g.owner
   return '<div class="teamhead"><span>'+g.members.length+(g.members.length>1?' pessoas':' pessoa')+'</span>'+(canInvite?btn('grp-invite',kind,icon('plus',16)+'Convidar','soft'):'')+'</div>'+
-   everyoneHome().map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:kind==='business'&&m.role==='manager'?' · gestor':'')+(m.kid?' · sem celular':'')+'</small></div>'+
+   everyoneHome().map(m=>'<div class="tperson"><span class="personInitial" aria-hidden="true" style="--pc:'+COLORS[m.color%8]+'">'+esc((m.name||'?').trim().slice(0,1).toUpperCase())+'</span>'+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.kid?'Criança · sem celular':m.role==='owner'?cfg.ownerLabel:kind==='business'&&m.role==='manager'?'Gestor':'Membro')+'</small></div>'+
     (kind==='business'&&g.owner&&m.id!==g.me&&m.role!=='owner'?btn('grp-role',kind+':'+m.id+'|'+(m.role==='manager'?'member':'manager'),m.role==='manager'?'Tirar gestor':'Tornar gestor','chip'):'')+
     (m.kid?btn('grp-kiddel',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+(g.owner&&m.id!==g.me&&!m.kid?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
    (kind==='business'?'<div class="permbox"><b>Números da empresa</b><small>Caixa, produtos, meta e contas a receber. '+(g.payload?.perms?.money==='all'?'Toda a equipe vê.':'Só você e os gestores veem.')+'</small>'+((g.owner||g.role==='manager')?btn('grp-perm',kind+':'+(g.payload?.perms?.money==='all'?'managers':'all'),g.payload?.perms?.money==='all'?'Deixar só com gestores':'Liberar para a equipe','chip'):'')+'</div>':'')+

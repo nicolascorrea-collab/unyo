@@ -18,10 +18,11 @@
   sheet.classList.toggle('compact',editing&&(height<530||innerHeight-height>110))
   if(atEnd)history.scrollTop=history.scrollHeight
   if(!editing)return
+  const behavior=document.body.classList.contains('quiet')||matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
   const box=sheet.getBoundingClientRect(),rect=field.getBoundingClientRect()
   const start=Math.max(top,box.top)+16,end=Math.min(top+height,box.bottom)-16
-  if(rect.bottom>end)sheet.scrollBy({top:rect.bottom-end,behavior:'smooth'})
-  else if(rect.top<start)sheet.scrollBy({top:-(start-rect.top),behavior:'smooth'})
+  if(rect.bottom>end)sheet.scrollBy({top:rect.bottom-end,behavior})
+  else if(rect.top<start)sheet.scrollBy({top:-(start-rect.top),behavior})
  }
  function schedule(){
   cancelAnimationFrame(frame)

@@ -9,6 +9,7 @@ with sync_playwright() as p:
   t.on('pageerror',lambda e:print(e))
   t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3000/app/?exemplos=1'))
   t.wait_for_function('!!navigator.serviceWorker.controller')
+  if t.locator('.skipIntro').count(): t.locator('.skipIntro').tap()
   t.tap('[data-act=guest]')
   assert t.evaluate("""async()=>{let i=new Image();i.src=document.querySelector('link[rel=apple-touch-icon]').href;await i.decode();return i.naturalWidth===180}""")
   if width==390:t.screenshot(path='/tmp/header-check.png')
@@ -20,9 +21,10 @@ with sync_playwright() as p:
    t.wait_for_timeout(100)
    assert t.evaluate('''()=>{dlg.scrollLeft=300;return !dlg.scrollLeft&&dlg.scrollWidth<=dlg.clientWidth&&[...dlg.querySelectorAll("input,select")].every(el=>el.getBoundingClientRect().right<=innerWidth-16)}''')
    if width==390 and mode=='editT':t.screenshot(path='/tmp/task-check.png')
+   if mode=="editT":t.locator("details.moreTask summary").tap()
    for height,offset in [(407,54),(310,0)]:
     t.evaluate('''([h,y])=>{
-      const fields=dlg.querySelectorAll('input')
+      const fields=[...dlg.querySelectorAll('input')].filter(el=>el.getClientRects().length)
       fields[fields.length-1].focus({preventScroll:true})
       Object.defineProperties(visualViewport,{height:{value:h,configurable:true},offsetTop:{value:y,configurable:true}})
       visualViewport.dispatchEvent(new Event('resize'))

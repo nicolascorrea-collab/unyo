@@ -16,10 +16,10 @@
   return ''
  }
  function summary(){const n=pendingTasks().length;return n?(n===1?'1 pendência':n+' pendências')+' até hoje':'Agenda em dia · escolha um foco'}
- function task(t){
+ function task(t,agenda=false){
   const i=state.tasks.indexOf(t)
   return '<div class="timelineRow">'+link('finishTask',i,icon(t.done?'circle':'check',18),'finish '+(t.done?'isDone':''))+
-   row('schedule',i,t.name,[short(t.date),t.time,t.duration?t.duration+' min':'',priorities[t.priority??(t.prio?2:0)]].filter(Boolean).join(' · '))+'</div>'
+   (agenda===true?'<time>'+esc(t.time||'—')+'</time>':'')+row('schedule',i,t.name,[agenda===true?'':short(t.date),agenda===true?'':t.time,t.duration?t.duration+' min':'',(t.priority||t.prio)?priorities[t.priority??2]:''].filter(Boolean).join(' · '))+'</div>'
  }
  const remaining=()=>state.timer?.end?Math.max(0,Math.ceil((state.timer.end-Date.now())/1000)):state.timer?.left??1500
  const minutesToday=()=>state.sessions?.filter(x=>x.date===day()).reduce((a,x)=>a+x.minutes,0)||0
@@ -33,7 +33,7 @@
    requestAnimationFrame(tick)
    const t=state.timer
    return panel('Tempo de foco','<div class="timer" id="timerFace"><strong id="countdown">–</strong><small>'+esc(t?.name||'Escolha a duração')+'</small></div>'+
-    buttons(t?link('timerToggle','','Pausar','action')+link('timerCancel','','Cancelar','soft'):[15,25,50].map(n=>link('timerStart',n,n+' min')).join('')+link('timerBreak',0,'Pausa de 5 min','soft'))+line('A sessão é registrada ao terminar, mesmo se você trocar de tela. Se o navegador suspender o app, o aviso aparece ao voltar.'))+
+    buttons(t?link('timerToggle','','Pausar','action')+link('timerCancel','','Cancelar','soft'):[15,25,50].map(n=>link('timerStart',n,'Iniciar '+n+' min',n===25?'action':'soft')).join('')+link('timerBreak',0,'Pausa de 5 min','soft'))+line('A sessão é registrada ao terminar, mesmo se você trocar de tela. Se o navegador suspender o app, o aviso aparece ao voltar.'))+
     panel('Seu histórico',banner('Foco de hoje',minutesToday()+' min','Sessões concluídas')+(state.sessions||[]).slice(-8).reverse().map(x=>line(short(x.date)+' · '+x.name+' · '+x.minutes+' min')).join(''))
   }
   const a=tasks(date)
@@ -43,7 +43,7 @@
    return link('chooseDay',d,'<small>'+fmt(d,{weekday:'short'}).slice(0,3)+'</small><b>'+d.slice(-2)+'</b><i style="opacity:'+(tasks(d).length?1:0)+'"></i>',j===3?'chosen':'')
   }).join('')+'</div>'
   return panel('Agenda',strip+banner(fmt(date,{weekday:'long',day:'numeric',month:'long'}),next||'Sem janela livre',next?'Próximo bloco livre de 30 min, entre 8h e 20h.':'Consulte outro horário das 8h às 20h.')+
-   buttons(link('block',2,'Reservar bloco'),link('editT',-1,'Nova tarefa','soft'))+a.map(task).join(''))+
+   buttons(link('block',2,'Reservar bloco'),link('editT',-1,'Nova tarefa','soft'))+a.map(x=>task(x,true)).join(''))+
    panel('Seu ritmo',stats(['Tarefas feitas',a.filter(t=>t.done).length+' de '+a.length],['Foco hoje',minutesToday()+' min'])+line('Toque no nome de uma tarefa para priorizar, escolher horário ou iniciar foco. Use a duração para reservar um bloco.')+buttons(link('section',1,'Priorizar','soft'),link('section',2,'Entrar em foco')))
  }
  let audio

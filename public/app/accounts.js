@@ -127,7 +127,7 @@ function access(mode='login'){
   field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
 '':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+
-  (reset?'':field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"')+btn('showPass',0,eyeMarkup(true)+' senha','link passToggle'))+
+  (reset?'':'<div class="passwordField">'+field('Senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="'+(mode==='login'?'current':'new')+'-password"')+btn('showPass',0,eyeMarkup(true)+' senha','link passToggle','Mostrar senha')+'</div>')+
   (reg?'<p class="fine">Ao criar a conta você concorda com a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a> do beta.</p>':'')+'<div role="alert" id="authError"></div>'+submit(reg?'Criar minha conta':reset?'Enviar link':'Entrar')+'</form>'+
   (mode==='login'?btn('access','register','Criar conta','wide link')+btn('access','recover','Esqueci minha senha','wide link'):btn('access','login','Já tenho conta','wide link')),async d=>{
     const form=$('#inside form'),button=form.querySelector('button.primary'),error=$('#authError')

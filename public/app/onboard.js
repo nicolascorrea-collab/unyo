@@ -16,11 +16,11 @@ const Onboard=(()=>{
  // Quais passos aparecem depende das áreas escolhidas no primeiro.
  const steps=()=>['start',has('health')&&'health',has('finance')&&'finance',(has('tasks')||has('habits'))&&'routine',has('study')&&'study',has('business')&&'business','end'].filter(Boolean)
  const head=(i,text)=>{const s=steps(),n=s.indexOf(s[step])
-  return '<div class="onbProgress" aria-label="Passo '+(n+1)+' de '+s.length+'">'+s.map((_,j)=>'<i class="'+(j<=n?'on':'')+'"></i>').join('')+'</div><div class="tourhead">'+face(i,72)+'<p>'+text+'</p></div>'}
+  return '<div class="stepName">Passo '+(n+1)+' de '+s.length+'</div><div class="onbProgress" aria-label="Passo '+(n+1)+' de '+s.length+'">'+s.map((_,j)=>'<i class="'+(j<=n?'on':'')+'"></i>').join('')+'</div><div class="tourhead">'+face(i,72)+'<p>'+text+'</p></div>'}
  const nav=(label='Continuar')=>submit(label)+(step?btn('onb-back',0,'Voltar','wide link'):btn('onb-skip',0,'Configurar depois','wide link'))
  const forms={
-  start:()=>['Bem-vindo à Unyo',head(6,'Vamos deixar o app do seu jeito. Leva um minuto e dá para mudar tudo depois.')+'<form>'+
-   field('Como quer ser chamado?','name',a.name||state.name||'','text','required maxlength="16" autocomplete="given-name"')+
+  start:()=>['Boas-vindas à Unyo',head(6,'Vamos deixar o app do seu jeito. Leva um minuto e dá para mudar tudo depois.')+'<form>'+
+   field('Seu nome ou apelido','name',a.name||state.name||'','text','required maxlength="16" autocomplete="given-name"')+
    chips('O que você quer organizar?','area',AREAS.map(x=>[x[0],x[1]]),'checkbox',v=>a.areas.includes(v))+nav()+'</form>',d=>{
     a.name=d.name.trim().slice(0,16);a.areas=AREAS.map(x=>x[0]).filter(k=>d['area_'+k])
     if(!a.areas.length)return warn('Escolha pelo menos uma área.')

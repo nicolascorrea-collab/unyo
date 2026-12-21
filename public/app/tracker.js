@@ -12,13 +12,13 @@ const Tracker=(()=>{
  function water(ml){const d=entryOf();delete d.sample;d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push([Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
  // Janela da água: escolhe a quantidade, confirma, e dá para desfazer o que foi registrado hoje.
  function waterSheet(pre){
-  const d=entryOf(),goal=state.profile?.health?.goal||2000,cup=cup_(),w=d.water||0
+  const d=state.diary?.[day()]||{},goal=state.profile?.health?.goal||2000,cup=cup_(),w=d.water||0
   const amounts=[...new Set([100,200,cup,300,500])].sort((a,b)=>a-b)
   const sel=pre&&pre>0?pre:cup
   const log=(d.sips||[]).slice().reverse()
   modal('Água de hoje','<div class="waterSummary"><div class="wsum"><b>'+Setup.liters(w)+'</b>'+(goal?'<span> de '+Setup.liters(goal)+'</span>':'')+'</div>'+
    (goal?'<div class="waterbar"><i style="width:'+Math.min(100,Math.round(w*100/goal))+'%"></i></div>':'')+
-   '</div><p class="wq">Quanto você bebeu agora?</p><div class="flowchips wchips">'+amounts.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" data-ml="'+v+'">'+v+' ml'+(v===cup?' · copo':'')+'</button>').join('')+'</div>'+
+   '<small class="waterPreview" aria-live="polite"></small></div><p class="wq">Quanto você bebeu agora?</p><div class="flowchips wchips">'+amounts.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" data-ml="'+v+'">'+v+' ml'+(v===cup?' · copo':'')+'</button>').join('')+'</div>'+
    '<form data-entry="0">'+field('Quantidade em ml','ml',sel,'number','required min="10" max="3000" inputmode="numeric"')+'<button class="primary wide">Confirmar</button></form>'+
    (log.length?'<p class="wq">Registrado hoje</p><div class="wlog">'+log.map(([ts,ml])=>'<div><span>'+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+ml+' ml</b>'+btn('sip-undo',ts,icon('x',16),'round mini','Apagar '+ml+' ml')+'</div>').join('')+'</div>':''),f=>{
    const ml=Math.round(+f.ml);if(!(ml>0))return
@@ -32,6 +32,8 @@ const Tracker=(()=>{
     button.classList.toggle('on',selected)
     button.setAttribute('aria-pressed',String(selected))
    }
+   const preview=dlg.querySelector('.waterPreview')
+   if(preview)preview.textContent=fieldMl.validity.valid?'Após registrar · '+Setup.liters(w+amount):''
    confirm.textContent=fieldMl.validity.valid?'Registrar '+amount+' ml':'Registrar água'
   }
   $('.wchips').addEventListener('click',e=>{
@@ -86,21 +88,33 @@ const Tracker=(()=>{
   return out.length?out:null
  }
  function sleepForm(){
-  const x=entryOf()
+  const x=state.diary?.[day()]||{}
   modal('Como você dormiu?','<form data-entry="0"><div class="two">'+field('Dormi às','bed',x.bed||state.profile?.health?.sleep||'23:00','time','required')+field('Acordei às','wake',x.wake||state.profile?.health?.wake||'07:00','time','required')+'</div><p class="fine" id="sleepcalc"></p>'+submit('Registrar sono')+'</form>',d=>{
    const b=clock(d.bed),w=clock(d.wake),h=hours(b,w)
    const undo=checkpoint(['diary']);sleep(h,b,w);if(save()){dlg.close();render(false);note(dur(h)+' de sono',undo)}
   })
-  const f=$('#inside form'),calc=()=>{const b=clock(f.bed.value),w=clock(f.wake.value);$('#sleepcalc').textContent=b!=null&&w!=null?'Total: '+dur(hours(b,w)):''}
+  const f=$('#inside form'),calc=()=>{const b=clock(f.bed.value),w=clock(f.wake.value);$('#sleepcalc').textContent=b!=null&&w!=null?dur(hours(b,w))+(b>w?' · de ontem para hoje':' de sono'):''}
   f.addEventListener('input',calc);calc()
  }
  function cupForm(){
   const c=cup()
-  modal('Tamanho do seu copo','<div class="flowchips">'+[200,250,300,350,500].map(v=>'<button type="button" class="chip'+(v===c?' on':'')+'" data-cup="'+v+'">'+v+' ml</button>').join('')+'</div><form data-entry="0">'+field('Ou digite em ml','cup',c,'number','required min="50" max="2000" inputmode="numeric"')+submit('Salvar')+'</form>',d=>{
+  modal('Tamanho do seu copo','<div class="flowchips cupChoices">'+[200,250,300,350,500].map(v=>'<button type="button" class="chip'+(v===c?' on':'')+'" data-cup="'+v+'">'+v+' ml</button>').join('')+'<button type="button" class="chip" data-other>Outro</button></div><form data-entry="0">'+field('Ou digite em ml','cup',c,'number','required min="50" max="2000" inputmode="numeric"')+submit('Salvar')+'</form>',d=>{
    state.profile??={};state.profile.health??={};state.profile.health.cup=Math.round(+d.cup)
    if(save()){dlg.close();render(false);note('Copo de '+state.profile.health.cup+' ml')}
   })
-  $('#inside .flowchips').addEventListener('click',e=>{const b=e.target.closest('[data-cup]');if(b){$('#inside form').cup.value=b.dataset.cup;$('#inside form').requestSubmit()}})
+  const fieldCup=$('#inside form').cup
+  function highlight(){
+   for(const el of dlg.querySelectorAll('[data-cup]')){
+    el.classList.toggle('on',Number(el.dataset.cup)===fieldCup.valueAsNumber)
+    el.setAttribute('aria-pressed',String(el.classList.contains('on')))
+   }
+  }
+  $('.cupChoices').addEventListener('click',e=>{
+   if(e.target.closest('[data-other]')){fieldCup.focus();fieldCup.select();return}
+   const b=e.target.closest('[data-cup]')
+   if(b){fieldCup.value=b.dataset.cup;highlight()}
+  })
+  fieldCup.addEventListener('input',highlight);highlight()
  }
  return {waterSheet,dur,read,cup,sleepForm,cupForm,water}
 })()

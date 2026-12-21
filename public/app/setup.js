@@ -40,8 +40,8 @@ const Setup=(()=>{
      P().focus={start:d.start,end:d.end,block:+d.block};done(2,'Pronto, vou respeitar seu horário')}]},
   3:()=>{const b=P().business||{}
    return ['Oi, eu sou a Zuri',intro(3,'Antes de propor qualquer teste, quero entender sua ideia ou seu negócio.')+'<form>'+
-    field('Nome do negócio ou da ideia','name',b.name||'','text','maxlength="60"')+field('O que você vende ou quer vender','offer',b.offer||'','text','maxlength="80"')+
-    field('Quem é o cliente','client',b.client||'','text','maxlength="80"')+submit('Salvar')+'</form>'+later(3),d=>{
+    field('Nome do negócio ou da ideia','name',b.name||'','text','maxlength="60" placeholder="Ex.: Estúdio Norte"')+field('O que você vende ou quer vender','offer',b.offer||'','text','maxlength="80" placeholder="Ex.: Identidade visual"')+
+    field('Quem é o cliente','client',b.client||'','text','maxlength="80" placeholder="Ex.: Lojas de bairro"')+submit('Salvar')+'</form>'+later(3),d=>{
      P().business={name:d.name.trim(),offer:d.offer.trim(),client:d.client.trim()};done(3,'Anotado! Vamos testar com calma')}]},
   4:()=>{const s=P().study||{}
    return ['Oi, eu sou a Pipa',intro(4,'O que você está estudando agora? Eu monto revisões curtas a partir disso.')+'<form>'+
@@ -50,13 +50,13 @@ const Setup=(()=>{
      P().study={exam:d.exam,subject:d.subject.trim(),minutes:+d.minutes||25,goal:d.goal.trim()};done(4,'Bora estudar um pouco por dia');if(d.exam>day())study()}]},
   5:()=>{const l=P().leisure||{}
    const likes=['Música','Natureza','Filmes e séries','Comer fora','Esporte','Leitura','Viagens','Jogos']
-   return ['Oi, eu sou o Sol',intro(5,'Quero achar espaço para aquilo de que você gosta, cabendo no seu bolso.')+'<form>'+
+   return ['Oi, eu sou a Sol',intro(5,'Quero achar espaço para aquilo de que você gosta, cabendo no seu bolso.')+'<form>'+
     num('Quanto quer gastar com lazer por mês (R$)','budget',l.budget,'min="0" step="0.01"')+
     '<fieldset class="chipset"><legend>Do que você gosta?</legend>'+likes.map(x=>'<label><input type="checkbox" name="like_'+x+'" '+(l.likes?.includes(x)?'checked':'')+'><span>'+x+'</span></label>').join('')+'</fieldset>'+submit('Salvar')+'</form>'+later(5),d=>{
      P().leisure={budget:d.budget===''?null:+String(d.budget).replace(',','.'),likes:likes.filter(x=>d['like_'+x])};done(5,'Vou trazer ideias que combinam com você')}]}
  }
  function done(i,msg){(state.setup??={})[keys[i]]=true;if(save()){dlg.close();render(false);note(msg)}}
- function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn);dlg.classList.add('tour');dlg.dataset.tour=keys[i]}
+ function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn,i);dlg.classList.add('tour');dlg.dataset.tour=keys[i]}
  function dismiss(){
   const key=dlg.dataset.tour
   if(!key||!dlg.classList.contains('tour'))return

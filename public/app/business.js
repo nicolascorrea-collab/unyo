@@ -23,7 +23,7 @@ const Team=(()=>{
   if(a.g().canMoney===false)return '<p class="empty">Os números da empresa ficam com o dono e os gestores.</p>'
   const L=a.list('cash').slice().sort((x,y)=>y.date.localeCompare(x.date))
   const n=Zuri.numbers(a.P(),today().slice(0,7))
-  return Desk.banner('Resultado de '+fmt(today(),{month:'long'}),(n.profit<0?'−':'')+money(Math.abs(n.profit)),'Entradas menos custos e outras saídas')+
+  return Desk.banner(a.g().name+' · '+fmt(today(),{month:'long'}),(n.profit<0?'−':'')+money(Math.abs(n.profit)),'Entradas menos custos e outras saídas')+
    Desk.stats(['Entradas',money(n.rev)],['Saídas',money(n.vari+n.fixed+n.other)])+
    '<div class="teamhead"><span>Entradas e saídas da empresa</span>'+btn('biz-cash',-1,icon('plus',16)+'Lançar','soft')+'</div>'+
    (L.length?L.slice(0,40).map(x=>'<div class="trow">'+btn('biz-cash',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.kind==='fixed'?'custo fixo':x.kind==='var'?'custo variável':x.amount>0?'venda':'saída')+' · '+a.who(x.by).toLowerCase()+'</small>','tmain')+'<em class="tval'+(x.amount>0?' pos':'')+'">'+(x.amount>0?'+':'−')+money(Math.abs(x.amount))+'</em></div>').join('')
@@ -120,7 +120,7 @@ const Team=(()=>{
   const load=g.members.map(p=>({id:p.id,n:a.list('tasks').filter(t=>!t.done&&t.owner===p.id).length})).sort((x,y)=>y.n-x.n),maxL=Math.max(1,...load.map(x=>x.n))
   const sub=mine.length?(mine.length===1?'1 tarefa sua':mine.length+' tarefas suas')+(late?', '+late+(late>1?' atrasadas':' atrasada'):'')+'.':'Suas tarefas estão em dia.'
   const numbersCard=(n?a.widget('numbers',3,'Zuri · '+fmt(d,{month:'long'}),'<div class="gwnums"><div><span>Faturamento</span><b>'+money(n.rev)+'</b></div><div><span>Lucro</span><b class="'+(n.profit<0?'neg':'')+'">'+(n.profit<0?'−':'')+money(Math.abs(n.profit))+'</b></div></div>'+(tip?'<span class="gwtip">'+tip[0]+'</span>':'')+(P.goal?bar(Math.min(1,n.rev/P.goal))+'<span class="hint">Meta: '+money(P.goal)+'</span>':''),btn('grp-tab','business:numbers',icon('chart',15)+'Análise','chip')+btn('biz-cash',-1,icon('plus',15)+'Venda','chip'),true):'')
-  const tasksCard=a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?(late?'desde ':'próxima ')+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip','Concluir '+esc(t.name))).join(''),true)
+  const tasksCard=a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?(late?'desde ':'próxima ')+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+'<span>'+esc(t.name)+'</span>','hchip','Concluir '+esc(t.name))).join(''),true)
   return a.hero(sub,btn('zuri-ask',0,icon('chat',18)+'Falar com Zuri','primary')+btn('biz-task',-1,icon('plus',17)+'Tarefa','briefBtn'))+
    a.crew([[3,'numbers','Números'],[2,'tasks','Tarefas'],[1,'cash','Caixa'],[6,'standup','Hoje'],[4,'products','Produtos']].filter(([,t])=>g.canMoney!==false||!['numbers','cash','products'].includes(t)).concat(g.canMoney===false?[[6,'deals','Funil']]:[]))+
    a.grid(moneyOnly(g,
@@ -128,8 +128,8 @@ const Team=(()=>{
 
    (late?tasksCard+numbersCard:numbersCard+tasksCard)+
    (()=>{const {answered,blocks}=teamDay(a),mine=teamDay(a).S[g.me];return a.widget('standup',6,'Hoje na equipe','<strong>'+answered+'<small> de '+g.members.length+'</small></strong><span class="hint">'+(blocks.length?'<span class="lateTag">'+blocks.length+(blocks.length>1?' travas':' trava')+'</span> · ':'')+(mine?'você já respondeu':'conte o que vai fazer hoje')+'</span>',mine?'':btn('biz-sd',0,icon('chat',15)+'Responder','chip'),true)})()+
-   a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Cliente','chip'))+
-   (()=>{const o=a.list('receivables').filter(r=>!r.paid),late=o.filter(r=>r.due<d);return a.widget('receivables',1,'A receber','<strong>'+money(o.reduce((s,r)=>s+r.amount,0))+'</strong><span class="hint">'+(late.length?'<span class="lateTag">'+late.length+(late.length>1?' em atraso':' em atraso')+'</span> · ':'')+(o.length?o.length+(o.length>1?' cobranças':' cobrança'):'nada em aberto')+'</span>',btn('biz-rec',-1,icon('plus',15)+'Lançar','chip'))})()+
+   a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Negócio','chip'))+
+   (()=>{const o=a.list('receivables').filter(r=>!r.paid),late=o.filter(r=>r.due<d);return a.widget('receivables',1,'A receber','<strong>'+money(o.reduce((s,r)=>s+r.amount,0))+'</strong><span class="hint">'+(late.length?'<span class="lateTag">'+late.length+' em atraso</span> · ':'')+(o.length?o.length+(o.length>1?' cobranças':' cobrança'):'nada em aberto')+'</span>',btn('biz-rec',-1,icon('plus',15)+'Lançar','chip'))})()+
    a.widget('clients',5,'Clientes','<strong>'+a.list('clients').length+'</strong><span class="hint">'+(a.list('clients').length?'com histórico de compras':'cadastre quem compra')+'</span>',btn('biz-client',-1,icon('plus',15)+'Cliente','chip'))+
    a.widget('cash',1,'Saídas do mês',n?'<strong>'+money(n.vari+n.fixed+n.other)+'</strong><span class="hint">Entradas de '+money(n.rev)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
    a.widget('products',4,'Produtos','<strong>'+prods.length+'</strong><span class="hint">'+(low?esc(low.name)+' deixa '+Math.round(low.mg*100)+'%':'preço e custo de cada um')+'</span>',btn('biz-prod',-1,icon('plus',15)+'Produto','chip'))+
@@ -145,8 +145,7 @@ const Team=(()=>{
  function standup(a){
   const g=a.g(),d=today(),y=shift(d,-1),{S}=teamDay(a),Y=SD(a)[y]||{}
   const card=(m,R)=>{const r=R[m.id];return '<div class="sdrow">'+'<b>'+a.dot(m.id)+a.who(m.id)+'</b>'+(r?(r.did?'<p><span>Fez</span>'+esc(r.did)+'</p>':'')+(r.plan?'<p><span>Hoje</span>'+esc(r.plan)+'</p>':'')+(r.block?'<p class="block"><span>Travando</span>'+esc(r.block)+'</p>':''):'<p class="empty">Ainda não respondeu.</p>')+'</div>'}
-  return '<p class="wkjuno">'+face(6,24)+' '+esc(junoLine(a))+'</p>'+
-   head('Hoje · '+fmt(d,{weekday:'long',day:'numeric'}),btn('biz-sd',0,S[g.me]?'Editar o meu':'Responder','soft'))+g.members.map(m=>card(m,S)).join('')+
+  return head('Hoje · '+fmt(d,{weekday:'long',day:'numeric'}),btn('biz-sd',0,S[g.me]?'Editar o meu':'Responder','soft'))+g.members.map(m=>card(m,S)).join('')+
    (Object.keys(Y).length?head('Ontem')+g.members.filter(m=>Y[m.id]).map(m=>card(m,Y)).join(''):'')
  }
  // Quem não vê os números da empresa não vê os widgets de caixa, produtos e Zuri.
@@ -162,7 +161,7 @@ const Team=(()=>{
   tabs:[
    ['numbers','Números',numbers,3,a=>'Faturamento, lucro, margem e dicas da Zuri com o que está no Caixa.',btn('zuri-ask',0,icon('chat',17)+'Falar com Zuri','primary')],
    ['tasks','Tarefas',tasks,2,a=>'Tarefas da empresa com responsável e prazo.',btn('biz-task',-1,icon('plus',17)+'Nova tarefa','primary')],
-   ['standup','Hoje na equipe',standup,6,a=>junoLine(a),btn('biz-sd',0,icon('chat',17)+'Responder','primary')],
+   ['standup','Hoje na equipe',standup,6,a=>esc(junoLine(a)),a=>btn('biz-sd',0,icon('chat',17)+(teamDay(a).S[a.g().me]?'Editar resposta':'Responder'),'primary')],
    ['deals','Funil',deals,6,a=>'Clientes e oportunidades, de contato a venda ganha.',btn('biz-deal',-1,icon('plus',17)+'Nova oportunidade','primary')],
    ['clients','Clientes',clients,5,a=>'Quem compra de vocês, com oportunidades, vendas e o que falta receber.',btn('biz-client',-1,icon('plus',17)+'Novo cliente','primary')],
    ['receivables','A receber',receivables,1,a=>{const o=a.list('receivables').filter(r=>!r.paid);return o.length?o.length+(o.length>1?' cobranças em aberto':' cobrança em aberto')+'.':'Vendas a prazo, parcelas e serviços para cobrar.'},btn('biz-rec',-1,icon('plus',17)+'Lançar','primary')],

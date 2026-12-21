@@ -33,10 +33,10 @@
    start+=pct
    legend.push(link('category',i,'<i style="background:'+palette[i]+'"></i><span>'+categories[i]+'<small>'+money(n)+'</small></span><b>'+Math.round(pct*100)+'%</b>','legendRow'))
   })
-  return '<div class="pieBox"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices.join('')+'</svg><div>'+legend.join('')+'</div></div>'
+  return '<div class="pieBox"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices.join('')+'<circle pointer-events="none" cx="100" cy="100" r="63" fill="var(--surface)"/><text pointer-events="none" x="100" y="107" text-anchor="middle" font-weight="650" font-size="'+Math.min(24,184/money(out).length)+'" fill="var(--ink)">'+esc(money(out))+'</text></svg><div>'+legend.join('')+'</div></div>'
  }
- function expenseRows(items){
-  return items.map(x=>row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x),x.name,short(x.date)+' · '+(x.adjustment?'Ajuste':x.amount>0?x.category||'Receita':x.category||category(x.name)),'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
+ function expenseRows(items,group=false){
+  return items.map((x,j)=>(group&&x.date!==items[j-1]?.date?'<h3 class="dateGroup">'+(x.date===day()?'Hoje':fmt(x.date,{day:'numeric',month:'short',year:'numeric'}))+'</h3>':'')+row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x),x.name,(group?'':short(x.date)+' · ')+(x.adjustment?'Ajuste':x.amount>0?x.category||'Receita':x.category||category(x.name)),'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
  }
  on('category',v=>{
   const f=finances(),i=+v
@@ -85,17 +85,17 @@
   const carry=f.late.length?panel('Vencidas de meses anteriores',reminder({bills:f.late})):''
   const prefs=state.profile?.finance||{}
   const start=!state.money.length?panel('Comece aqui',buttons(link('balanceAdjust',0,'Ajustar saldo'),link('stmt-pick',0,'Importar extrato','soft'),fixed)):''
-  if(tab===0)return start+panel('Seu mês',banner('Saldo em '+fmt(date,{dateStyle:'short'}),money(balance(date)),'Após as previsões do mês · '+money(f.free))+
-   stats(['Entradas',money(f.income)],['Gastos por compra',money(f.out)])+line([prefs.payday?'Pagamento dia '+prefs.payday:'',prefs.income?'Renda '+money(prefs.income*100):'',prefs.save?'Reserva desejada '+money(prefs.save*100):''].filter(Boolean).join(' · '))+buttons(fixed,split,link('balanceAdjust',0,'Ajustar saldo','soft'))+alerts(f).map(line).join(''),link('hideMoney',0,eyeMarkup(),'soft'))+carry+
-   '<div class="overviewPie">'+panel('Gastos · '+money(f.out),pie(f)+buttons(link('editM',-1,icon('plus',16)+'Lançamento'),link('section',1,'Ver extrato','soft')),link('section',3,'Limites','soft'))+'</div>'+
+  if(tab===0)return start+panel('Seu mês',banner(date===day()?'Saldo hoje':'Saldo em '+short(date),money(balance(date)),'Após as previsões do mês · '+money(f.free))+
+   stats(['Entradas',money(f.income)],['Gastos por compra',money(f.out)])+line([prefs.payday?'Pagamento dia '+prefs.payday:'',prefs.income?'Renda '+money(prefs.income*100):'',prefs.save?'Reserva desejada '+money(prefs.save*100):''].filter(Boolean).join(' · '))+(state.money.length?buttons(add,link('section',1,'Ver extrato','soft'))+'<details><summary>Contas e ajustes</summary>'+buttons(fixed,split,link('balanceAdjust',0,'Ajustar saldo','soft'))+'</details>':buttons(add))+alerts(f).map(line).join(''),link('hideMoney',0,eyeMarkup(),'soft'))+carry+
+   '<div class="overviewPie">'+panel('Gastos por categoria',pie(f),link('section',3,'Limites','soft'))+'</div>'+
    panel('A pagar · '+money(f.pending),reminder(f),link('section',2,'Contas','soft'))+
    panel('Últimos lançamentos',expenseRows(f.items.slice(0,4)),link('section',1,'Ver todos','soft'))
   if(tab===1)return '<div class="widePanel">'+panel('Extrato',stats(['Entradas',money(f.income)],['Saídas',money(-f.items.reduce((s,x)=>s+(x.amount<0&&!x.adjustment?x.amount:0),0))])+
-   field('Buscar em todos os meses','find','','search','id="ledgerSearch" placeholder="Descrição, categoria ou valor"')+'<select id="ledgerFilter" aria-label="Filtrar lançamentos"><option value="">Todos os tipos</option><option value="-1">Saídas</option><option value="1">Entradas</option></select>'+'<div id="entries">'+expenseRows(f.items)+'</div>',add)+'</div>'
+   '<div class="ledgerTools">'+field('Buscar em todos os meses','find','','search','id="ledgerSearch" placeholder="Descrição, categoria ou valor"')+'<select id="ledgerFilter" aria-label="Filtrar lançamentos"><option value="">Todos os tipos</option><option value="-1">Saídas</option><option value="1">Entradas</option></select></div><div id="entries">'+expenseRows(f.items,true)+'</div>',add)+'</div>'
   if(tab===2)return carry+panel('Vencimentos',Desk.value(money(f.pending),'Em aberto neste mês · selecione para pagar')+reminder(f)+buttons(fixed,link('income',0,'Receita fixa','soft'),split))+
    panel('Contas fixas',(state.bills||[]).map((x,i)=>x.repeat&&!x.stop?row('bill',i,x.name,'Todo dia '+x.date.slice(-2)+' · '+money(x.amount)):'' ).join('')||line('Cadastre o primeiro vencimento e o Nico repete todo mês.'))
   return panel('Limites mensais',line('Toque numa categoria para definir o limite. Ele continua valendo nos próximos meses até você mudar.')+
-   categories.map((c,i)=>row('budget',i,c,f.limits[i]?money(f.spent[i])+' de '+money(f.limits[i]):money(f.spent[i])+' gastos',f.limits[i]?'<b>'+Math.round(f.spent[i]*100/f.limits[i])+'%</b>':icon('plus')).replace('class="workRow"',f.limits[i]&&f.spent[i]>f.limits[i]?'class="workRow overLimit"':'class="workRow"')+(f.limits[i]?meter(100*f.spent[i]/f.limits[i]):'')).join(''))+
+   categories.map((c,i)=>({c,i,score:f.limits[i]?1+f.spent[i]/f.limits[i]:f.spent[i]?1:0})).sort((a,b)=>b.score-a.score).map(({c,i})=>row('budget',i,c,f.limits[i]?money(f.spent[i])+' de '+money(f.limits[i]):money(f.spent[i])+' gastos',f.limits[i]?'<b>'+Math.round(f.spent[i]*100/f.limits[i])+'%</b>':icon('plus')).replace('class="workRow"',f.limits[i]&&f.spent[i]>f.limits[i]?'class="workRow overLimit"':'class="workRow"')+(f.limits[i]?meter(100*f.spent[i]/f.limits[i]):'')).join(''))+
    ((state.catRules||[]).length?panel('Regras de categoria',line('Criadas quando você corrige a categoria de um lançamento.')+(state.catRules||[]).map((r,k)=>row('dropRule',k,'“'+r.k+'”','Sempre '+r.c,icon('trash',16))).join('')):'')+
    panel('Projeção',banner('Saldo previsto no fim do mês',money(f.free),'Saldo acumulado até o fim do mês menos '+money(f.pending)+' a pagar neste mês.')+alerts(f).map(line).join('')+buttons(link('goalForm','','Criar meta de economia')))
  }
@@ -104,7 +104,7 @@
   if(!['ledgerSearch','ledgerFilter'].includes(e.target.id))return
   const q=plain($('#ledgerSearch').value),type=+$('#ledgerFilter').value
   const matches=state.money.filter(x=>(!type||Math.sign(x.amount)===type)&&(!q||Math.abs(x.amount)===amountOf(q)||plain([x.name,x.category,x.amount>0?'receita':'despesa',money(x.amount)].join(' ')).includes(q)))
-  $('#entries').innerHTML=expenseRows(q||type?matches.sort((a,b)=>b.date.localeCompare(a.date)):finances().items)
+  $('#entries').innerHTML=expenseRows(q||type?matches.sort((a,b)=>b.date.localeCompare(a.date)):finances().items,true)
  })
  on('budget',v=>{
   const i=+v,m=month()
@@ -185,7 +185,7 @@
  }
  function page(){
   const m=date.slice(0,7)
-  if(!cards().length)return panel('Meu primeiro cartão',visual('Nico','Fatura do mês',0,0,0)+buttons(link('creditCard',-1,icon('plus',17)+'Adicionar cartão'))+
+  if(!cards().length)return panel('Meu primeiro cartão','<div class="emptyCard">'+icon('credit',30)+'<strong>Organize suas faturas</strong><span>Informe o fechamento e o vencimento.</span></div>'+buttons(link('creditCard',-1,icon('plus',17)+'Adicionar cartão'))+
    line('Informe um apelido e as datas da fatura. Nunca digite número do cartão, código ou senha.'))+
    panel('Como funciona',line('O Nico prevê cada parcela em Contas. Quando você registra o pagamento, as compras aparecem no extrato nas suas categorias.')+line('Você controla os registros. Nenhum banco é acessado.'))
   return cards().map((c,i)=>{

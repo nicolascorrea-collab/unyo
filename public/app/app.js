@@ -112,7 +112,7 @@ function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.fr
 function topAreas(){const u=state.usage||{},base=[1,0,4,2,5,3,6];return base.slice().sort((x,y)=>(u[y]||0)-(u[x]||0)||base.indexOf(x)-base.indexOf(y)).slice(0,3)}
 function hero(){
  const pos=[[3,35,1,30,9],[6,10,24,32,-13],[0,61,15,31,12],[2,0,56,29,-10],[1,23,49,31,6],[4,48,55,28,-6],[5,71,53,28,9]]
- if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,icon('spark',18),'briefBtn round','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
+ if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,'Resumo','briefBtn briefLabel','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
  return '<section class="hero">'+btn('heroToggle',0,icon('collapse',18),'round heroToggle','Compactar topo')+'<div class="intro"><div class="date">'+icon('date',17)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1><p>Como sua equipe pode ajudar hoje?</p>'+'<div class="heroActions">'+btn('chat',6,icon('chat',18)+'Falar com Juno','primary')+btn('summary',0,icon('spark',18)+'Meu resumo','briefBtn')+'</div>'+'</div><div class="pile"><svg viewBox="0 0 500 270" class="deco"><path d="M42 52Q44 76 62 77Q43 79 42 102Q40 79 22 77Q40 76 42 52M455 14Q457 32 470 33Q457 35 455 53Q453 35 440 33Q453 32 455 14"/><path d="M142 52L126 33M160 39L153 18M126 69L105 62" fill="none" stroke="#18181c" stroke-width="5" stroke-linecap="round"/></svg>'+pos.map(([i,x,y,w,r])=>'<button aria-label="Conversar com '+names[i]+'" data-act="chat" data-v="'+i+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;--r:'+r+'deg">'+face(i)+'</button>').join('')+'</div></section>'
 }
 function planner(){
@@ -126,9 +126,10 @@ function planner(){
  const a=tasks(),total=a.length+dueCount(date),done=a.filter(x=>x.done).length+habits(date)
  const pct=total?Math.round(100*done/total):0
  const msg=total?(done===total?'Tudo feito!':done+' de '+total+' concluídos'):'Dia livre'
+ const summary=total?'Tarefas '+a.filter(x=>x.done).length+'/'+a.length+' · Hábitos '+habits(date)+'/'+dueCount(date):'Tarefas e hábitos'
  const sub=total?'<div class="track"><i style="width:'+pct+'%"></i></div>':'<span>Planeje sua primeira atividade.</span>'
  return '<div class="planner"><div class="week card"><div class="between">'+btn('shift',-7,icon('left',18),'round','Semana anterior')+btn('date',0,fmt(date,{month:'long',year:'numeric'}),'month')+btn('shift',7,icon('right',18),'round','Próxima semana')+'</div><div class="weekdays">'+days+'</div></div>'+
- '<div class="planSummary">'+face(2,78)+'<div><small>Tarefas e hábitos</small><strong>'+msg+'</strong>'+sub+'</div>'+btn('editT',-1,icon('plus',23),'round','Nova tarefa')+'</div></div>'
+ '<div class="planSummary">'+face(2,78)+'<div><small>'+summary+'</small><strong>'+msg+'</strong>'+sub+'</div>'+btn('editT',-1,icon('plus',23),'round','Nova tarefa')+'</div></div>'
 }
 function stats(){
  if(view===3)return planner()
@@ -172,8 +173,8 @@ function stats(){
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
  let a=h?state.habits.filter(x=>dueOn(x,date)):tasks()
- // No Início: pendentes primeiro e as concluídas de hoje continuam visíveis, riscadas.
- if(short)a=[...a.filter(x=>!x.done),...a.filter(x=>x.done)].slice(0,6)
+ if(short)a=a.filter(x=>!x.done).slice(0,3)
+ else if(!h)a=a.slice().sort((x,y)=>Number(!!x.done)-Number(!!y.done))
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
@@ -181,17 +182,18 @@ function rows(h=false,short=false){
  }).join('')
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
-function agenda(short){return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
+function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
 function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia':'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
- return '<section class="inbox"><h1>Conversas</h1><p>'+(user?'Conversas com sua equipe':'Respostas locais')+'</p><div class="logs card">'+ids.map(i=>{
+ return '<section class="inbox"><div class="teamTitle"><h1>Conversas</h1>'+btn('go',1,'Equipe','soft')+'</div><div class="logs card">'+ids.map((i,k)=>{
   const last=state.logs[i]?.at(-1)
   const stamp=last?.ts?new Date(last.ts):null
   const time=stamp?(day(stamp)===day()?stamp.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):fmt(day(stamp),{day:'numeric',month:'short'})):''
-  const text=(last&&last.agent!==i?names[last.agent]+ ' · ':'')+(last?.text||greetings[i])
-  return btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
+  const text=(last&&last.agent!==i?(last.agent===-1?'Você':names[last.agent])+ ' · ':'')+(last?.text||roles[i])
+  const label=k===0||!!last!==!!state.logs[ids[k-1]]?.length?'<h2 class="threadLabel">'+(last?'Recentes':'Começar conversa')+'</h2>':''
+  return label+btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
  }).join('')+'</div></section>'
 }
 // Mantém os botões montados para preservar a posição do indicador entre telas.
@@ -235,8 +237,8 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
 }
 // Tela de quem ainda não entrou: criar conta ou entrar. O modo de exemplos fica só para testes automáticos (?exemplos=1).
 function gate(){
- return '<section class="gate">'+'<div class="gateFaces">'+[6,1,0,2,5].map(i=>face(i,54)).join('')+'</div><h1>Sua equipe de assistentes para organizar a vida.</h1><p>Rotina, finanças, saúde, família e empresa num só lugar.</p>'+
-  btn('access','register','Criar conta','primary wide')+btn('access','login','Já tenho conta','soft wide')+(new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'<small>A Unyo está em beta fechado: para criar conta você precisa de um código de convite.</small></section>'
+ return '<section class="gate">'+'<div class="gateFaces" aria-hidden="true">'+[2,1,6,0,5].map(i=>face(i,i===6?96:72)).join('')+'</div><h1>Sua equipe de assistentes para organizar a vida.</h1><p>Rotina, finanças, saúde, família e empresa num só lugar.</p>'+
+  btn('access','register','Criar conta','primary wide')+btn('access','login','Já tenho conta','soft wide')+(new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'<small>Beta fechado · Você precisa de um convite para criar sua conta.</small></section>'
 }
 // Um mesmo cabeçalho para os registros, sem alterar login, chat ou checkout.
 function prepareEntry(agent){
@@ -336,7 +338,7 @@ function spawnNext(item){
 }
 function habitFields(x={}){
  x=x||{};const freq=x.freq?.length?x.freq:[0,1,2,3,4,5,6]
- return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+l+'</span></label>').join('')+'</div>'+
+ return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+WEEKN[i]+'</span></label>').join('')+'</div>'+
   '<div class="flowchips quickdays">'+btn('wd-all',0,'Todo dia','chip')+btn('wd-week',0,'Seg a sex','chip')+btn('wd-end',0,'Fim de semana','chip')+'</div></fieldset>'+
   '<div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
   '<div class="two">'+field('Meta por dia (opcional)','target',x.target||'','number','min="0" max="100000" step="any" inputmode="decimal" placeholder="Ex.: 30"')+'<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((x.unit||'vezes')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
@@ -354,12 +356,12 @@ function edit(kind,id,message,fromDay){
  if(f){
   const scope=!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():''
   const amount=initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):''
-  const type='<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'
+  const type='<fieldset class="moneyKind"><legend>Tipo</legend>'+['Despesa','Receita'].map((label,n)=>'<label><input type="radio" name="type" value="'+(n?1:-1)+'"'+(Number(initial?.amount>0)===n?' checked':'')+'><span>'+label+'</span></label>').join('')+'</fieldset>'
   fields='<label class="entryMoney">Valor<span><b aria-hidden="true">R$</b><input aria-label="Valor em reais" name="amount" value="'+amount+'" type="text" inputmode="decimal" placeholder="0,00" required maxlength="20"></span></label>'+
-   description+'<div class="two entryDate">'+type+dateInput+'</div>'+categoryField(initial?.category)+scope+
+   type+description+dateInput+categoryField(initial?.category)+scope+
    (obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':'')
  }else if(h)fields=description+habitFields(initial)
- else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')
+ else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?'<details class="moreTask"'+(initial?' open':'')+'><summary>Mais opções<small>Repetição, aviso, prioridade e checklist</small></summary>'+taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label></details>':'')
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form data-entry="'+(f?1:h?0:2)+'">'+fields+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
@@ -637,8 +639,11 @@ dlg.addEventListener('close',()=>setTimeout(()=>{if(!dlg.open)window.chatScope=n
 function chatIn(scope,i){window.chatScope=scope;chat(i)}
 function chat(i,briefDate=null){
  if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return Desk.open(3)
- modal(face(i,34)+names[i]+' · '+(window.chatScope==='family'?'Family':window.chatScope==='business'?'Business':i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
- talk=i;dlg.className=i===6?'chat juno':'chat';messages()
+ modal(face(i,34)+names[i]+' · '+(window.chatScope==='family'?'Family':window.chatScope==='business'?'Business':i===6?'Equipe':roles[i]),'<div class="stage">'+btn('sound',i,icon('sound',18)+'Ouvir','listen','Ouvir resposta')+'</div><small class="sim">'+(user?'Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ talk=i;dlg.className=i===6?'chat juno':'chat'
+ const top=dlg.querySelector('.top')
+ top.insertBefore(dlg.querySelector('.stage'),top.lastElementChild)
+ messages()
  if(i===6)showMode(briefDate)
 }
 function scrollReplies(area){
@@ -693,7 +698,7 @@ function send(s){
  save();messages();$('.compose input').value=''
  if(Voice.spoken)Voice.say(replies)
  ;[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.30)+'s';b.classList.add('reply')})
- $('.stage').classList.add('hop');setTimeout(()=>$('.stage')?.classList.remove('hop'),700)
+ $('#inside .stage').classList.add('hop');setTimeout(()=>$('#inside .stage')?.classList.remove('hop'),700)
 }
 async function aiReply(text,log,voice=false){
  const agent=talk,history=log.filter((m,i)=>!m.private&&!m.draft&&!m.saved&&!m.local&&!log[i+1]?.draft&&!log[i+1]?.saved).slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
@@ -751,7 +756,7 @@ const Voice=(()=>{
    synth.cancel()
    const pt=synth.getVoices().find(v=>/^pt(-|_)BR/i.test(v.lang))
    for(const m of replies){if(m.agent<0||!m.text)continue
-    const u=new SpeechSynthesisUtterance(m.text);u.lang='pt-BR';if(pt)u.voice=pt;[u.pitch,u.rate]=tone[m.agent]||[1,1];u.onstart=()=>$('.stage')?.classList.add('speaking');u.onend=u.onerror=readyVoice;try{synth.speak(u)}catch{}}
+    const u=new SpeechSynthesisUtterance(m.text);u.lang='pt-BR';if(pt)u.voice=pt;[u.pitch,u.rate]=tone[m.agent]||[1,1];u.onstart=()=>$('#inside .stage')?.classList.add('speaking');u.onend=u.onerror=readyVoice;try{synth.speak(u)}catch{}}
   }}
  return api
 })()
@@ -815,15 +820,15 @@ const Flow=(()=>{
  document.addEventListener('change',e=>{if(e.target.matches('[data-flowdate]')&&e.target.value)answer('d:'+e.target.value,fmt(e.target.value,{weekday:'long',day:'numeric',month:'short'}))})
  return {start,chips,answer}
 })()
-function readyVoice(){if($('.listen')){$('.listen').innerHTML=icon('sound',17)+'Ouvir';$('.stage').classList.remove('speaking')}}
+function readyVoice(){if($('.listen')){$('.listen').setAttribute('aria-label','Ouvir resposta');$('.listen').innerHTML=icon('sound',18)+'Ouvir';$('#inside .stage').classList.remove('speaking')}}
 play.onended=readyVoice
 async function sound(i){
  const last=state.logs[i]?.findLast(m=>m.agent>=0&&m.text)
  if(last&&window.speechSynthesis){if(speechSynthesis.speaking){speechSynthesis.cancel();readyVoice()}else Voice.say([last]);return}
  if(!play.paused){play.pause();return readyVoice()}
  play.src=i+'.mp3'
- $('.listen').innerHTML=icon('pause',17)+'Pausar'
- $('.stage').classList.add('speaking')
+ $('.listen').setAttribute('aria-label','Pausar áudio');$('.listen').innerHTML=icon('pause',18)+'Pausar'
+ $('#inside .stage').classList.add('speaking')
  try{await play.play()}catch{readyVoice();note('Não foi possível reproduzir esta voz.')}
 }
 function celebrate(b){
@@ -976,7 +981,7 @@ document.addEventListener('click',e=>{
  case 'profile':profile();break
  case 'showPass':{
   const input=$('[name=password]');input.type=input.type==='text'?'password':'text'
-  b.innerHTML=eyeMarkup(input.type==='password')+' senha';break}
+  b.setAttribute('aria-label',input.type==='password'?'Mostrar senha':'Ocultar senha');b.innerHTML=eyeMarkup(input.type==='password')+' senha';break}
  case 'password':newPassword();break
  case 'emailChange':changeEmail();break
  case 'help':helpPage();break

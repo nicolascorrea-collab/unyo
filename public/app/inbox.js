@@ -32,8 +32,14 @@ const Inbox=(()=>{
  function open(){
   const all=items(),fresh=all.filter(x=>x.unread),old=all.filter(x=>!x.unread)
   const card=x=>'<div class="ncard'+(x.unread?' new':'')+'"><button type="button" class="nmain" data-act="inbox-go" data-v="'+esc(x.id)+'">'+face(x.agent,40)+'<span><b>'+esc(x.title)+'</b><span>'+esc(x.text)+'</span><small>'+names[x.agent]+' · '+esc(x.when)+'</small></span>'+(x.unread?'<i class="ndot" aria-label="Não lida"></i>':'')+'</button>'+(x.extra?'<div class="nact">'+x.extra+'</div>':'')+'</div>'
+  const sections=[[],[],[]]
+  for(const item of fresh){
+   const due=item.act==='bill'?item.v.when:item.act==='jump'?item.v:day()
+   sections[due<day()?0:due>day()?2:1].push(item)
+  }
+  const unreadCards=sections.map((list,i)=>list.length?'<h3 class="nsub">'+['Em atraso','Hoje','Em breve'][i]+'</h3><div class="nlist">'+list.map(card).join('')+'</div>':'').join('')
   modal('Notificações',(fresh.length?'<div class="nhead"><span>'+fresh.length+(fresh.length===1?' nova':' novas')+'</span>'+btn('inbox-all',0,icon('check',16)+'Marcar tudo como lido','chip')+'</div>':'')+
-   (all.length?(fresh.length?'<div class="nlist">'+fresh.map(card).join('')+'</div>':'')+(old.length?'<h3 class="nsub">Anteriores</h3><div class="nlist">'+old.map(card).join('')+'</div>':'')
+   (all.length?unreadCards+(old.length?'<h3 class="nsub">Anteriores</h3><div class="nlist">'+old.map(card).join('')+'</div>':'')
    :'<div class="nempty">'+face(6,72)+'<b>Tudo em dia</b><span>Quando algo precisar de você, a equipe avisa aqui.</span></div>'))
   dlg.classList.add('inboxSheet')
  }

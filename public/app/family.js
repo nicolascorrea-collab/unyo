@@ -75,13 +75,13 @@ const Family=(()=>{
   const F=fair(a),sub=billAlert|| (ev?.at===d?'Hoje · '+esc(ev.name)+(ev.time?' às '+esc(ev.time):''):mine.length?(mine.length===1?'Você tem 1 tarefa da casa hoje.':'Você tem '+mine.length+' tarefas da casa hoje.'):'Sem tarefas da casa para hoje.')
   const owing=owe.find(x=>x.from===me),getting=owe.filter(x=>x.to===me).reduce((s,x)=>s+x.amount,0)
   const houseCard=a.widget('house',6,'Hoje na casa',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' tarefa sua':' tarefas suas')+'</small></strong><span class="hint">'+(mine.some(t=>t.date<d)?mine.filter(t=>t.date<d).length+' em atraso · ':'')+'toque para concluir</span>':'<strong class="gwsmall">'+(a.list('tasks').some(t=>!t.done)?'Ver tarefas da casa':'Que tal dividir as tarefas?')+'</strong>',
-    mine.slice(0,4).map(t=>btn('fam-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip',(t.date<d?'Atrasada: ':'Concluir ')+esc(t.name))).join('')+btn('fam-task',-1,icon('plus',16)+'Nova tarefa','chip','Nova tarefa da casa'),true)
+    mine.slice(0,4).map(t=>btn('fam-done',t.id,icon('check',14)+'<span>'+esc(t.name)+'</span>','hchip',(t.date<d?'Atrasada: ':'Concluir ')+esc(t.name))).join('')+btn('fam-task',-1,icon('plus',16)+'Nova tarefa','chip','Nova tarefa da casa'),true)
   // Compras: a lista inteira à vista; tocar no item marca que pegou.
   const shopCard=a.widget('shop',1,'Compras','<strong>'+shop.length+'<small>'+(shop.length===1?' item na lista':' itens na lista')+'</small></strong>'+(shop.length?'':'<span class="hint">Lista vazia</span>'),
-    (shop.length?'<div class="shoplist">'+shop.slice(0,6).map(x=>btn('fam-shop',x.id,icon('check',13)+(x.qty>1?x.qty+' × ':'')+esc(x.name.length>16?x.name.slice(0,15)+'…':x.name),'hchip','Peguei: '+esc(x.name))).join('')+(shop.length>6?btn('grp-tab','family:shop','+'+(shop.length-6)+(shop.length-6>1?' itens':' item'),'hchip more','Ver a lista inteira'):'')+'</div>':'')+
+    (shop.length?'<div class="shoplist">'+shop.slice(0,6).map(x=>btn('fam-shop',x.id,icon('check',13)+(x.qty>1?x.qty+' × ':'')+esc(x.name),'hchip','Peguei: '+esc(x.name))).join('')+(shop.length>6?btn('grp-tab','family:shop','+'+(shop.length-6)+(shop.length-6>1?' itens':' item'),'hchip more','Ver a lista inteira'):'')+'</div>':'')+
     '<form class="shopadd mini" data-fam="shop"><input name="item" maxlength="50" placeholder="Adicionar" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',16)+'</button></form>')
   const habitsCard=a.widget('habits',0,'Hábitos','<strong>'+hon+'<small> de '+hab.length+'</small></strong><span class="hint">'+(hab.length?hab.map(x=>{const s=streak(a,x);return s>1?s+' dias: '+esc(x.name):''}).filter(Boolean)[0]||'feitos hoje':'Crie o primeiro')+'</span>',
-    hab.length?hab.slice(0,2).map(x=>{const on=(x.log?.[d]||[]).includes(me);return btn('fam-hmark',x.id,icon('check',13)+esc(x.name.length>12?x.name.slice(0,11)+'…':x.name),'hchip'+(on?' on':''))}).join(''):btn('fam-habit',-1,icon('plus',15)+'Hábito','chip'))
+    hab.length?hab.slice(0,2).map(x=>{const on=(x.log?.[d]||[]).includes(me);return btn('fam-hmark',x.id,icon('check',13)+esc(x.name),'hchip'+(on?' on':''))}).join(''):btn('fam-habit',-1,icon('plus',15)+'Hábito','chip'))
   const moneyCard=a.widget('money',1,'Saldo da família','<strong class="'+(saldo(a)<0?'neg':'')+'">'+(saldo(a)<0?'−':'')+money(Math.abs(saldo(a)))+'</strong>'+(billAlert?'<span class="lateTag">'+billAlert+'</span>':'')+'<span class="hint">'+(owing?'você deve '+money(owing.amount)+' a '+a.who(owing.to):getting?'você tem '+money(getting)+' a receber':money(monthTot)+' de gastos no mês')+(!billAlert&&bills.length?' · '+bills.length+(bills.length>1?' contas nos próximos dias':' conta nos próximos dias'):'')+'</span>',
     btn('fam-in',-1,icon('plus',15)+'Entrada','chip')+btn('fam-exp',-1,icon('plus',15)+'Gasto','chip'))
   const dueGoal=a.list('goals').find(x=>x.type!=='count'&&x.monthly&&!savedThisMonth(x)&&+today().slice(8)>=(x.day||1)&&(x.current||0)<x.target)
@@ -207,7 +207,7 @@ const Family=(()=>{
   return '<div class="familyFunds"><div class="fundBalance"><span>'+icon('wallet',19)+'Saldo da família</span>'+
    '<strong>'+(bal<0?'−':'')+money(Math.abs(bal))+'</strong>'+
    '<small class="fundSplit">'+money(Math.max(0,livre(a)))+' livre · '+money(guardado(a))+' guardado nas metas</small>'+
-   btn('fam-in',-1,icon('plus',16)+'Entrada no saldo','soft')+'</div>'+
+   '<div class="fundActs">'+btn('fam-in',-1,icon('plus',16)+'Entrada','soft')+btn('fam-exp',-1,icon('plus',16)+'Gasto','soft')+'</div>'+'</div>'+
    '<div class="fundMonth"><div><span>Gastos de '+monthName+'</span><b>'+money(total)+'</b></div>'+
    '<div><span>Sua parte</span><b>'+money(mine)+'</b></div></div></div>'+
    (P.budget?'<div class="zbe"><div class="between"><span>Orçamento da casa</span><b>'+money(total)+' de '+money(P.budget)+'</b></div>'+bar(total/P.budget,total>P.budget?'#c2362f':'')+'<small>'+(total>P.budget?'Passou '+money(total-P.budget):'Ainda cabem '+money(P.budget-total))+'</small></div>':'')+
@@ -452,7 +452,7 @@ const Family=(()=>{
    ['menu','Cardápio',cardapio,0,a=>{const t=(a.P().menu||{})[today()]||{};return t.lunch||t.dinner?'Hoje: '+[t.lunch?.name,t.dinner?.name].filter(Boolean).map(esc).join(' e ')+'.':'Planeje as refeições da semana; os ingredientes vão para a lista de compras.'},''],
    ['habits','Hábitos',habitos,0,a=>'Hábitos que a família faz junto, cada um no seu ritmo ou todos juntos.',btn('fam-habit',-1,icon('plus',17)+'Novo hábito','primary')],
    ['goals','Metas',metas,2,a=>'Sonhos da família, em dinheiro ou em vezes, com prazo e a parte de cada um.',btn('fam-goal',-1,icon('plus',17)+'Nova meta','primary')],
-   ['money','Dinheiro',dinheiro,1,a=>{const b=balances(a).find(x=>x.from===a.g().me||x.to===a.g().me);return b?(b.from===a.g().me?'Você deve '+money(b.amount)+' a '+a.who(b.to)+'.':a.who(b.from)+' te deve '+money(b.amount)+'.'):'Gastos, contas e acertos da casa, separados das suas finanças pessoais.'},btn('fam-exp',-1,icon('plus',17)+'Anotar gasto','primary')],
+   ['money','Dinheiro',dinheiro,1,a=>{const b=balances(a).find(x=>x.from===a.g().me||x.to===a.g().me);return b?(b.from===a.g().me?'Você deve '+money(b.amount)+' a '+a.who(b.to)+'.':a.who(b.from)+' te deve '+money(b.amount)+'.'):'Gastos, contas e acertos da casa, separados das suas finanças pessoais.'},''],
    ['agenda','Agenda',agenda,5,a=>{const e=upcoming(a,60)[0];return e?'Próximo: '+esc(e.name)+', '+when(e.at).toLowerCase()+'.':'Aniversários, escola, consultas e viagens num lugar só.'},btn('fam-event',-1,icon('plus',17)+'Marcar','primary')],
    ['notes','Recados',recados,6,a=>'Recados na geladeira para todo mundo da casa ver.',btn('fam-note',-1,icon('plus',17)+'Deixar recado','primary')]]
  })

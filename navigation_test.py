@@ -45,6 +45,13 @@ with sync_playwright() as p:
                     t.screenshot(path=f'/tmp/screen{agent}{sel}{width}.png')
         t.locator('nav button.selected').tap()
         assert ev('Desk.index===-1 && view===1')
+        ev("chat(6)")
+        assert ev('''() => {
+          const audio=dlg.querySelector('.top .listen').getBoundingClientRect()
+          const title=dlg.querySelector('#title').getBoundingClientRect()
+          return audio.width>=44 && audio.height>=44 && title.right<=audio.left+1 && dlg.scrollWidth<=dlg.clientWidth
+        }'''),width
+        ev("dlg.close()")
     for kind in ['habits','tasks','money']:
         ev("kind=>edit(kind,-1)",kind)
         assert ev("dlg.scrollWidth<=dlg.clientWidth && dlg.querySelectorAll('.entryIcon').length===1"), kind

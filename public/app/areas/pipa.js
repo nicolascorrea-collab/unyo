@@ -9,7 +9,7 @@
  function page(tab){
   const studies=state.tasks.filter(x=>x.agent===4&&!x.done).sort((a,b)=>a.date.localeCompare(b.date))
   const library=panel('Biblioteca',line('Encontre trechos nos seus materiais, guarde fontes e consulte artigos.')+
-    '<div class="workBtns">'+link('library','',icon('book',18)+'Meus arquivos')+link('papers','',icon('spark',18)+'Pesquisar','soft')+'</div>'+
+    '<div class="workBtns">'+link('library','',icon('book',18)+'Materiais')+link('papers','',icon('spark',18)+'Artigos','soft')+'</div>'+
     (state.sources||[]).map((x,i)=>row('source',i,x.title,x.credit)).slice(tab===1?0:-3).join(''))
   const flash=
    panel('Cartões de revisão','<div class="paperStack"><small>'+due().length+' para revisar</small><strong>'+esc(due()[0]?.question||(cards().length?'Tudo revisado por hoje!':'Crie perguntas para testar sua memória.'))+'</strong></div>'+
@@ -18,13 +18,14 @@
   const prefs=state.profile?.study||{}
   const exam=studies.find(t=>t.exam&&t.date>=day())
   const left=exam?Math.round((Date.parse(exam.date)-Date.parse(day()))/86400000):0
-  const exams=(exam?panel(esc(exam.name),value(left>1?'Faltam '+left+' dias':left?'Amanhã':'Hoje',fmt(exam.date,{dateStyle:'long'})),link('editT',state.tasks.indexOf(exam),'Editar','soft')):'')+
+  const exams=(!exam&&tab===3?panel('Provas',line('Cadastre a próxima avaliação para distribuir suas revisões.')+Desk.buttons(link('exam','','Cadastrar prova'))):'')+(exam?panel(esc(exam.name),value(left>1?'Faltam '+left+' dias':left?'Amanhã':'Hoje',fmt(exam.date,{dateStyle:'long'})),link('editT',state.tasks.indexOf(exam),'Editar','soft')):'')+
    (prefs.subject||prefs.goal?panel('Meu estudo',line([prefs.subject,prefs.goal,prefs.minutes+' min por dia'].filter(Boolean).join(' · ')),link('exam','','Planejar','soft')):'')+
-   panel('Próximas revisões',studies.map(x=>row('jump',x.date,x.name,short(x.date))).join('')||line('Informe a data da prova para distribuir as revisões na rotina.'),link('exam','','Planejar','soft'))+
+   panel('Próximas revisões',studies.filter(x=>!x.exam).map(x=>row('jump',x.date,x.name,short(x.date))).join('')||line('Informe a data da prova para distribuir as revisões na rotina.'),link('exam','','Planejar','soft'))+
    panel('Hora de estudar',line('Reserve um bloco sem conflito na sua agenda ou inicie um período de foco com o Lume.')+'<div class="workBtns">'+link('block',4,'Reservar horário','soft')+Desk.launch(2,'Foco')+'</div>')
-  const schedule=panel('Hoje com Pipa','<div class="paperStack"><small>Revisão espaçada</small><strong>'+esc(due()[0]?.question||(cards().length?'Tudo revisado por hoje!':'O que você quer memorizar?'))+'</strong></div>'+Desk.buttons(due().length?link('reviewCard','','Começar revisão'):link('makeCard','','Criar cartão'),link('section',2,'Ver cartões','soft')))
+  const schedule=panel(due().length?'Hoje com Pipa':'Revisão','<div class="paperStack"><small>Revisão espaçada</small><strong>'+esc(due()[0]?.question||(cards().length?'Tudo revisado por hoje!':'O que você quer memorizar?'))+'</strong></div>'+Desk.buttons(due().length?link('reviewCard','','Começar revisão'):link('makeCard','','Criar cartão'),link('section',2,'Ver cartões','soft')))
   const research=panel('Pesquisa acadêmica',line('Procure um tema no Crossref. Confira o DOI e o texto original antes de usar a referência.')+Desk.buttons(link('papers','','Pesquisar artigos')))
-  return [schedule+library+exams,library+research,flash+research,exams][tab]
+  const session=panel('Hoje com Pipa',line([prefs.subject||studies[0]?.name||'Escolha o que estudar',prefs.minutes?prefs.minutes+' min':''].filter(Boolean).join(' · '))+Desk.buttons(link('block',4,'Reservar horário'),link('library','','Materiais','soft')))
+  return [(due().length?'':session)+schedule+(exam?exams:''),library+research,flash,exams][tab]
  }
  on('exam',study)
  on('makeCard',i=>{
@@ -95,7 +96,7 @@
   const results=scores().slice(-7)
   const sample=results.length?Desk.bars(results.map((x,i)=>({label:'#'+(scores().length-results.length+i+1),val:percent(x)})),'#ea3f85',100):''
   return panel('Simulado',artStat('quiz','Teste sua memória',cards().length+' cartões','A Pipa usa as respostas dos outros cartões como alternativas.')+
-   buttons(count>=2?link('quizSetup','','Montar simulado'):link('quizTrial','','Experimentar'),link('makeCard','','Criar cartão','soft'))+
+   buttons(count>=2?link('quizSetup','','Montar simulado'):link('quizTrial','','Testar com exemplos'),link('makeCard','','Criar cartão','soft'))+
    line(count<2?'Experimente três questões de exemplo ou crie dois cartões diferentes para montar seu simulado.':'Use perguntas com uma única resposta correta. Você escolhe o assunto e a quantidade.')+
    buttons(link('section',1,'Biblioteca','soft'),link('section',2,'Meus cartões','soft')))+
    panel('Seu desempenho',results.length?stats(['Última nota',percent(results.at(-1))+'%'],['Melhor nota',Math.max(...scores().map(percent))+'%'])+sample+

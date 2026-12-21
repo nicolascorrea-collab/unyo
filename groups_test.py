@@ -97,7 +97,8 @@ with sync_playwright() as p:
     def fill(**data):
         for k, v in data.items():
             loc = t.locator(f'dialog [name="{k}"]')
-            if loc.evaluate('e=>e.tagName') == 'SELECT': loc.select_option(v)
+            if loc.first.get_attribute("type") == "radio": t.locator(f'dialog [name="{k}"][value="{v}"]').check()
+            elif loc.evaluate('e=>e.tagName') == 'SELECT': loc.select_option(v)
             else: loc.fill(v)
         ev("document.querySelector('dialog #inside form').requestSubmit()")
 

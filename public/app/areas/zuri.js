@@ -4,7 +4,7 @@
  const deals=()=>state.deals||[]
  const active=()=>deals().filter(x=>x.stage<3)
  const total=a=>a.reduce((n,x)=>n+x.amount,0)
- function summary(){return active().length?active().length+' oportunidades em andamento':'Vendas, clientes e ponto de equilíbrio'}
+ function summary(){return active().length?active().length+(active().length===1?' oportunidade em andamento':' oportunidades em andamento'):'Vendas, clientes e ponto de equilíbrio'}
  const dealRow=x=>row('deal',deals().indexOf(x),(x.next&&x.next<day()?'Atrasado · ':'')+x.name,steps[x.stage]+(x.next?' · '+short(x.next):''),'<b>'+money(x.amount)+'</b>')
  function page(tab){
   const a=active(),won=deals().filter(x=>x.stage===3),closed=deals().length-a.length
@@ -14,12 +14,12 @@
     panel('Encerradas',deals().filter(x=>x.stage>=3).map(dealRow).join('')||line('Nenhuma venda encerrada.'))
   if(tab===2)return panel('Resultado',banner('Vendas ganhas',money(total(won)),'Total acumulado · separado do saldo pessoal')+
     stats(['Ganhas',won.length],['Perdidas',closed-won.length],['Conversão',closed?Math.round(100*won.length/closed)+'%':'—'])+
-    line('Conversão considera apenas oportunidades encerradas.'))+
+    line(closed?'Conversão das oportunidades encerradas.':'A conversão aparece ao encerrar uma oportunidade.'))+
     panel('Ponto de equilíbrio',line('Compare o preço, o custo de cada unidade e os custos fixos mensais.')+buttons(link('breakEven','','Calcular')))
   return follow+panel('Funil de vendas',line([business.name,business.offer,business.client].filter(Boolean).join(' · '))+banner('Em aberto',money(total(a)),'Valor potencial das propostas e contatos')+
    '<div class="pipeline">'+steps.slice(0,3).map((s,j)=>{
     const items=a.filter(x=>x.stage===j)
-    return '<div style="width:'+(100-12*j)+'%"><b>'+s+' · '+items.length+'</b><span>'+money(total(items))+'</span></div>'
+    return '<div style="--share:'+(a.length?100*items.length/a.length:0)+'%"><b>'+s+' · '+items.length+'</b><span>'+money(total(items))+'</span></div>'
    }).join('')+'</div>')+
    panel('Oportunidades',a.map(dealRow).join('')||line('Registre o primeiro contato. O Lume pode organizar o retorno na sua agenda.'),link('deal',-1,'Adicionar','soft'))
  }
@@ -76,7 +76,7 @@
   const {income,out,net}=totals(a),base=Math.max(1,income,out)
   const chart=[['Entradas',income,'#00ae86'],['Saídas',out,'#ed7150']].map(([k,n,color])=>
    '<div class="cashBar"><span>'+k+'</span><div><i style="width:'+100*n/base+'%;background:'+color+'"></i></div></div>').join('')
-  return panel('Caixa da empresa',artStat('wallet','Resultado do mês',money(net),'Saldo acumulado até este mês · '+money(totals(entries().filter(x=>x.date<=m+'-31')).net))+
+  return panel('Caixa individual',artStat('wallet','Resultado do mês',money(net),'Saldo acumulado até este mês · '+money(totals(entries().filter(x=>x.date<=m+'-31')).net))+
    stats(['Entradas',money(income)],['Saídas',money(out)])+chart+buttons(link('cashEntry',1,'Entrada'),link('cashEntry',-1,'Saída','soft'))+
    line('O caixa considera valores recebidos ou pagos. Ele fica separado do saldo pessoal do Nico.'))+
    panel('Vendas a receber',Desk.value(money(pending().reduce((s,x)=>s+x.amount,0)),'Vendas ganhas sem recebimento · todos os meses')+

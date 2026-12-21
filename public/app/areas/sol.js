@@ -19,7 +19,7 @@
    meter(p.limit?100*cost/p.limit:cost?100:0)
   if(tab===0)body+=line('Orçamento total de '+money(p.limit)+' · '+p.people+(p.people===1?' pessoa':' pessoas'))+buttons(link('addStop',i,'Adicionar parada'),link('section',1,'Ver roteiro','soft'))
   if(tab===1)body+=buttons(link('addStop',i,'Nova parada'),link('section',2,'Ver divisão','soft'))+
-    (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,short(x.date)+' · '+x.time+' · '+money(x.cost),icon(x.done?'circle':'edit',17))+(x.place?'<a class="mapLink" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.place)+'" target="_blank" rel="noopener noreferrer">'+esc(x.place)+' · Abrir no Maps</a>':'')+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
+    (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,[x.time,short(x.date),money(x.cost)].filter(Boolean).join(' · '),icon(x.done?'circle':'edit',17))+(x.place?'<a class="mapLink" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.place)+'" target="_blank" rel="noopener noreferrer">'+esc(x.place)+' · Abrir no Maps</a>':'')+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
   return panel(esc(p.name),body,link('trip',i,'Editar','soft'))
  }
  const ideas=[
@@ -33,7 +33,10 @@
    tab===1?panel('Itinerário',line('Cada parada aparece na agenda. Toque no nome para editar os horários.')+buttons(link('trip',-1,'Novo roteiro'))):
    panel('Divisão de gastos',line('Os custos das paradas são divididos pelas pessoas do passeio. Simule um orçamento sem salvar ou crie um roteiro.')+buttons(link('quickOuting','','Simular'),link('trip',-1,'Novo roteiro','soft')))
   const ideasPanel=panel('Ideias para começar',ideas.map(([title,a,b],i)=>row('tripIdea',i,title,a+' · '+b)).join(''))
-  return intro+plans().map((p,i)=>planCard(p,i,tab)).join('')+(tab===0||!plans().length?ideasPanel:'')
+  const routes=plans().map((p,i)=>({p,i})).filter(({p})=>!p.standalone).sort((a,b)=>Number(a.p.date<day())-Number(b.p.date<day())||a.p.date.localeCompare(b.p.date))
+  const cards=routes.map(({p,i})=>planCard(p,i,tab))
+  const next=tab===0&&routes[0]?.p.date>=day()?cards.shift():''
+  return next+intro+cards.join('')+(tab===0||!routes.length?ideasPanel:'')
  }
  on('tripIdea',i=>{
   const [name,first,second,start,end]=ideas[i]
@@ -116,7 +119,7 @@
  function page(){
   const info=line('Informe quem pagou cada gasto. O Sol divide igualmente e sugere como acertar. As paradas planejadas e o saldo do Nico ficam separados.')
   if(!plans().length)return panel('Acertos em grupo',artStat('arrows','Depois do passeio','Quem paga quem?','Registre os gastos e divida os centavos entre amigos.')+buttons(link('splitQuick','','Dividir conta'),link('trip',-1,'Criar roteiro','soft'))+info)
-  return panel('Divisão e acertos',buttons(link('splitQuick','','Dividir outra conta')))+plans().map((p,i)=>{
+  return plans().map((p,i)=>{
    const group=names(p),f=split(p),my=f.balances[0]
    const plan=Desk.modules[5].totals(p)
    const message=[p.name,...f.moves.map(m=>group[m.from]+' deve '+money(m.amount)+' a '+group[m.to])].join('\n')
@@ -128,7 +131,7 @@
     wa+(plan.cost?'<details><summary>Divisão das paradas previstas</summary>'+group.map((n,j)=>line(n+' · '+money(plan.shares[j]))).join('')+'</details>':'')+
     '<details><summary>Por pessoa</summary>'+group.map((n,j)=>line(n+' · pagou '+money(f.paid[j])+' · parte '+money(f.share[j]))).join('')+'</details>'+
     '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?'':' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,p.standalone?link('removeTrip',i,'Excluir','soft'):link('trip',i,'Editar','soft'))
-  }).join('')+panel('Outro grupo',buttons(link('trip',-1,'Novo roteiro')))
+  }).join('')+panel('Outro grupo',buttons(link('splitQuick','','Dividir outra conta'),link('trip',-1,'Novo roteiro','soft')))
  }
  on('splitQuick',()=>{
   form('Dividir conta',field('Descrição','name','','text','required maxlength="52" placeholder="Jantar"')+

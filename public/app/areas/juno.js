@@ -70,16 +70,16 @@ Desk.unlink=t=>{
    ['exam','Estudar para prova','Pipa e Lume · revisões na rotina'],
    ['startTrip','Organizar passeio','Sol, Nico e Lume · paradas e custos'],
    ['deal','Acompanhar venda','Zuri e Lume · retorno ao cliente']
-  ].map(([a,title,hint])=>row(a,-1,title,hint)).join(''))
+  ].map(([a,title,hint],j)=>row(a,-1,title,hint,'<span class="planFaces">'+[[0,2,1],[1,2],[4,2],[5,1,2],[3,2]][j].map(i=>face(i,24)).join('')+'</span>')).join(''))
   if(tab===2)return plans+panel('Abrir uma área',[0,1,2,3,4,5].map(i=>Desk.launch(i)).join(''))
   if(tab===1){
    const events=timeline()
-   return '<div class="widePanel">'+panel('Próximos 7 dias',events.map(x=>link(x.action,x.v,face(x.agent,36)+'<span>'+esc(x.label)+'<small>'+short(x.date)+' · '+esc(x.time||'Sem horário')+'</small></span>'+icon('right'),'workRow recap')).join('')||line('Nenhuma tarefa ou conta nos próximos dias.'))+'</div>'
+   return '<div class="widePanel">'+panel('Próximos 7 dias',events.map((x,j)=>(x.date!==events[j-1]?.date?'<h3 class="dateGroup">'+(x.date===day()?'Hoje':x.date===shift(day(),1)?'Amanhã':fmt(x.date,{weekday:'long',day:'numeric',month:'short'}))+'</h3>':'')+link(x.action,x.v,face(x.agent,36)+'<span>'+esc(x.label)+'<small>'+esc(x.time||'Sem horário')+'</small></span>'+icon('right'),'workRow recap')).join('')||line('Nenhuma tarefa ou conta nos próximos dias.'))+'</div>'
   }
   const tasksToday=tasks(day()),done=tasksToday.filter(x=>x.done).length,free=modules[2].suggest(day())
-  const ring=(n,total,label,color)=>'<div class="junoRing"><div style="--angle:'+(total?n/total*360:0)+'deg;--arc:'+color+'">'+n+'/'+total+'</div><small>'+label+'</small></div>'
-  const rings='<div class="junoRings">'+ring(done,tasksToday.length,'Tarefas','#ff762e')+ring(habits(day()),dueCount(day()),'Hábitos','#00b58a')+'</div>'
-  return panel('Hoje',rings+banner('Primeiro horário livre para 30 min',free||'Sem horário','Entre 8h e 20h, segundo sua rotina.')+
+  const ring=(n,total,label,color)=>'<div class="junoRing"><div style="--angle:'+(total?n/total*360:0)+'deg;--arc:'+color+'">'+(total?n+'/'+total:'—')+'</div><small>'+label+'</small></div>'
+  const rings=!tasksToday.length&&!dueCount(day())?line('O que você quer resolver hoje?')+buttons(link('editT',-1,'Nova tarefa'),link('editH',-1,'Novo hábito','soft')):'<div class="junoRings">'+ring(done,tasksToday.length,'Tarefas','#ff762e')+ring(habits(day()),dueCount(day()),'Hábitos','#00b58a')+'</div>'
+  return panel('Hoje',banner('Primeiro horário livre para 30 min',free||'Sem horário','Entre 8h e 20h, segundo sua rotina.')+rings+
 
    buttons(link('todayBrief',0,'Meu resumo'),link('autoPlan','','Distribuir tarefas','soft')))+panel('Recados da equipe',insights())+plans
  }
