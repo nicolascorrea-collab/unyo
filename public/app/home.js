@@ -8,14 +8,14 @@ const Home=(()=>{
  const DEFAULT=['tasks','water','sleep','habits','money','spend','goals','mood']
  const conf=()=>{const h=state.home??={};h.order??=ALL.map(a=>a[0]);h.on??=DEFAULT.slice();for(const [k] of ALL)if(!h.order.includes(k))h.order.push(k);return h}
  const order=()=>{const h=conf();return h.order.filter(k=>h.on.includes(k))}
- const entry=()=>state.diary?.[day()]||{}
+ const entry=()=>state.diary?.[date]||{}
  const tile=(k,tone,title,ic,value,sub,extra='',act='',v='')=>'<section class="metric tile t-'+k+'" style="--tone:'+tone+'">'+
   (act?btn(act,v,'<span class="tlabel">'+icon(ic,17)+title+'</span><strong>'+value+'</strong><span class="hint">'+sub+'</span>','tmain'):'<div class="tmain"><span class="tlabel">'+icon(ic,17)+title+'</span><strong>'+value+'</strong><span class="hint">'+sub+'</span></div>')+extra+'</section>'
  const bar=(p,color)=>'<div class="tbar"><i style="width:'+Math.max(0,Math.min(100,p))+'%;'+(color?'background:'+color:'')+'"></i></div>'
  const moodFace=i=>{const y=[21,26,32,40,46][i];return '<svg aria-hidden="true" viewBox="0 0 50 50"><circle cx="25" cy="25" r="23" fill="'+['#f49187','#ffb580','#ffda6d','#8dddd4','#49d09a'][i]+'"/><path d="M17 17v4 M33 17v4 M15 31Q25 '+y+' 35 31" stroke="#272531" stroke-width="3.6" stroke-linecap="round" fill="none"/></svg>'}
  // Humor com um toque: grava o dia sem abrir o formulário.
- let pendingMood=null
- function setMood(i){state.diary??={};const d=state.diary[day()]??={};d.mood=i;pendingMood=null;if(save()){render(false);note('Humor de hoje: '+['Muito mal','Mal','Ok','Bem','Ótimo'][i])}}
+ let pendingMood=null,moodDay
+ function setMood(i){const undo=checkpoint(["diary"]);state.diary??={};const d=state.diary[date]??={};d.mood=i;pendingMood=null;if(save()){render(false);note('Humor · '+['Muito mal','Mal','Ok','Bem','Ótimo'][i],undo)}}
  // Atalhos do topo do Início.
  function quick(){
   const cup=typeof Tracker!=='undefined'?Tracker.cup():250
@@ -25,22 +25,28 @@ const Home=(()=>{
  // Humor: escolhe a carinha e confirma (ou cancela).
  const redrawMood=()=>{const el=document.querySelector('.t-mood');if(el)el.outerHTML=card('mood')}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="quickMood"],[data-act="moodOk"],[data-act="moodCancel"]');if(!b)return
-  if(b.dataset.act==='quickMood'){pendingMood=+b.dataset.v;redrawMood()}
+  if(date>day())return warn('Escolha hoje ou um dia anterior.')
+  if(b.dataset.act==='quickMood'){moodDay=date;pendingMood=+b.dataset.v;redrawMood()}
   else if(b.dataset.act==='moodOk'&&pendingMood!=null)setMood(pendingMood)
   else{pendingMood=null;redrawMood()}})
  function card(k){
-  const e=entry(),h=state.profile?.health||{}
+  if(moodDay!==date)pendingMood=null
+  const e=entry(),h={...(state.profile?.health||{}),goal:state.profile?.health?.goal||2000}
+  const waterAct=date===day()?'sip':'diary',sleepAct=date===day()?'logSleep':'diary'
+  if(date>day()&&['water','sleep','mood'].includes(k)){
+   const a=ALL.find(a=>a[0]===k)
+   return tile(k,'#7655e0',a[1],a[2],'—','Disponível no dia escolhido')
+  }
   if(k==='water'){
-   if(!h.goal)return tile(k,'#2184e8','Água','water','—','Conte seu peso para a Vivi calcular sua meta','','setupHealth',0)
    const w=e.water||0,cup=typeof Tracker!=='undefined'?Tracker.cup():250
-   return tile(k,'#2184e8','Água','water',Setup.liters(w).replace(' L','')+'<small> de '+Setup.liters(h.goal)+'</small>',w>=h.goal?'Meta cumprida!':'Faltam '+Setup.liters(h.goal-w),bar(w*100/h.goal)+btn('sip',0,icon('plus',15)+'Registrar','tbtn'),'sip',0)
+   return tile(k,'#2184e8','Água','water',Setup.liters(w).replace(' L','')+'<small> de '+Setup.liters(h.goal)+'</small>',w>=h.goal?'Meta cumprida!':'Faltam '+Setup.liters(h.goal-w),bar(w*100/h.goal)+btn(waterAct,date===day()?0:date,icon('plus',15)+'Registrar','tbtn'),waterAct,date===day()?0:date)
   }
   if(k==='sleep'){
-   if(e.sleep==null)return tile(k,'#7655e0','Sono','clock','—','Como você dormiu?',btn('logSleep',0,'Registrar','tbtn'))
-   return tile(k,'#7655e0','Sono','clock',Tracker.dur(e.sleep).replace(' min','').replace(' h ','h'),e.bed?e.bed+' → '+e.wake:'Última noite',bar(e.sleep*100/8),'logSleep',0)
+   if(e.sleep==null)return tile(k,'#7655e0','Sono','clock','—','Como você dormiu?',btn(sleepAct,date,'Registrar','tbtn'))
+   return tile(k,'#7655e0','Sono','clock',Tracker.dur(e.sleep).replace(' min','').replace(' h ','h'),e.bed?e.bed+' → '+e.wake:'Última noite',bar(e.sleep*100/8),sleepAct,date)
   }
   if(k==='spend'){
-   const m=day().slice(0,7),spent=Math.max(0,-state.money.filter(x=>x.date.slice(0,7)===m&&x.date<=day()&&x.amount<0).reduce((s,x)=>s+x.amount,0))
+   const m=date.slice(0,7),spent=Math.max(0,-spendingItems(m,date).filter(x=>x.amount<0).reduce((s,x)=>s+x.amount,0))
    const lim=state.profile?.finance?.limit?Math.round(state.profile.finance.limit*100):0
    return tile(k,'#204eb8','Gastos do mês','wallet',money(spent),lim?(spent>lim?'Passou '+money(spent-lim)+' do limite':'Limite '+money(lim)):'Defina um limite com o Nico',lim?bar(spent*100/lim,spent>lim?'#e0484f':''):'','area',1)
   }
@@ -53,11 +59,11 @@ const Home=(()=>{
   if(k==='mood'){
    const moods=['Muito mal','Mal','Ok','Bem','Ótimo']
    const pick=pendingMood??e.mood
-   return tile(k,'#036853','Humor','heart',pendingMood!=null?moods[pendingMood]+'?':e.mood!=null?moods[e.mood]:'—',pendingMood!=null?'Confirme para salvar':e.mood!=null?'Hoje':'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(pick===i?' on':''),moods[i])).join('')+'</div>'+
+   return tile(k,'#036853','Humor','heart',pendingMood!=null?moods[pendingMood]+'?':e.mood!=null?moods[e.mood]:'—',pendingMood!=null?'Confirme para salvar':e.mood!=null?(date===day()?'Hoje':fmt(date,{dateStyle:'short'})):'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(pick===i?' on':''),moods[i])).join('')+'</div>'+
     (pendingMood!=null?'<div class="tconfirm">'+btn('moodOk',0,'Confirmar','tbtn primary')+btn('moodCancel',0,'Cancelar','tbtn')+'</div>':''))
   }
   if(k==='weight'){
-   return tile(k,'#036853','Peso','activity',h.weight?String(h.weight).replace('.',',')+'<small> kg</small>':'—',h.height?'Altura '+String(h.height).replace('.',',')+' cm':'Atualize quando quiser','','setupHealth',0)
+   return tile(k,'#036853','Peso','activity',h.weight?String(h.weight).replace('.',',')+'<small> kg</small>':'—','Atualize quando quiser','','setupHealth',0)
   }
   return ''
  }

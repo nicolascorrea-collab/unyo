@@ -53,7 +53,7 @@ Desk.unlink=t=>{
   if(alert||finance.pending)add(1,alert||money(finance.pending)+' a pagar neste mês')
   const visit=modules[0].visits().find(x=>!x.done&&x.date>=day())
   if(visit)add(0,'Consulta em '+short(visit.date)+' · '+visit.time)
-  else if(dueCount(day())>habits(day()))add(0,(dueCount(day())-habits(day()))+' hábitos para concluir')
+  else if(dueCount(day())>habits(day()))add(0,(dueCount(day())-habits(day()))+(dueCount(day())-habits(day())===1?' hábito para concluir':' hábitos para concluir'))
   const returns=modules[3].active().filter(x=>x.next&&x.next<=day()&&state.tasks.some(t=>t.deal===x.id&&!t.done))
   if(returns.length)add(3,returns.length+' retornos pendentes')
   for(const trip of modules[5].plans()){

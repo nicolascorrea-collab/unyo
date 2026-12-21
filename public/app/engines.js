@@ -1,20 +1,26 @@
 // Finance rules work in integer centavos; forecasts never affect the ledger.
-const categories=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Assinaturas','Outros']
+const categories=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Assinaturas','Outros','Compras','Pets','Cuidados','Investimentos','Tarifas']
+const incomes=['Salário','Freelance','Vendas','Reembolso','Rendimentos','Outras receitas']
 // Regras da pessoa: "sempre que aparecer X, é categoria Y" (criadas ao corrigir um lançamento).
-const ruleKey=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]+/g,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ')
+const ruleKey=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()
 function category(name){
- const rk=ruleKey(name),rule=(state.catRules||[]).find(r=>r.k&&rk.startsWith(r.k));if(rule&&categories.includes(rule.c))return rule.c
+ const rk=ruleKey(name),rule=(state.catRules||[]).find(r=>r.k&&rk===r.k);if(rule&&categories.includes(rule.c))return rule.c
  const s=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  const i=[/almoco|jantar|mercado|restaurante|ifood|padaria|comida|cafe|lanche|pizza/,/aluguel|condominio|energia|luz|agua|internet|iptu/,/uber|gasolina|taxi|transporte|onibus|metro|combustivel/,/medic|farmacia|hospital|consulta|exame|terapia|saude|dentista/,/escola|curso|livro|faculdade/,/cinema|viagem|show|praia/,/netflix|spotify|assinatura|streaming/].findIndex(r=>r.test(s))
- return categories[i<0?7:i]
+ if(i>=0)return categories[i]
+ return categories[8+[/shopping|roupa|amazon|loja/,/\bpet|veterinar|racao/,/cabelo|salao|barbear/,/aplicacao|investimento|tesouro/,/tarifa|anuidade|taxa bancaria/].findIndex(r=>r.test(s))]
 }
 function categoryField(selected){
- return '<label>Categoria<select name="category"><option value="">Identificar pela descrição</option>'+categories.map(c=>'<option '+(selected===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'
+ return '<label>Categoria<select name="category"><option value="">Identificar pela descrição</option>'+categories.concat(incomes).map(c=>'<option '+(selected===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'
 }
-function amountOf(raw){
- raw=raw.trim().replace(/\.(?=\d{3}(?:\.|,|$))/g,'')
- return /^\d{1,9}([,.]\d{1,2})?$/.test(raw)?Math.round(Number(raw.replace(',','.'))*100):0
+function numberBR(raw){
+ const s=String(raw??'').replace(/^\s*R\$\s*/i,'').trim()
+ if(!/^(?:\d{1,3}(?:\.\d{3})+|\d{1,9})(?:,\d{1,2})?$/.test(s)&&!/^\d{1,9}\.\d{1,2}$/.test(s))return null
+ const n=Number(s.replace(/\.(?=\d{3}(?:\.|,|$))/g,'').replace(',','.'))
+ return Number.isFinite(n)&&n<=999999999.99?n:null
 }
+const localNum=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2})
+function amountOf(raw){return Math.round((numberBR(raw)||0)*100)}
 function dueDate(first,month){
  const d=new Date(month+'-01T12:00')
  d.setMonth(d.getMonth()+1,0)
@@ -25,40 +31,62 @@ function projected(month){
   const when=b.repeat?dueDate(b.date,month):b.date
   if(when.slice(0,7)!==month||when<b.date||b.stop&&month>=b.stop)return []
   const ref=b.id+':'+month
-  return state.money.some(x=>x.ref===ref)?[]:[{...b,i,when,ref}]
+  const amount=b.cardId?outstanding(b):b.amount
+  return !amount||!b.cardId&&state.money.some(x=>x.ref===ref)?[]:[{...b,amount,i,when,ref}]
  }).sort((a,b)=>a.when.localeCompare(b.when))
+}
+function outstanding(b){
+ const ref=b.id+':'+b.date.slice(0,7)
+ return Math.max(0,b.amount+state.money.reduce((s,x)=>s+(x.ref===ref?x.amount:0),0))
+}
+function overdueBills(until=day()){
+ const paid=new Set(state.money.map(x=>x.ref))
+ return (state.bills||[]).flatMap((b,i)=>{
+  const entries=[]
+  if(!b.date||b.date>=until||b.date<'1900-01-01')return entries
+  for(let m=b.date.slice(0,7);m<until.slice(0,7)&&(!b.stop||m<b.stop);m=shift(dueDate('2000-01-31',m),1).slice(0,7)){
+   const ref=b.id+':'+m,amount=b.cardId?outstanding(b):b.amount
+   if(amount&&!b.income&&(b.cardId||!paid.has(ref)))entries.push({...b,amount,i,ref,when:dueDate(b.date,m)})
+   if(!b.repeat)break
+  }
+  return entries.sort((a,b)=>b.when.localeCompare(a.when))
+ }).sort((a,b)=>a.when.localeCompare(b.when))
+}
+function adjustBalance(target,at=day(),batch){
+ const amount=target-balance(at)
+ if(amount)state.money.push({name:'Ajuste de saldo',date:at,amount,adjustment:true,batch,category:'Outros'})
 }
 function finance(section=0){
  if(view===1&&Desk.index===1){dlg.close();render(false);return}
  Desk.open(1,'pushState',date,section)
 }
-function billForm(i){
- const b=state.bills?.[i]
- modal('Despesa fixa','<form>'+field('Descrição','name',b?.name||'','text','required maxlength="64"')+
- field('Valor mensal em reais','amount',b?(b.amount/100).toFixed(2):'','text','inputmode="decimal" required')+
- categoryField(b?.category)+field('Primeiro vencimento','date',b?.date||date,'date','required min="1900-01-01" max="2200-12-31"')+
- '<small>Repete no mesmo dia. Nos meses mais curtos, vence no último dia. Pagamentos já registrados permanecem no extrato.</small>'+submit('Salvar despesa fixa')+'</form>'+
+function billForm(i,receipt=false){
+ const b=state.bills?.[i],income=b?.income||receipt,f=state.profile?.finance
+ modal(income?'Receita fixa':'Despesa fixa','<form>'+field('Descrição','name',b?.name||(income?'Salário':''),'text','required maxlength="64"')+
+ field('Valor mensal em reais','amount',b?Desk.decimal(b.amount):income&&f?.income?localNum(f.income):'','text','inputmode="decimal" required')+
+ categoryField(b?.category||(income?'Salário':''))+field(income?'Primeiro recebimento':'Primeiro vencimento','date',b?.date||(income&&f?.payday?dueDate('2000-01-'+pad(f.payday),date.slice(0,7)):date),'date','required min="1900-01-01" max="2200-12-31"')+
+ '<small>Repete no mesmo dia. Nos meses mais curtos, vence no último dia. Pagamentos já registrados permanecem no extrato.</small>'+submit(income?'Salvar receita fixa':'Salvar despesa fixa')+'</form>'+
  (b?btn('stop',i,'Encerrar a partir deste mês','danger'):''),d=>{
   const amount=amountOf(d.amount)
   if(!amount)return note('Confira o valor mensal.')
-  const next={id:b?.id||crypto.randomUUID(),name:d.name.trim(),category:d.category||category(d.name),amount,date:d.date,repeat:true}
+  const next={id:b?.id||crypto.randomUUID(),name:d.name.trim(),category:d.category||category(d.name),amount,income,date:d.date,repeat:true}
   if(b)state.bills[i]=next
   else (state.bills??=[]).push(next)
   date=d.date;save();render(false);finance()
  })
 }
-function pay(i){
- const b=projected(date.slice(0,7)).find(x=>x.i===i)
+function pay(i,when=date){
+ const b=projected(when.slice(0,7)).find(x=>x.i===i)
  if(!b)return finance()
- if(b.cardId)return Desk.run('invoice',state.creditCards.findIndex(c=>c.id===b.cardId))
- modal('Registrar pagamento','<h3>'+esc(b.name)+'</h3><p>Vencimento em '+fmt(b.when,{dateStyle:'short'})+'. Registre apenas pagamentos já realizados.</p><form>'+
- field('Valor pago','amount',(b.amount/100).toFixed(2),'text','inputmode="decimal" required')+
- field('Data do pagamento','date',day(),'date','required max="'+day()+'"')+submit('Confirmar pagamento')+'</form>'+
- (b.repeat?btn('bill',i,'Editar despesa fixa','link wide'):btn('cancelBill',i,'Remover previsão','danger')),d=>{
+ if(b.cardId){date=b.when;render(false);return Desk.run('invoice',state.creditCards.findIndex(c=>c.id===b.cardId))}
+ modal(b.income?'Registrar recebimento':'Registrar pagamento','<h3>'+esc(b.name)+'</h3><p>Vencimento em '+fmt(b.when,{dateStyle:'short'})+'. Confirme apenas valores já realizados.</p><form>'+
+ field(b.income?'Valor recebido':'Valor pago','amount',Desk.decimal(b.amount),'text','inputmode="decimal" required')+
+ field(b.income?'Data do recebimento':'Data do pagamento','date',day(),'date','required max="'+day()+'"')+submit(b.income?'Confirmar recebimento':'Confirmar pagamento')+'</form>'+
+ (b.repeat?btn('bill',i,b.income?'Editar receita fixa':'Editar despesa fixa','link wide'):btn('cancelBill',i,'Remover previsão','danger')+(b.purchaseId?btn('cancelParts',i,'Cancelar compra parcelada','danger'):'')),d=>{
   const amount=amountOf(d.amount)
   if(!amount)return note('Confira o valor.')
   if(state.money.some(x=>x.ref===b.ref))return
-  state.money.push({name:b.name,category:b.category,amount:-amount,date:d.date,ref:b.ref})
+  state.money.push({name:b.name,category:b.category,amount:b.income?amount:-amount,date:d.date,ref:b.ref})
   date=d.date;save();render(false);finance()
  })
 }
@@ -85,7 +113,7 @@ function visit(){
   const id=crypto.randomUUID()
   state.tasks.push({name:d.name,date:d.date,time:d.time,done:false,agent:0,visit:id})
   if(amount)(state.bills??=[]).push({id,amount,date:d.date,name:d.name,category:'Saúde'})
-  date=d.date;view=3;update('Adicionado à rotina');scrollTo(0,0)
+  date=d.date;if(Desk.index!==0)view=3;update('Adicionado à rotina');scrollTo(0,0)
  })
 }
 
@@ -116,7 +144,7 @@ function study(){
   })).filter(x=>x.date>=day())
   modal('Revisões da Pipa',slots.map(x=>'<p>'+fmt(x.date,{dateStyle:'short'})+' · '+esc(x.name)+'</p>').join('')+'<form>'+submit('Adicionar à rotina')+'</form>',()=>{
    for(const x of slots)if(!state.tasks.some(t=>t.date===x.date&&t.name===x.name))state.tasks.push(x)
-   view=3;date=slots[0].date;update('Revisões na rotina')
+   if(Desk.index!==4)view=3;date=slots[0].date;update('Revisões na rotina')
   })
  })
 }
@@ -130,4 +158,25 @@ function outing(){
    update('Passeio adicionado')
   })
  })
+}
+
+function setBalanceBR(raw){
+ const n=numberBR(raw.trim().replace(/^-/,''))
+ if(n==null)return false
+ adjustBalance(Math.round(n*100)*(raw.trim().startsWith('-')?-1:1))
+ return true
+}
+
+// O extrato segue as datas de pagamento. A distribuição de gastos usa a data da compra.
+function spendingItems(month,through=month+'-31'){
+ const entries=state.money.filter(x=>!x.adjustment&&!x.cardId&&x.date.startsWith(month)&&x.date<=through)
+ for(const b of state.bills||[]){
+  if(!b.cardId)continue
+  const d=b.purchaseDate||b.date
+  if(d.startsWith(month)&&d<=through)entries.push({name:b.name,category:b.category,date:d,amount:-b.amount,purchase:b})
+ }
+ return entries
+}
+function eyeMarkup(hidden=state.hideMoney){
+ return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(hidden?'<path d="M3 3L21 21"/>':'')+'</svg><span>'+(hidden?'Mostrar':'Ocultar')+'</span>'
 }

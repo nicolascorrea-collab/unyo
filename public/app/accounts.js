@@ -76,7 +76,7 @@ const Push={
  }}
 function reminders(){
  const on=Push.on()
- modal('Lembretes','<p>'+(on?'Os lembretes estão ligados neste aparelho.':'Receba um aviso quando uma tarefa com horário estiver chegando.')+'</p><p class="fine">Valem para tarefas de hoje com horário. No iPhone, a Unyo precisa estar instalada na tela de início (iOS 16.4 ou mais novo).</p><div role="alert" id="authError"></div>'+
+ modal('Lembretes','<p>'+(on?'Os lembretes estão ligados neste aparelho.':'Receba um aviso quando uma tarefa com horário estiver chegando.')+'</p><p class="fine">Incluem tarefas com horário, hábitos programados e avisos de saúde configurados com a Vivi. No iPhone, a Unyo precisa estar instalada na tela de início (iOS 16.4 ou mais novo).</p><div role="alert" id="authError"></div>'+
   (on?btn('push-off',0,'Desligar lembretes','wide link'):'<button class="primary wide" data-act="push-on" data-v="0">Ligar lembretes</button>'))
 }
 document.addEventListener('click',async e=>{
@@ -120,7 +120,7 @@ function access(mode='login'){
  const reg=mode==='register',reset=mode==='recover'
  modal(reg?'Criar conta':reset?'Recuperar acesso':'Entrar na Unyo',
   '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>'+(reset?'Enviaremos um link para você criar uma nova senha.':'Versão de teste. Use dados fictícios e uma senha exclusiva.')+'</p><form>'+
-  (reg?field('Como quer ser chamado?','name','','text','required maxlength="16" autocomplete="given-name"')+
+  (reg?field('Seu nome ou apelido','name','','text','required maxlength="16" autocomplete="given-name"')+
   field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
   '<label>Por onde começar?<select name="focus"><option value="">Escolher depois</option><option>Organizar meus gastos</option><option>Criar uma rotina de leitura</option><option>Planejar o dia</option></select></label>':'')+
   field('E-mail','email','','email','required autocomplete="username" maxlength="254"')+

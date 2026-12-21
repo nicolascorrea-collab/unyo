@@ -16,7 +16,7 @@
   const a=stops(p)
   let body=banner(fmt(p.date,{dateStyle:'medium'}),money(cost),remaining>=0?'Restam '+money(remaining)+' no orçamento':'Acima do orçamento em '+money(-remaining))+
    meter(p.limit?100*cost/p.limit:cost?100:0)
-  if(tab===0)body+=line('Orçamento total de '+money(p.limit)+' · '+p.people+' pessoas')+buttons(link('addStop',i,'Adicionar parada'),link('section',1,'Ver roteiro','soft'))
+  if(tab===0)body+=line('Orçamento total de '+money(p.limit)+' · '+p.people+(p.people===1?' pessoa':' pessoas'))+buttons(link('addStop',i,'Adicionar parada'),link('section',1,'Ver roteiro','soft'))
   if(tab===1)body+=buttons(link('addStop',i,'Nova parada'),link('section',2,'Ver divisão','soft'))+
     (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,short(x.date)+' · '+x.time+' · '+money(x.cost),icon(x.done?'circle':'edit',17))+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
   if(tab===2){
@@ -143,7 +143,7 @@
   const p=plans()[i]
   form('Gasto do grupo',field('Descrição','name','','text','required maxlength="52"')+moneyField('Total em reais','amount')+
    option('Quem pagou?','from',names(p),0)+field('Data','date',day(),'date','min="1900-01-01" required max="'+day()+'"')+
-   line('Divisão entre '+p.people+' pessoas. Os primeiros pagam um centavo a mais quando há sobra.'),'Dividir gasto',d=>{
+   line('Divisão entre '+p.people+(p.people===1?' pessoa':' pessoas')+'. Os primeiros pagam um centavo a mais quando há sobra.'),'Dividir gasto',d=>{
    const amount=amountOf(d.amount)
    if(!amount)return note('Confira o valor.')
    change(()=>{(p.expenses??=[]).push({name:d.name,date:d.date,amount,from:+d.from})})

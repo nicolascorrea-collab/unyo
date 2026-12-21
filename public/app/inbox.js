@@ -8,12 +8,18 @@ const Inbox=(()=>{
   for(const x of state.tasks.filter(x=>!x.done&&x.date<t).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8))
    add('late:'+x.date+':'+x.name,x.agent??2,'Tarefa atrasada',x.name,fmt(x.date,{day:'numeric',month:'short'}),'jump',x.date,btn('inbox-today',state.tasks.indexOf(x),'Mover para hoje','chip'))
   for(const x of state.tasks.filter(x=>!x.done&&x.date===t).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')))
-   add('today:'+t+':'+x.name,x.agent??2,x.time?(x.time<=now()?'Agora · '+x.time:'Hoje às '+x.time):'Para hoje',x.name,x.time||'Hoje','jump',t,btn('inbox-done',state.tasks.indexOf(x),'Concluir','chip'))
-  const h=state.profile?.health,today=state.diary?.[t]
-  if(h?.goal&&now()>='12:00'&&(today?.water||0)<h.goal)add('water:'+t,0,'Água de hoje','Faltam '+Setup.liters(h.goal-(today?.water||0))+' para a sua meta.','Hoje','area',0,btn('inbox-sip',250,'+ 1 copo','chip'))
-  if(h&&h.checkin!==false&&now()>=(h.checkinAt||'21:00')&&today?.mood==null)add('checkin:'+t,0,'Como foi seu dia?','Toque para registrar em poucos segundos.','Hoje','inbox-checkin',0)
+   add('today:'+t+':'+x.name,x.agent??2,x.time?(x.time===now()?'Agora · '+x.time:'Hoje às '+x.time):'Para hoje',x.name,x.time||'Hoje','jump',t,btn('inbox-done',state.tasks.indexOf(x),'Concluir','chip'))
+  const h={...state.profile?.health,goal:state.profile?.health?.goal||2000},today=state.diary?.[t]
+  if(h?.water!==false&&h?.goal&&now()>='12:00'&&(today?.water||0)<h.goal)add('water:'+t,0,'Água de hoje','Faltam '+Setup.liters(h.goal-(today?.water||0))+' para a sua meta.','Hoje','area',0,btn('inbox-sip',Tracker.cup(),'+ 1 copo · '+Tracker.cup()+' ml','chip'))
+  if(state.profile?.health&&h.checkin!==false&&now()>=(h.checkinAt||'21:00')&&today?.mood==null)add('checkin:'+t,0,'Como foi seu dia?','Toque para registrar em poucos segundos.','Hoje','inbox-checkin',0)
   try{
    const f=Desk.modules[1].finances(t.slice(0,7))
+   const inThree=shift(t,3).slice(0,7)
+   for(const b of f.late.concat(f.bills,inThree===t.slice(0,7)?[]:projected(inThree))){
+    if(b.income||b.when>shift(t,3)||b.when>t&&b.when!==shift(t,3))continue
+    const due=b.when<t?'Vencida':b.when===t?'Vence hoje':'Vence em 3 dias'
+    add('due:'+b.ref+':'+due,1,(b.cardId?'Fatura · ':'Conta · ')+due,b.name+' · '+money(b.amount),fmt(b.when,{dateStyle:'short'}),'bill',b)
+   }
    Desk.modules[1].alerts(f).slice(0,3).forEach((a,k)=>add('money:'+t.slice(0,7)+':'+a,1,'Finanças',a,'Este mês','area',1))
   }catch{}
   const read=state.inbox?.read||{}
@@ -37,11 +43,10 @@ const Inbox=(()=>{
   switch(b.dataset.act){
    case 'inbox-all':mark(all.map(x=>x.id));save();render(false);open();break
    case 'inbox-go':{const x=all.find(y=>y.id===v);if(!x)break;mark([x.id]);save()
-    if(x.act==='jump'){date=x.v;dlg.close();go(3)}else if(x.act==='area'){dlg.close();Desk.open(+x.v)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
+    if(x.act==='bill'){Desk.open(1,'pushState',x.v.when,x.v.cardId?Desk.modules[1].tool.tab:2)}else if(x.act==='jump'){date=x.v;dlg.close();go(3)}else if(x.act==='area'){dlg.close();Desk.open(+x.v,'pushState',day(),3)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
     break}
-   case 'inbox-done':{const k=+v;if(state.tasks[k]){state.tasks[k].done=true;save();render(false);open();note('Tarefa concluída')}break}
-   case 'inbox-today':{const k=+v;if(state.tasks[k]){state.tasks[k].date=day();save();render(false);open();note('Movida para hoje')}break}
-   case 'inbox-sip':{state.diary??={};const d=state.diary[day()]??={};d.water=(d.water||0)+250;save();render(false);open();note('+250 ml de água')}
+   case 'inbox-done':case 'inbox-today':quickTask(+v,b.dataset.act==='inbox-done');break
+   case 'inbox-sip':{const undo=checkpoint(['diary']),n=Tracker.cup();Tracker.water(n);if(save()){render(false);open();note('+'+n+' ml de água',undo)}}
   }
  })
  return {open,unread}

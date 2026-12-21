@@ -9,16 +9,16 @@
   return data.length?+(data.reduce((a,b)=>a+b,0)/data.length).toFixed(1):null
  }
  function summary(){
-  return entry(day())?'Hoje · '+(moods[entry(day()).mood]??'Água registrada')+' · '+habits(day())+' hábitos feitos':'Sono, humor, movimento e consultas'
+  return entry(day())?'Hoje · '+(moods[entry(day()).mood]??'Diário atualizado')+' · '+habits(day())+(habits(day())===1?' hábito feito':' hábitos feitos'):'Sono, humor, movimento e consultas'
  }
  function chart(key,title,unit,color){
   const points=week().map(d=>({label:fmt(d,{weekday:'short'}).slice(0,3),val:entry(d)?.[key]}))
   const count=points.filter(x=>x.val!=null).length
-  return panel(title,value((average(key)??'—')+' '+unit,'Média de '+count+' registros nos últimos 7 dias')+bars(points,color)+line('Traço indica dia sem registro.'))
+  return panel(title,value((average(key)==null?'—':localNum(average(key)))+' '+unit,'Média de '+count+(count===1?' registro':' registros')+' no período')+bars(points,color)+line('Traço indica dia sem registro.'))
  }
  function history(){
   const dates=Object.keys(state.diary||{}).sort().reverse()
-  return dates.map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+(moods[entry(d).mood]??'Sem humor'),['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':entry(d)[k]+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
+  return dates.map(d=>row('diary',d,fmt(d,{dateStyle:'medium'})+' · '+(moods[entry(d).mood]??'Sem humor'),['sleep','water','move'].map((k,i)=>entry(d)[k]==null?'':localNum(entry(d)[k])+[' h de sono',' ml',' min'][i]).filter(Boolean).join(' · '))).join('')||line('Nenhum dia registrado ainda.')
  }
  function page(tab){
   const today=entry(day()),list=visits()
@@ -28,16 +28,16 @@
    return btn('mood',i,svg,today?.mood===i?'chosen':'',m)
   }).join('')+'</div>'
   const add=link('diary',day(),today?'Editar hoje':'Registrar hoje')
-  const habitList=state.habits.map((h,i)=>row('wellHabit',i,h.name,week().filter(d=>h.days.includes(d)).length+' de 7 dias',icon(h.days.includes(day())?'circle':'heart'))).join('')
+  const habitList=state.habits.map((h,i)=>!dueOn(h,day())?'':row('wellHabit',i,h.name,week().filter(d=>dueOn(h,d)&&h.days.includes(d)).length+' de '+week().filter(d=>dueOn(h,d)).length+' dias',icon(h.days.includes(day())?'circle':'heart'))).join('')
   if(tab===1)return panel('Registros',history(),add)+panel('Meus hábitos',habitList||line('Adicione um hábito para acompanhar a frequência.'),link('editH',-1,'Novo','soft'))
-  if(tab===2)return chart('sleep','Sono','h','#7655e0')+chart('water','Hidratação','ml','#2184e8')+chart('move','Movimento','min','#00a680')+panel('Humor na semana',bars(week().map(d=>({label:short(d).split(' ')[0],val:entry(d)?entry(d).mood+1:null})),'#ef821c',5)+line('Escala de 1 (muito baixo) a 5 (ótimo).'))
+  if(tab===2)return chart('sleep','Sono','h','#7655e0')+chart('water','Hidratação','ml','#2184e8')+chart('move','Movimento','min','#00a680')+panel('Humor na semana',bars(week().map(d=>({label:short(d).split(' ')[0],val:entry(d)?.mood!=null?entry(d).mood+1:null})),'#ef821c',5)+line('Escala de 1 (muito baixo) a 5 (ótimo).'))
   const agenda=panel('Consultas',list.map(x=>{
    const b=state.bills?.find(b=>b.id===x.visit)
    const paid=state.money.find(t=>t.ref?.startsWith(x.visit+':'))
    return row('editT',state.tasks.indexOf(x),x.name,[fmt(x.date,{dateStyle:'medium'}),x.time,x.done?'Concluída':'Planejada',paid?'Pago '+money(-paid.amount):b?'Previsto '+money(b.amount):''].filter(Boolean).join(' · '))
   }).join('')||line('Guarde o horário na rotina e escolha se deseja prever o custo.'),link('visit',0,'Planejar','soft'))
   if(tab===3)return agenda+panel('Acompanhamento',line('A confirmação é feita com a clínica. Registre pagamentos nas contas do Nico. A Unyo não faz diagnóstico.')+buttons(Desk.launch(1),Desk.launch(2,'Agenda')))
-  const h=state.profile?.health,goal=h?.goal,drunk=today?.water||0
+  const h=state.profile?.health,goal=h?.goal||2000,drunk=today?.water||0
   const water=goal?panel('Água de hoje',value(Setup.liters(drunk)+' de '+Setup.liters(goal),drunk>=goal?'Meta do dia cumprida!':'Faltam '+Setup.liters(goal-drunk)+'. Um copo de cada vez.')+
    '<div class="waterbar"><i style="width:'+Math.min(100,Math.round(drunk*100/goal))+'%"></i></div>'+buttons(link('sip',0,icon('plus',16)+'Registrar água'),link('cupSize',0,'Meu copo','soft')),link('setupHealth',0,'Ajustar','soft'))
    :panel('Água de hoje',line('Conte seu peso para a Vivi calcular sua meta de água.'),link('setupHealth',0,'Configurar','soft'))
@@ -55,17 +55,21 @@
  on('diary',d=>{
   const x=entry(d)||{}
   const num=(label,k,max,step)=>field(label,k,x[k]??'','number','min="0" max="'+max+'" step="'+step+'" inputmode="decimal"')
-  form('Diário da Vivi',line('Versão de teste. Use apenas dados fictícios. Ao entrar na conta, os registros são enviados ao servidor.')+
-   field('Dia','date',d,'date','required min="1900-01-01" max="'+day()+'"')+option('Como foi seu dia?','mood',moods,x.mood??2)+num('Sono em horas','sleep',24,0.1)+num('Água em ml','water',99999,1)+num('Movimento em minutos','move',1440,1),'Salvar dia',data=>{
+  form('Diário da Vivi',line(user?'Os registros serão salvos na sua conta. Preencha somente o que quiser.':'Os registros ficam neste navegador. Preencha somente o que quiser.')+
+   field('Dia','date',d,'date','required min="1900-01-01" max="'+day()+'"')+option('Como foi seu dia?','mood',moods,x.mood??-1).replace('<select name="mood">','<select name="mood"><option value="">Não informar</option>')+num('Sono em horas','sleep',24,'any')+num('Água em ml','water',99999,1)+num('Movimento em minutos','move',1440,1),'Salvar dia',data=>{
    if(data.date!==d&&entry(data.date))return note('Esse dia já foi registrado. Edite pelo diário.')
-   const record={mood:+data.mood}
-   for(const k of ['sleep','water','move'])if(data[k]!=='')record[k]=+data[k]
+   const record={...x}
+   for(const k of ['sleep','water','move','mood']){
+    if(data[k]==='')delete record[k];else record[k]=+data[k]
+   }
+   if(record.sleep!==x.sleep){delete record.bed;delete record.wake}
+   if(!Object.keys(record).length&&!entry(d))return warn('Escolha ao menos um registro.')
    change(()=>{state.diary??={};delete state.diary[d];state.diary[data.date]=record},'Diário atualizado')
   },entry(d)?link('forgetDay',d,'Excluir registro','danger'):'')
  })
  on('forgetDay',d=>Desk.remove('Excluir registro?',fmt(d,{dateStyle:'long'}),()=>delete state.diary[d]))
  Desk.register(0,{tabs:['Hoje','Diário','Evolução','Consultas'],summary,page,visits,query:q=>{
-  if(/sono|dormi|dormindo/.test(q))return response(0,average('sleep')===null?'Anote seu sono no diário para acompanhar a evolução.':'Média de sono nesta semana de registros · '+average('sleep')+' h.')
+  if(/sono|dormi|dormindo/.test(q))return response(0,average('sleep')===null?'Anote seu sono no diário para acompanhar a evolução.':'Média de sono nesta semana de registros · '+localNum(average('sleep'))+' h.')
   if(/diario|meus habitos|minhas consultas|meu humor|hidratacao/.test(q))return response(0,summary()+'. Veja seu histórico em Saúde.')
  }})
 })()

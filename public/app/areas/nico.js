@@ -1,22 +1,24 @@
 ;(()=>{
  const {on,panel,row,line,link,banner,stats,buttons,short,moneyField,meter,change,form,response,plain}=Desk
- const palette=['#ff752e','#4067ef','#31b9c2','#00a97e','#ed4386','#f7b21f','#8d54e6','#80879b']
+ const palette=['#ff752e','#4067ef','#31b9c2','#00a97e','#ed4386','#f7b21f','#8d54e6','#80879b','#bc6e45','#008c99','#aa58b2','#27744a','#664ad6']
  const month=()=>date.slice(0,7)
  function finances(m=month()){
   const items=state.money.filter(x=>x.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date))
   const spent=categories.map(()=>0)
   let income=0
-  for(const x of items){
+  for(const x of spendingItems(m)){
+   if(x.adjustment)continue
    if(x.amount>0)income+=x.amount
-   else spent[categories.indexOf(x.category||category(x.name))]-=x.amount
+   else spent[categories.includes(x.category)?categories.indexOf(x.category):categories.indexOf(category(x.name))]-=x.amount
   }
   const out=spent.reduce((n,x)=>n+x,0)
-  const bills=projected(m),pending=bills.reduce((n,x)=>n+x.amount,0)
+  const bills=projected(m),pending=bills.reduce((n,x)=>n+(x.income?0:x.amount),0)
+  const late=m===day().slice(0,7)?overdueBills():[]
   // Limite do mês; sem limite definido, vale o do último mês que teve (não precisa refazer todo mês).
   const lastMonth=Object.keys(state.limits||{}).filter(k=>k<=m&&Object.values(state.limits[k]||{}).some(Boolean)).sort().at(-1)
   const limits=categories.map((_,i)=>state.limits?.[m]?.[i]??state.limits?.[lastMonth]?.[i]??0)
-  const free=balance(m+'-31')-pending
-  return {items,income,out,spent,bills,pending,free,limits}
+  const free=balance(m+'-31')-pending-late.reduce((s,b)=>s+b.amount,0)+bills.reduce((s,b)=>s+(b.income?b.amount:0),0)
+  return {late,items,income,out,spent,bills,pending,free,limits}
  }
  function pie({out,spent}){
   if(!out)return line('Adicione uma despesa para ver a distribuição por categoria.')
@@ -34,19 +36,35 @@
   return '<div class="pieBox"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices.join('')+'</svg><div>'+legend.join('')+'</div></div>'
  }
  function expenseRows(items){
-  return items.map(x=>row('editM',state.money.indexOf(x),x.name,short(x.date)+' · '+(x.amount>0?'Receita':x.category||category(x.name)),'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
+  return items.map(x=>row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x),x.name,short(x.date)+' · '+(x.adjustment?'Ajuste':x.amount>0?x.category||'Receita':x.category||category(x.name)),'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
  }
  on('category',v=>{
   const f=finances(),i=+v
-  modal(categories[i],valueFor(i,f)+expenseRows(f.items.filter(x=>x.amount<0&&(x.category||category(x.name))===categories[i]))+link('budget',i,'Ajustar orçamento','wide primary'))
+  modal(categories[i],valueFor(i,f)+expenseRows(spendingItems(month()).filter(x=>x.amount<0&&!x.adjustment&&(x.category||category(x.name))===categories[i]))+link('budget',i,'Ajustar orçamento','wide primary'))
  })
  function valueFor(i,f){
   const n=f.spent[i],max=f.limits[i]
   return Desk.value(money(n),max?(n>max?'Acima do limite em ':'Restam ')+money(Math.abs(max-n)):'Gastos no mês')
  }
  function reminder({bills}){
-  return bills.map(x=>row('pay',x.i,x.name,short(x.when)+(x.when<day()?' · Vencida':'')+(x.cardId?' · Ver fatura':' · Registrar'),'<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
+  return bills.map(x=>row('settle',x.i+','+x.when,x.name,fmt(x.when,{dateStyle:'short'})+(x.income?' · A receber':x.when<day()?' · Vencida':'')+(x.cardId?' · Ver fatura':' · Registrar'),'<b>'+money(x.amount)+'</b>')).join('')||line('Sem pagamentos pendentes neste mês.')
  }
+ on('settle',v=>{const [i,when]=v.split(',');pay(+i,when)})
+ on('income',()=>billForm(-1,true))
+ on('balanceAdjust',()=>form('Ajustar saldo',line('O ajuste atualiza o saldo de hoje sem alterar receitas e gastos.')+
+  field('Saldo atual em reais','amount',Desk.decimal(balance(day())),'text','inputmode="decimal" required'),'Ajustar saldo',d=>{
+   const undo=checkpoint(['money'])
+   if(!setBalanceBR(d.amount))return warn('Confira o saldo.')
+   date=day();if(save()){dlg.close();render(false);note('Saldo atualizado',undo)}
+  }))
+ on('cancelParts',v=>{
+  const id=state.bills[v].purchaseId
+  if(!id)return
+  Desk.remove('Cancelar compra?','Todas as parcelas em aberto desta compra serão removidas. Os pagamentos já lançados permanecem.',()=>{
+   state.bills=state.bills.filter(b=>b.purchaseId!==id||state.money.some(x=>x.ref===b.id+':'+b.date.slice(0,7)))
+  })
+ })
+ on('hideMoney',()=>{state.hideMoney=!state.hideMoney;save();render(false)})
  function alerts(f){
   const notes=[]
   f.limits.forEach((n,i)=>{if(n&&f.spent[i]>=n*.8)notes.push(categories[i]+' · '+Math.round(f.spent[i]*100/n)+'% do limite utilizado')})
@@ -64,23 +82,29 @@
   const add=link('editM',-1,icon('plus',17)+'Lançamento')
   const fixed=link('bill',-1,'Conta fixa','soft')
   const split=link('installments','','Parcelar','soft')
-  if(tab===0)return panel('Seu mês',banner('Saldo em '+fmt(date,{dateStyle:'short'}),money(balance(date)),'Após as previsões do mês · '+money(f.free))+
-   stats(['Entradas',money(f.income)],['Saídas',money(f.out)])+buttons(fixed,split)+alerts(f).map(line).join(''))+
+  const carry=f.late.length?panel('Vencidas de meses anteriores',reminder({bills:f.late})):''
+  const prefs=state.profile?.finance||{}
+  const start=!state.money.length?panel('Comece aqui',buttons(link('balanceAdjust',0,'Ajustar saldo'),link('stmt-pick',0,'Importar extrato','soft'),fixed)):''
+  if(tab===0)return start+panel('Seu mês',banner('Saldo em '+fmt(date,{dateStyle:'short'}),money(balance(date)),'Após as previsões do mês · '+money(f.free))+
+   stats(['Entradas',money(f.income)],['Gastos por compra',money(f.out)])+line([prefs.payday?'Pagamento dia '+prefs.payday:'',prefs.income?'Renda '+money(prefs.income*100):'',prefs.save?'Reserva desejada '+money(prefs.save*100):''].filter(Boolean).join(' · '))+buttons(fixed,split,link('balanceAdjust',0,'Ajustar saldo','soft'))+alerts(f).map(line).join(''),link('hideMoney',0,eyeMarkup(),'soft'))+carry+
    '<div class="overviewPie">'+panel('Gastos · '+money(f.out),pie(f)+buttons(link('editM',-1,icon('plus',16)+'Lançamento'),link('section',1,'Ver extrato','soft')),link('section',3,'Limites','soft'))+'</div>'+
    panel('A pagar · '+money(f.pending),reminder(f),link('section',2,'Contas','soft'))+
    panel('Últimos lançamentos',expenseRows(f.items.slice(0,4)),link('section',1,'Ver todos','soft'))
-  if(tab===1)return '<div class="widePanel">'+panel('Extrato',stats(['Entradas',money(f.income)],['Saídas',money(f.out)])+
-   field('Buscar por descrição ou categoria','find','','search','id="ledgerSearch" placeholder="Ex. mercado"')+'<div id="entries">'+expenseRows(f.items)+'</div>',add)+'</div>'
-  if(tab===2)return panel('Vencimentos',Desk.value(money(f.pending),'Em aberto neste mês · selecione para pagar')+reminder(f)+buttons(fixed,split))+
+  if(tab===1)return '<div class="widePanel">'+panel('Extrato',stats(['Entradas',money(f.income)],['Saídas',money(-f.items.reduce((s,x)=>s+(x.amount<0&&!x.adjustment?x.amount:0),0))])+
+   field('Buscar em todos os meses','find','','search','id="ledgerSearch" placeholder="Descrição, categoria ou valor"')+'<select id="ledgerFilter" aria-label="Filtrar lançamentos"><option value="">Todos os tipos</option><option value="-1">Saídas</option><option value="1">Entradas</option></select>'+'<div id="entries">'+expenseRows(f.items)+'</div>',add)+'</div>'
+  if(tab===2)return carry+panel('Vencimentos',Desk.value(money(f.pending),'Em aberto neste mês · selecione para pagar')+reminder(f)+buttons(fixed,link('income',0,'Receita fixa','soft'),split))+
    panel('Contas fixas',(state.bills||[]).map((x,i)=>x.repeat&&!x.stop?row('bill',i,x.name,'Todo dia '+x.date.slice(-2)+' · '+money(x.amount)):'' ).join('')||line('Cadastre o primeiro vencimento e o Nico repete todo mês.'))
   return panel('Limites mensais',line('Toque numa categoria para definir o limite. Ele continua valendo nos próximos meses até você mudar.')+
-   categories.map((c,i)=>row('budget',i,c,f.limits[i]?money(f.spent[i])+' de '+money(f.limits[i]):money(f.spent[i])+' gastos',f.limits[i]?'<b>'+Math.round(f.spent[i]*100/f.limits[i])+'%</b>':icon('plus'))+(f.limits[i]?meter(100*f.spent[i]/f.limits[i]):'')).join(''))+
+   categories.map((c,i)=>row('budget',i,c,f.limits[i]?money(f.spent[i])+' de '+money(f.limits[i]):money(f.spent[i])+' gastos',f.limits[i]?'<b>'+Math.round(f.spent[i]*100/f.limits[i])+'%</b>':icon('plus')).replace('class="workRow"',f.limits[i]&&f.spent[i]>f.limits[i]?'class="workRow overLimit"':'class="workRow"')+(f.limits[i]?meter(100*f.spent[i]/f.limits[i]):'')).join(''))+
    ((state.catRules||[]).length?panel('Regras de categoria',line('Criadas quando você corrige a categoria de um lançamento.')+(state.catRules||[]).map((r,k)=>row('dropRule',k,'“'+r.k+'”','Sempre '+r.c,icon('trash',16))).join('')):'')+
    panel('Projeção',banner('Saldo previsto no fim do mês',money(f.free),'Saldo acumulado até o fim do mês menos '+money(f.pending)+' a pagar neste mês.')+alerts(f).map(line).join('')+buttons(link('goalForm','','Criar meta de economia')))
  }
  on('dropRule',k=>change(()=>{state.catRules.splice(+k,1)},'Regra removida'))
  document.addEventListener('input',e=>{
-  if(e.target.id==='ledgerSearch')$('#entries').innerHTML=expenseRows(finances().items.filter(x=>plain(x.name+' '+(x.amount>0?'receita':x.category||category(x.name))).includes(plain(e.target.value))))
+  if(!['ledgerSearch','ledgerFilter'].includes(e.target.id))return
+  const q=plain($('#ledgerSearch').value),type=+$('#ledgerFilter').value
+  const matches=state.money.filter(x=>(!type||Math.sign(x.amount)===type)&&(!q||Math.abs(x.amount)===amountOf(q)||plain([x.name,x.category,x.amount>0?'receita':'despesa',money(x.amount)].join(' ')).includes(q)))
+  $('#entries').innerHTML=expenseRows(q||type?matches.sort((a,b)=>b.date.localeCompare(a.date)):finances().items)
  })
  on('budget',v=>{
   const i=+v,m=month()
@@ -92,7 +116,7 @@
  })
  on('goalForm',()=>form('Meta de economia',moneyField('Meta em reais','amount')+field('Quantidade de meses','months',4,'number','min="1" max="120" required'),'Ver plano com Lume',d=>{
   if(amountOf(d.amount)<+d.months)return note('Confira a meta.')
-  chat(1);send('Quero juntar '+decimal(amountOf(d.amount))+' em '+d.months+' meses')
+  chat(1);send('Quero juntar '+Desk.decimal(amountOf(d.amount))+' em '+d.months+' meses')
  }))
  function shares(total,n){
   return Array.from({length:n},(_,j)=>Math.floor(total/n)+(j<total%n?1:0))
@@ -105,7 +129,8 @@
   form('Previsão de parcelas',line('O saldo muda apenas quando você registra o pagamento.')+rows.map((x,i)=>'<div class="workRow"><span>'+(i+1)+' · '+fmt(x.date,{dateStyle:'short'})+'</span><b>'+money(x.cents)+'</b></div>').join(''),'Criar previsões',()=>{
    change(()=>{
     date=d.date
-    for(const [j,x] of rows.entries())(state.bills??=[]).push({id:crypto.randomUUID(),name:d.name+' · '+(j+1)+'/'+rows.length,category:d.category||category(d.name),date:x.date,amount:x.cents})
+    const purchaseId=crypto.randomUUID()
+    for(const [j,x] of rows.entries())(state.bills??=[]).push({purchaseId,id:crypto.randomUUID(),name:d.name+' · '+(j+1)+'/'+rows.length,category:d.category||category(d.name),date:x.date,amount:x.cents})
    },'Parcelas criadas')
   })
  }))
@@ -134,7 +159,7 @@
  const {panel,link,buttons,row,on,line,form,change,moneyField,dateField,stats,short,meter}=Desk
  const cards=()=>state.creditCards||[]
  const parts=card=>(state.bills||[]).filter(b=>b.cardId===card.id)
- const payment=b=>state.money.find(m=>m.ref===b.id+':'+b.date.slice(0,7))
+ const payment=b=>!outstanding(b)&&state.money.find(m=>m.ref===b.id+':'+b.date.slice(0,7))
  const sum=a=>a.reduce((n,b)=>n+b.amount,0)
  const monthOf=(d,offset)=>{
   const first=new Date(d.slice(0,7)+'-01T12:00')
@@ -151,8 +176,8 @@
   const all=parts(card)
   const current=all.filter(b=>b.date.startsWith(m))
   const open=current.filter(b=>!payment(b))
-  const used=sum(all.filter(b=>!payment(b)))
-  return {current,open,used,total:sum(current),pending:sum(open)}
+  const used=all.reduce((n,b)=>n+outstanding(b),0)
+  return {current,open,used,total:sum(current),pending:open.reduce((n,b)=>n+outstanding(b),0)}
  }
  function visual(title,caption,amount,used,limit){
   return '<div class="plastic">'+icon('credit',32)+'<span>'+esc(title)+'</span><small>'+esc(caption)+'</small><strong>'+esc(money(amount))+'</strong>'+
@@ -213,27 +238,33 @@
   const c=cards()[v],m=date.slice(0,7),f=invoice(c,m)
   if(!f.pending)return note('Fatura já paga.')
   form('Registrar pagamento',line(c.name+' · '+fmt(date,{month:'long',year:'numeric'}))+Desk.value(money(f.pending),f.open.length+' lançamentos no extrato pessoal')+
-   field('Data de pagamento','date',day(),'date','required min="1900-01-01" max="'+day()+'"')+line('Registre quando já tiver pago a fatura integral. Nenhum dinheiro será transferido.'),'Confirmar pagamento',d=>{
+   moneyField('Valor do pagamento','amount',f.pending)+field('Data de pagamento','date',day(),'date','required min="1900-01-01" max="'+day()+'"')+line('O pagamento pode ser parcial. O restante continua pendente. Nenhum dinheiro será transferido.'),'Confirmar pagamento',d=>{
+   let remaining=amountOf(d.amount)
+   if(!remaining||remaining>f.pending)return warn('Informe um valor até o saldo pendente.')
    change(()=>{
-    for(const b of f.open)if(!payment(b))state.money.push({name:b.name,category:b.category,date:d.date,amount:-b.amount,ref:b.id+':'+m,cardId:c.id})
+    for(const b of f.open){
+     const part=Math.min(remaining,outstanding(b))
+     if(part)state.money.push({name:b.name,category:b.category,date:d.date,amount:-part,ref:b.id+':'+m,cardId:c.id})
+     remaining-=part
+    }
    },'Pagamento registrado')
   })
  })
  on('cardPart',v=>{
   const b=state.bills[v],paid=payment(b)
-  const rows=state.bills.filter(x=>x.purchaseId===b.purchaseId&&!payment(x))
+  const rows=state.bills.filter(x=>x.purchaseId===b.purchaseId&&outstanding(x)===x.amount)
   modal('Detalhes da compra',line(b.name+' · '+b.category)+Desk.value(money(b.amount),'Compra em '+fmt(b.purchaseDate,{dateStyle:'medium'}))+
    (paid?line('Pago em '+fmt(paid.date,{dateStyle:'medium'}))+link('reversePart',v,'Desfazer este lançamento','danger'):
     line('Vence em '+fmt(b.date,{dateStyle:'medium'}))+link('dropCharge',v,'Remover parcelas em aberto ('+rows.length+')','danger')))
  })
  on('reversePart',v=>{
   const b=state.bills[v],x=payment(b)
-  if(x)Desk.remove('Desfazer lançamento?','Devolve '+money(b.amount)+' à fatura em aberto e remove este pagamento do extrato.',()=>state.money.splice(state.money.indexOf(x),1))
+  if(x)Desk.remove('Desfazer pagamentos?', 'Devolve '+money(b.amount)+' à fatura e remove todos os pagamentos desta parcela.',()=>{state.money=state.money.filter(y=>y.ref!==x.ref)})
  })
  on('dropCharge',v=>{
   const id=state.bills[v].purchaseId
   Desk.remove('Remover compra?','As parcelas em aberto serão removidas de todas as faturas. Pagamentos registrados permanecem.',()=>{
-   state.bills=state.bills.filter(b=>b.purchaseId!==id||payment(b))
+   state.bills=state.bills.filter(b=>b.purchaseId!==id||outstanding(b)<b.amount)
   })
  })
  Desk.addTool(1,{label:'Cartões',page,schedule,invoice,match:/\bfaturas?\b|cartao (de )?credito|cartoes de credito/,describe:()=>{

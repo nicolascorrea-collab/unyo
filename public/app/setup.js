@@ -13,23 +13,24 @@ const Setup=(()=>{
  const P=()=>state.profile??={}
  const forms={
   0:()=>{const h=P().health||{}
-   return ['Oi, eu sou a Vivi',intro(0,'Vamos acertar o básico do seu cuidado. Com seu peso eu calculo a meta de água do dia. Você pode mudar tudo depois.')+'<form>'+
-    '<div class="two">'+num('Peso (kg)','weight',h.weight,'min="20" max="400" step="0.1" required')+num('Altura (cm)','height',h.height,'min="80" max="250" step="1"')+'</div>'+
+   return ['Oi, eu sou a Vivi',intro(0,'Vamos acertar o básico do seu cuidado. Comece com 2 L de água ou informe seu peso para estimar a meta. Você pode mudar tudo depois.')+'<form>'+
+    num('Peso em kg (opcional)','weight',h.weight,'min="20" max="400" step="any"')+
     '<div class="two">'+time('Acordo às','wake',h.wake||'07:00')+time('Durmo às','sleep',h.sleep||'23:00')+'</div>'+
     check('water',h.water!==false,'Lembrar de beber água a cada 2 horas')+
     check('checkin',h.checkin!==false,'Perguntar como foi meu dia')+time('Horário da pergunta','checkinAt',h.checkinAt||'21:00')+
     '<p class="fine">A meta usa a estimativa geral de 35 ml por kg. Se você tem orientação médica sobre líquidos, siga a dela. Os lembretes chegam com os lembretes ligados em Meu perfil.</p>'+submit('Salvar')+'</form>'+later(0),d=>{
      const kg=+String(d.weight).replace(',','.')
-     P().health={weight:kg,height:+d.height||null,wake:d.wake||'07:00',sleep:d.sleep||'23:00',water:!!d.water,checkin:!!d.checkin,checkinAt:d.checkinAt||'21:00',goal:waterGoal(kg)}
+     P().health={...h,weight:kg||null,wake:d.wake||'07:00',sleep:d.sleep||'23:00',water:!!d.water,checkin:!!d.checkin,checkinAt:d.checkinAt||'21:00',goal:waterGoal(kg)}
      done(0,'Sua meta de água: '+liters(P().health.goal)+' por dia')}]},
   1:()=>{const f=P().finance||{}
-   return ['Oi, eu sou o Nico',intro(1,'Três números e eu já consigo te avisar antes do mês apertar. Pode pular o que não quiser contar.')+'<form>'+
-    num('Dia em que você recebe','payday',f.payday,'min="1" max="31" step="1"')+
+   return ['Oi, eu sou o Nico',intro(1,'Vamos organizar suas entradas, seus gastos e sua reserva. Pode pular o que não quiser contar.')+'<form>'+
+    field('Saldo atual (R$) · opcional','balance','','text','inputmode="decimal" placeholder="Ex.: 1.250,50"')+num('Dia em que você recebe','payday',f.payday,'min="1" max="31" step="1"')+
     num('Quanto entra por mês (R$)','income',f.income,'min="0" step="0.01"')+
     num('Limite de gastos do mês (R$)','limit',f.limit,'min="0" step="0.01"')+
     num('Quanto quer guardar por mês (R$)','save',f.save,'min="0" step="0.01"')+
     '<p class="fine">Valores aproximados bastam. Não informe dados de banco ou cartão.</p>'+submit('Salvar')+'</form>'+later(1),d=>{
      const n=v=>v===''?null:Math.max(0,+String(v).replace(',','.'))
+     if(d.balance&&!setBalanceBR(d.balance))return warn('Confira o saldo atual.')
      P().finance={payday:n(d.payday),income:n(d.income),limit:n(d.limit),save:n(d.save)}
      done(1,'Combinado! Eu acompanho seu mês')}]},
   2:()=>{const f=P().focus||{}
@@ -49,15 +50,15 @@ const Setup=(()=>{
      P().study={subject:d.subject.trim(),minutes:+d.minutes||25,goal:d.goal.trim()};done(4,'Bora estudar um pouco por dia')}]},
   5:()=>{const l=P().leisure||{}
    const likes=['Música','Natureza','Filmes e séries','Comer fora','Esporte','Leitura','Viagens','Jogos']
-   return ['Oi, eu sou o Sol',intro(5,'Quero achar espaço para o que você gosta, cabendo no seu bolso.')+'<form>'+
+   return ['Oi, eu sou o Sol',intro(5,'Quero achar espaço para aquilo de que você gosta, cabendo no seu bolso.')+'<form>'+
     num('Quanto quer gastar com lazer por mês (R$)','budget',l.budget,'min="0" step="0.01"')+
     '<fieldset class="chipset"><legend>Do que você gosta?</legend>'+likes.map(x=>'<label><input type="checkbox" name="like_'+x+'" '+(l.likes?.includes(x)?'checked':'')+'><span>'+x+'</span></label>').join('')+'</fieldset>'+submit('Salvar')+'</form>'+later(5),d=>{
      P().leisure={budget:d.budget===''?null:+String(d.budget).replace(',','.'),likes:likes.filter(x=>d['like_'+x])};done(5,'Vou trazer ideias que combinam com você')}]}
  }
  function done(i,msg){(state.setup??={})[keys[i]]=true;if(save()){dlg.close();render(false);note(msg)}}
- function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn)}
+ function run(i){const f=forms[i];if(!f)return;const [title,html,submitFn]=f();modal(title,html,submitFn);dlg.classList.add('tour');const key=keys[i];dlg.addEventListener('close',()=>{if(!dlg.open&&!state.setup?.[key]){(state.setup??={})[key]=true;save()}},{once:true})}
  // Chamado ao abrir a página de um agente.
- function maybe(i){if(forms[i]&&!state.setup?.[keys[i]]&&!state.seed)setTimeout(()=>{if(!dlg.open)run(i)},350)}
+ function maybe(i){if(forms[i]&&!state.setup?.[keys[i]]&&!state.seed)setTimeout(()=>{if(!dlg.open&&Desk.index===i&&view===1&&!state.setup?.[keys[i]])run(i)},350)}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="setup-later"]');if(!b)return;(state.setup??={})[keys[+b.dataset.v]]=true;save();dlg.close()})
  return {run,maybe,waterGoal,liters}
 })()

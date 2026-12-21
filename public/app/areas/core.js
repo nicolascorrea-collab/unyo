@@ -51,7 +51,7 @@ const Desk=(()=>{
   return true
  }
  function remove(title,text,fn){
-  form(title,line(text),'Confirmar exclusão',()=>change(fn,'Excluído'))
+  form(title,line(text),'Confirmar exclusão',()=>{const undo=checkpoint();if(change(fn))note('Excluído',undo)})
  }
  function open(i,historyMode='pushState',when=day(),section=0){
   if(dlg.open)dlg.close()
@@ -88,16 +88,17 @@ const Desk=(()=>{
   if(modules[i]?.tool)open(i,'pushState',day(),modules[i].tool.tab)
  })
  function teamPage(){
+  const plan=Checkout.current(),badge=plan==='business'?' · Business':plan==='premium'?' · Premium':' · Demonstração'
   if(current===-1)return '<h1>Minha equipe</h1><p>Escolha uma área para ver seus dados e ferramentas.</p><div class="areasGrid">'+order.map(i=>{
    const m=modules[i]
-   return link('area',i,face(i,88)+'<span><small>'+names[i]+(i===3?' · Premium':'')+'</small><b>'+titles[i]+'</b><em>'+esc(m.summary())+'</em></span>'+icon('up',19),'areaTile ag'+i)
+   return link('area',i,face(i,88)+'<span><small>'+names[i]+(i===3?badge:'')+'</small><b>'+titles[i]+'</b><em>'+esc(m.summary())+'</em></span>'+icon('up',19),'areaTile ag'+i)
   }).join('')+'</div>'
   const i=current,m=modules[i]
   return '<div class="workspace" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
    '<div class="workNav">'+'<button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button>'+
     '<div class="swap"><button type="button" class="swapBtn" data-act="swap-open" aria-haspopup="true" aria-expanded="false">'+face(i,26)+'<span>'+titles[i]+'</span>'+icon('down',14)+'</button>'+
     '<div class="swapMenu" role="menu" hidden>'+order.map(n=>'<button type="button" role="menuitem" class="swapItem ag'+n+(n===i?' on':'')+'" data-act="swap-go" data-v="'+n+'" style="--tint:'+colors[n]+';--tone:'+themes[n]+'">'+face(n,30)+'<span><b>'+titles[n]+'</b><small>'+names[n]+'</small></span>'+(n===i?icon('check',16):'')+'</button>').join('')+'</div></div></div>'+
-   '<section class="workHero"><div><b>'+names[i]+(i===3?(typeof Checkout!=='undefined'&&Checkout.current()!=='free'?' · Premium ativo':' · Demo Premium'):'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
+   '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>'+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    (m.tool.tab===tab?m.tool.page():m.page(tab))+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.
@@ -135,7 +136,7 @@ const Desk=(()=>{
 Desk.buttons=(...items)=>'<div class="workBtns">'+items.join('')+'</div>'
 Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(title)+'</small><strong>'+esc(number)+'</strong>'+Desk.line(text)+extra+'</div>'
 Desk.stats=(...pairs)=>'<div class="workScale">'+pairs.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
-Desk.bars=(items,color,maxValue=Math.max(1,...items.map(x=>+x.val||0)))=>'<div class="trendBars" style="--bar:'+color+'">'+items.map(x=>'<div><b>'+esc(x.val??'–')+'</b><span><i style="height:'+Math.min(100,100*(x.val||0)/maxValue)+'%"></i></span>'+esc(x.label)+'</div>').join('')+'</div>'
+Desk.bars=(items,color,maxValue=Math.max(1,...items.map(x=>+x.val||0)))=>'<div class="trendBars" style="--bar:'+color+'">'+items.map(x=>'<div><b>'+(x.val==null?'–':localNum(x.val))+'</b><span><i style="height:'+Math.min(100,100*(x.val||0)/maxValue)+'%"></i></span>'+esc(x.label)+'</div>').join('')+'</div>'
 // Independent line drawings follow the mascot without intercepting touch events.
 Desk.art=i=>{
  const scenes=[

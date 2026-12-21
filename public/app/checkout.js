@@ -69,7 +69,7 @@ const Checkout=(()=>{
   clearTimeout(pixTimer)
   state.plan=order.id;state.planSince=day();save()
   const p=PLANS[order.id]
-  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Bem-vindo ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
+  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
   if(typeof celebrate==='function')celebrate($('#inside .approved'))
   order=null
  }
