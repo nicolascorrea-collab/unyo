@@ -197,23 +197,36 @@ with sync_playwright() as p:
     assert t.locator('[data-act="fam-settle"]').count()>=1
     # Saldo da família: entrada, gasto do saldo (fora dos acertos)
     moves_before = ev("Family.balances(Family.group.api).length")
+    s0 = ev("Family.saldo()")
     ev("Family.group.api.open('money')"); click('[data-act="fam-in"][data-v="-1"]'); fill(name='Minha parte', amount='1.000,00')
-    t.wait_for_function("Family.saldo()===100000&&!dlg.open")
+    t.wait_for_function(f"Family.saldo()==={s0}+100000&&!dlg.open")
     click('[data-act="fam-exp"][data-v="-1"]') if t.locator('[data-act="fam-exp"][data-v="-1"]').count() else ev("document.querySelector('[data-act=fam-exp]').click()")
     fill(name='Gás', amount='100,00', paidBy='fund')
-    t.wait_for_function("Family.saldo()===90000&&!dlg.open")
+    t.wait_for_function("Family.saldo()==="+str(s0+90000)+"&&!dlg.open")
     assert ev("Family.balances(Family.group.api).length")==moves_before, 'gasto do saldo não mexe nos acertos'
     # Nas minhas finanças: "Pra família" e "Pros dois"
     n0 = ev("state.money.length")
     ev("edit('money',-1)"); t.wait_for_selector('dialog [name="scope"]')
     fill(name='Farmácia', type='-1', amount='50,00', scope='family')
-    t.wait_for_function("Family.saldo()===85000")
+    t.wait_for_function(f"Family.saldo()==={s0}+85000")
     assert ev("state.money.length")==n0, 'só da família não entra no pessoal'
     ev("edit('money',-1)"); t.wait_for_selector('dialog [name="scope"]')
     fill(name='Pizza', type='-1', amount='80,00', scope='both')
     t.wait_for_function("Family.group.api.list('expenses').some(x=>x.name==='Pizza'&&x.paidBy===Family.group.data.me)")
     t.wait_for_function(f"state.money.length=={n0+1}")
     close(); ev('go(4)'); t.wait_for_selector('#grp-family')
+    # Caixinha do Natal: guardar do saldo livre e usar para pagar presentes
+    ev("Family.group.api.open('goals')"); click('[data-act="fam-goal"][data-v="tpl:Natal"]')
+    assert ev("document.querySelector('dialog [name=target]').value")=='1.000,00'
+    fill(monthly='200,00')
+    t.wait_for_function("Family.group.api.list('goals').some(x=>x.name==='Natal')")
+    gid = ev("Family.group.api.list('goals').find(x=>x.name==='Natal').id"); s1 = ev("Family.saldo()"); l1 = ev("Family.livre()")
+    click(f'[data-act="fam-give"][data-v="{gid}"]'); fill(amount='300,00', src='free')
+    t.wait_for_function(f"Family.livre()==={l1}-30000 && Family.saldo()==={s1}")
+    t.wait_for_selector('.goalPlan')
+    click(f'[data-act="fam-take"][data-v="{gid}"]'); fill(amount='100,00', what='Presentes')
+    t.wait_for_function(f"Family.saldo()==={s1}-10000 && Family.group.api.list('goals').find(x=>x.id==='{gid}').current===20000")
+    assert ev("Family.balances(Family.group.api).length")==moves_before
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])

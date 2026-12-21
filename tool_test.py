@@ -11,11 +11,12 @@ with sync_playwright() as p:
     ev = page.evaluate
 
     def act(action, v=None):
-        scope = 'dialog ' if page.locator('dialog[open]').count() else 'main '
         selector = f'[data-act="{action}"]'
         if v is not None:
             selector += f'[data-v="{v}"]'
-        el = page.locator(scope + selector).first
+        # A folha pode ainda estar fechando com animação: procura na folha aberta e na tela.
+        page.wait_for_selector(f'dialog[open] {selector}, main {selector}', state='attached')
+        el = page.locator(f'dialog[open] {selector}, main {selector}').first
         # Clique direto: os movimentos da interface não atrasam o teste.
         el.dispatch_event('click')
         page.wait_for_timeout(120)

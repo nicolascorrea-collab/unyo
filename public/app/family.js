@@ -21,6 +21,15 @@ const Family=(()=>{
  // Quem pagou: uma pessoa (entra nos acertos) ou o saldo da família.
  const payer=(a,v,label='Quem pagou')=>'<label>'+label+'<select name="paidBy"><option value="fund"'+(v==='fund'?' selected':'')+'>Saldo da família</option>'+a.g().members.map(m=>'<option value="'+m.id+'"'+(m.id===v?' selected':'')+'>'+(m.id===a.g().me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
  const saldo=a=>a.list('incomes').reduce((s,x)=>s+x.amount,0)-a.list('expenses').filter(x=>x.paidBy==='fund').reduce((s,x)=>s+x.amount,0)
+ // Metas em dinheiro são caixinhas dentro do saldo: o que está nelas está guardado; o resto é livre.
+ const guardado=a=>a.list('goals').filter(x=>x.type!=='count').reduce((s,x)=>s+Math.max(0,x.current||0),0)
+ const livre=a=>saldo(a)-guardado(a)
+ const GOALIDEAS=[['Natal','Presentes e ceia',100000,'12-20'],['Casa própria','Entrada do imóvel',8000000,''],['Viagem','Férias da família',800000,''],['Reserva de emergência','6 meses de custo da casa',3000000,''],['Carro','Troca ou entrada',4000000,''],['Reforma','Obras e móveis',1500000,'']]
+ // Quanto cada um guarda por mês, pela divisão da família (igual ou proporcional).
+ function perPerson(a,monthly){const ids=a.g().members.map(m=>m.id),w=weights(a,ids),tot=w.reduce((s,v)=>s+v,0);return ids.map((id,i)=>[id,Math.round(monthly*w[i]/tot)])}
+ // Ritmo dos últimos 90 dias para prever quando a meta chega.
+ function forecast(x){const since=shift(today(),-90),n=(x.log||[]).filter(l=>l[0]>=since&&l[1]>0).reduce((s,l)=>s+l[1],0);if(!n)return null;const perMonth=n/3,left=Math.max(0,x.target-(x.current||0));const d=new Date(today()+'T12:00');d.setMonth(d.getMonth()+Math.ceil(left/perMonth));return {perMonth,at:d.toISOString().slice(0,10)}}
+ const savedThisMonth=x=>(x.log||[]).some(l=>l[0].slice(0,7)===today().slice(0,7)&&l[1]>0)
 
  // ---------- Pontos da casa: cada tarefa feita vale o esforço (1 a 3) ----------
  function points(a,from){const out={};for(const t of a.list('tasks'))for(const [d,by,p] of t.hist||[])if(!from||d>=from)out[by]=(out[by]||0)+p;return out}
@@ -73,8 +82,9 @@ const Family=(()=>{
     hab.length?hab.slice(0,2).map(x=>{const on=(x.log?.[d]||[]).includes(me);return btn('fam-hmark',x.id,icon('check',13)+esc(x.name.length>12?x.name.slice(0,11)+'…':x.name),'hchip'+(on?' on':''))}).join(''):btn('fam-habit',-1,icon('plus',15)+'Hábito','chip'))
   const moneyCard=a.widget('money',1,'Saldo da família','<strong class="'+(saldo(a)<0?'neg':'')+'">'+(saldo(a)<0?'−':'')+money(Math.abs(saldo(a)))+'</strong>'+(billAlert?'<span class="lateTag">'+billAlert+'</span>':'')+'<span class="hint">'+(owing?'você deve '+money(owing.amount)+' a '+a.who(owing.to):getting?'você tem '+money(getting)+' a receber':money(monthTot)+' de gastos no mês')+(!billAlert&&bills.length?' · '+bills.length+(bills.length>1?' contas nos próximos dias':' conta nos próximos dias'):'')+'</span>',
     btn('fam-in',-1,icon('plus',15)+'Entrada','chip')+btn('fam-exp',-1,icon('plus',15)+'Gasto','chip'))
-  const goalsCard=a.widget('goals',2,'Metas',goal?'<strong>'+Math.min(99,Math.round((goal.current||0)*100/goal.target))+'%</strong><span class="hint">'+esc(goal.name)+'</span>'+bar((goal.current||0)/goal.target):'<strong class="gwsmall">Criar juntos</strong><span class="hint">Viagem, reserva, reforma</span>',
-    goal?btn('fam-give',goal.id,goal.type==='count'?'+1':'Guardei','chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'))
+  const dueGoal=a.list('goals').find(x=>x.type!=='count'&&x.monthly&&!savedThisMonth(x)&&+today().slice(8)>=(x.day||1)&&(x.current||0)<x.target)
+  const goalsCard=a.widget('goals',2,'Metas',dueGoal?'<strong class="gwsmall">Dia de guardar</strong><span class="hint">'+money(dueGoal.monthly)+' para '+esc(dueGoal.name)+'</span>'+bar((dueGoal.current||0)/dueGoal.target):goal?'<strong>'+Math.min(99,Math.round((goal.current||0)*100/goal.target))+'%</strong><span class="hint">'+esc(goal.name)+'</span>'+bar((goal.current||0)/goal.target):'<strong class="gwsmall">Criar juntos</strong><span class="hint">Viagem, reserva, reforma</span>',
+    dueGoal?btn('fam-give',dueGoal.id,icon('plus',15)+'Guardar','chip'):goal?btn('fam-give',goal.id,goal.type==='count'?'+1':'Guardar','chip'):btn('fam-goal',-1,icon('plus',15)+'Meta','chip'))
   const agendaCard=a.widget('agenda',5,'Agenda',ev?'<strong class="gwsmall">'+esc(ev.name)+'</strong><span class="hint">'+when(ev.at)+(ev.time?' · '+esc(ev.time):'')+'</span>':'<strong class="gwsmall">Nada marcado</strong><span class="hint">Aniversários e compromissos</span>',btn('fam-event',-1,icon('plus',15)+'Marcar','chip'))
   const notesCard=a.widget('notes',6,'Recados',note_?'<span class="gwnote" style="--pc:'+color(a,note_.by)+'">“'+esc(note_.text)+'”<small>'+a.who(note_.by)+' · '+ago(note_.at)+'</small></span>':'<span class="hint">Um recado na geladeira para todos.</span>','',true)
   const fairCard=a.widget('house',6,'Divisão da casa',F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+'</span>').join('')+'</div>':'<span class="hint">Concluam tarefas para acompanhar os pontos da semana.</span>','',true)
@@ -152,9 +162,11 @@ const Family=(()=>{
  // ---------- Metas juntos: dinheiro ou vezes, com prazo e quanto falta por mês ----------
  function metas(a){
   const list=a.list('goals')
-  const title=head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
-  if(!list.length)return title+'<p class="empty">Planejem uma viagem, montem uma reserva ou combinem quantos passeios querem fazer juntos.</p>'
-  return title+'<div class="goalCards">'+list.map(x=>{
+  const gd=guardado(a),lv=livre(a)
+  const ideas='<div class="habchips">'+GOALIDEAS.filter(([n])=>!list.some(x=>x.name===n)).slice(0,4).map(([n])=>btn('fam-goal','tpl:'+n,icon('plus',13)+esc(n),'hchip')).join('')+'</div>'
+  const title='<div class="familyFunds goalsFunds"><div><span>Guardado nas metas</span><b>'+money(gd)+'</b></div><div><span>Livre no saldo</span><b class="'+(lv<0?'neg':'')+'">'+(lv<0?'−':'')+money(Math.abs(lv))+'</b></div></div>'+head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
+  if(!list.length)return title+'<p class="empty">Juntem dinheiro para o Natal, a casa própria ou uma viagem. O que vocês guardam fica separado no saldo da família.</p>'+ideas
+  return title+ideas+'<div class="goalCards">'+list.map(x=>{
    const cash=x.type!=='count',current=x.current||0,left=Math.max(0,x.target-current),done=left===0
    const value=v=>cash?money(v):v.toLocaleString('pt-BR')
    const withUnit=v=>value(v)+(!cash&&x.unit?' '+esc(x.unit):'')
@@ -171,7 +183,11 @@ const Family=(()=>{
     '<div class="goalAmount"><span><strong>'+value(current)+'</strong> de '+withUnit(x.target)+'</span><b>'+Math.round(progress*100)+'%</b></div>'+bar(progress)+
     (pace?'<small class="goalDate">'+icon('date',15)+pace+'</small>':'')+
     (Object.keys(by).length?'<div class="fairkey">'+Object.entries(by).map(([id,n])=>'<span>'+a.dot(id)+a.who(id)+' · '+withUnit(n)+'</span>').join('')+'</div>':'')+
-    '<div class="goalFoot">'+(done?'<b>'+icon('check',17)+' Meta alcançada!</b>':'<span>'+(left===1&&!cash?'Falta ':'Faltam ')+value(left)+'</span>'+btn('fam-give',x.id,icon('plus',15)+(cash?'Guardei':'1'),'chip',(cash?'Guardar valor em ':'Somar um em ')+x.name))+'</div></article>'
+    (cash&&!done?(()=>{const need=x.deadline&&days(today(),x.deadline)>0?Math.ceil(left/Math.max(1,Math.ceil(days(today(),x.deadline)/30))):(x.monthly||0),fc=forecast(x)
+      return (need&&a.g().members.length>1?'<small class="goalPlan">'+icon('team',15)+money(need)+' por mês: '+perPerson(a,need).map(([id,v])=>(id===a.g().me?'você':a.who(id))+' '+money(v)).join(' · ')+'</small>':'')+
+       (fc?'<small class="goalPlan">'+icon('chart',15)+'No ritmo atual, chega em '+fmt(fc.at,{month:'short',year:'numeric'})+(x.deadline?(fc.at<=x.deadline?' · dentro do prazo':' · depois do prazo'):'')+'</small>':'')+
+       (x.monthly&&!savedThisMonth(x)&&+today().slice(8)>=(x.day||1)?'<small class="goalPlan due">'+icon('date',15)+'Dia de guardar '+money(x.monthly)+' neste mês</small>':'')})():'')+
+    '<div class="goalFoot">'+(done?'<b>'+icon('check',17)+' Meta alcançada!</b>':'<span>'+(left===1&&!cash?'Falta ':'Faltam ')+value(left)+'</span>'+(cash&&current>0?btn('fam-take',x.id,'Usar','chip',(('Usar dinheiro de ')+x.name)):'')+btn('fam-give',x.id,icon('plus',15)+(cash?'Guardar':'1'),'chip',(cash?'Guardar valor em ':'Somar um em ')+x.name))+'</div></article>'
   }).join('')+'</div>'
  }
  // ---------- Dinheiro da casa ----------
@@ -183,6 +199,7 @@ const Family=(()=>{
   const monthName=fmt(today(),{month:'long'})
   return '<div class="familyFunds"><div class="fundBalance"><span>'+icon('wallet',19)+'Saldo da família</span>'+
    '<strong>'+(bal<0?'−':'')+money(Math.abs(bal))+'</strong>'+
+   (guardado(a)?'<small class="fundSplit">'+money(Math.max(0,livre(a)))+' livre · '+money(guardado(a))+' guardado nas metas</small>':'')+
    btn('fam-in',-1,icon('plus',16)+'Entrada no saldo','soft')+'</div>'+
    '<div class="fundMonth"><div><span>Gastos de '+monthName+'</span><b>'+money(total)+'</b></div>'+
    '<div><span>Sua parte</span><b>'+money(mine)+'</b></div></div></div>'+
@@ -267,19 +284,37 @@ const Family=(()=>{
      for(const k of Object.keys(x.log))if(k<shift(d,-60))delete x.log[k]
      if(x.log[d].includes(me)){const s=streak(a,x);x.best=Math.max(x.best||0,s);if(x.mode==='together'&&hDone(a,x,d))msg='Todos fizeram hoje!';else if(s>1&&s%7===0)msg=s+' dias seguidos!'}},null)
     if(msg){note(msg);if(typeof celebrate==='function')celebrate()}break}
-   case 'fam-goal':{const x=find('goals',v),t=x?.type||'money'
-    a.form(x?'Meta da família':'Nova meta da família',field('Meta','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Viagem de férias"')+
+   case 'fam-goal':{const tpl=String(v).startsWith('tpl:')?GOALIDEAS.find(i=>i[0]===v.slice(4)):null,x=tpl?null:find('goals',v),t=x?.type||'money'
+    const pre=tpl?{name:tpl[0],target:tpl[2],deadline:tpl[3]?(()=>{let y=+today().slice(0,4),d=y+'-'+tpl[3];if(d<=today())d=(y+1)+'-'+tpl[3];return d})():''}:x
+    a.form(x?'Meta da família':'Nova meta da família',field('Meta','name',pre?.name||'','text','required maxlength="50" placeholder="Ex.: Natal, casa própria, viagem"')+
      sel('Tipo','type',[['money','Juntar dinheiro'],['count','Fazer um número de vezes']],t)+
-     '<div class="two">'+field('Alvo','target',x?(t==='money'?cents(x.target):x.target):'','text','required inputmode="decimal" placeholder="Ex.: 5.000,00 ou 12"')+field('Até quando (opcional)','deadline',x?.deadline||'','date')+'</div>'+
+     '<div class="two">'+field('Alvo','target',pre?(t==='money'?cents(pre.target):pre.target):'','text','required inputmode="decimal" placeholder="Ex.: 5.000,00 ou 12"')+field('Até quando (opcional)','deadline',pre?.deadline||'','date')+'</div>'+
+     '<div class="two">'+field('Guardar por mês (opcional)','monthly',cents(x?.monthly),'text','inputmode="decimal" placeholder="0,00"')+field('Lembrar no dia','day',x?.day||5,'number','min="1" max="28" inputmode="numeric"')+'</div>'+
      field('Unidade (para vezes, opcional)','unit',x?.unit||'','text','maxlength="20" placeholder="Ex.: passeios"'),
      d=>{const isM=d.type==='money',tg=isM?amountOf(d.target):Math.round(numberBR(d.target)||0);if(!tg){note('Confira o alvo.',null,'error');return false}
-      return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),type:d.type,target:tg,deadline:d.deadline||'',unit:isM?'':d.unit.trim()};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
+      return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),type:d.type,target:tg,deadline:d.deadline||'',unit:isM?'':d.unit.trim(),monthly:isM?amountOf(d.monthly)||null:null,day:Math.min(28,Math.max(1,+d.day||5))};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
    case 'fam-give':{const x=find('goals',v);if(!x)break
-    const add=async n=>{let msg='';await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me]);const after=y.current/y.target
+    const add=async(n,src)=>{let msg='';const inc=src!=='free'?{id:a.uid(),name:'Para '+x.name,amount:n,date:today(),by:me,goal:x.id}:null
+     const ok=await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me,src]);const after=y.current/y.target
+      if(inc)(p.incomes??=[]).push(inc)
       for(const m of [.25,.5,.75,1])if(before<m&&after>=m)msg=m===1?'Meta alcançada! '+y.name:m===.5?'Metade do caminho!':Math.round(m*100)+'% da meta'},null)
-     note(msg||'+'+(x.type==='count'?n:money(n))+' na meta');if(msg&&typeof celebrate==='function')celebrate()}
-    if(x.type==='count'){add(1);break}
-    a.form('Guardar para '+esc(x.name),field('Quanto','amount','','text','required inputmode="decimal" placeholder="0,00"'),d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}return add(n)});break}
+     if(!ok)return false
+     if(src==='mine'&&inc){state.money??=[];state.money.push({name:'Meta da família · '+x.name,category:'Outros',amount:-n,date:today(),ref:'family-in:'+inc.id});save()}
+     note(msg||'+'+(x.type==='count'?n:money(n))+' em '+x.name);if(msg&&typeof celebrate==='function')celebrate()
+     if(msg)a.notify(a.everyone(),msg.startsWith('Meta')?'viu a meta '+x.name+' ser alcançada!':'levou a meta '+x.name+' a '+msg.toLowerCase(),'goal');return true}
+    if(x.type==='count'){add(1,'free');break}
+    const lv=livre(a)
+    a.form('Guardar para '+esc(x.name),field('Quanto','amount',x.monthly?cents(x.monthly):'','text','required inputmode="decimal" placeholder="0,00"')+
+     sel('De onde vem','src',[...(lv>0?[['free','Do saldo livre da família ('+money(lv)+')']]:[]),['mine','Das minhas finanças (sai como gasto meu)'],['new','Dinheiro novo (entra no saldo e já vai para a meta)']],lv>0?'free':'mine'),
+     d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
+      if(d.src==='free'&&n>livre(a)){note('O saldo livre tem só '+money(livre(a))+'.',null,'error');return false}
+      return add(n,d.src)});break}
+   case 'fam-take':{const x=find('goals',v);if(!x)break
+    a.form('Usar dinheiro de '+esc(x.name),'<p>Guardado: '+money(x.current||0)+'</p>'+field('Quanto','amount','','text','required inputmode="decimal" placeholder="0,00"')+
+     sel('Para quê','how',[['spend','Pagar algo (vira gasto do saldo)'],['free','Devolver para o saldo livre']],'spend')+field('O que foi (para gasto)','what','','text','maxlength="50" placeholder="Ex.: Presentes"')+sel('Categoria','cat',CATS,'Outros'),
+     d=>{const n=amountOf(d.amount);if(!n||n>(x.current||0)){note('Use até '+money(x.current||0)+'.',null,'error');return false}
+      return a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;y.current=(y.current||0)-n;(y.log??=[]).push([today(),-n,me,d.how])
+       if(d.how==='spend')(p.expenses??=[]).push({id:a.uid(),name:(d.what||'').trim()||x.name,amount:n,date:today(),paidBy:'fund',cat:d.cat,split:null,by:me,goal:x.id})},d.how==='spend'?'Pago com o dinheiro de '+x.name:'Devolvido ao saldo livre')});break}
    case 'fam-split':{const P=a.P()
     a.form('Como a família divide','<p>Igual: cada um paga a mesma parte. Proporcional: cada um paga conforme a sua parte (por exemplo, pela renda).</p>'+sel('Divisão','mode',[['equal','Igual para todos'],['share','Proporcional']],P.splitMode||'equal')+
      '<fieldset class="weekpick"><legend>Parte de cada um (%) no proporcional</legend>'+g.members.map(m=>field(m.id===me?'Você':esc(m.name),'sh_'+m.id,P.shares?.[m.id]||Math.round(100/g.members.length),'number','min="0" max="100" inputmode="numeric"')).join('')+'</fieldset>'+
@@ -373,5 +408,5 @@ const Family=(()=>{
    ['agenda','Agenda',agenda,5,a=>{const e=upcoming(a,60)[0];return e?'Próximo: '+esc(e.name)+', '+when(e.at).toLowerCase()+'.':'Aniversários, escola, consultas e viagens num lugar só.'},btn('fam-event',-1,icon('plus',17)+'Marcar','primary')],
    ['notes','Recados',recados,6,a=>'Recados na geladeira para todo mundo da casa ver.',btn('fam-note',-1,icon('plus',17)+'Deixar recado','primary')]]
  })
- return {page:()=>G.page(),group:G,balances,shareOf,context,fromPersonal,scopeField,preload,saldo:()=>G?.data?saldo(G.api):null}
+ return {page:()=>G.page(),group:G,balances,shareOf,context,fromPersonal,scopeField,preload,saldo:()=>G?.data?saldo(G.api):null,livre:()=>G?.data?livre(G.api):null}
 })()
