@@ -2,9 +2,9 @@
 // só o plano escolhido fica no estado da conta. Os preços são provisórios.
 const Checkout=(()=>{
  const PLANS={
-  free:{name:'Grátis',price:0,line:'Juno e cinco especialistas',items:['Juno, Vivi, Nico, Lume, Pipa e Sol','Conversas por texto e voz, com IA','Rotina, metas, arquivos e agenda do celular'],faces:[6]},
-  premium:{name:'Premium',price:1990,line:'Para tirar ideias do papel',items:['Tudo do Grátis','Zuri, agente de negócios','Funil de vendas, caixa e ponto de equilíbrio'],faces:[3]},
-  business:{name:'Business',price:3990,line:'Para você e sua equipe · por pessoa',items:['Tudo do Premium','Empresa com várias pessoas, cada uma com sua equipe','Funil, caixa e tarefas da empresa compartilhados','Saúde e finanças pessoais nunca vão para a empresa'],faces:[3,6,1]}}
+  free:{name:'Grátis',price:0,line:'Sua vida organizada com a equipe',items:['Juno, Vivi, Nico, Lume, Pipa e Sol completos','Rotina, metas, hábitos, finanças e arquivos','Conversas com a IA: 40 por dia'],faces:[6]},
+  premium:{name:'Premium',price:1990,line:'Para você e sua família',items:['Tudo do Grátis','Unyo Família: tarefas, hábitos e finanças em conjunto','Conversas com a IA: 150 por dia','Relatório do mês','Temas de cor'],faces:[6,0,5]},
+  business:{name:'Business',price:3990,line:'Para você, sua família e seu negócio',items:['Tudo do Premium','Zuri: consultora com faturamento, lucro e dicas para vender mais','Empresa: equipe com rotina, tarefas e reunião diária','Conversas com a IA: 300 por dia'],faces:[3,6,1]}}
  const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  const TEST='<div class="testpay">'+icon('spark',17)+'<span><b>Pagamento de teste.</b> Nenhum valor é cobrado e os dados não são salvos nem enviados.</span></div>'
  let order=null,pixTimer=null
@@ -67,11 +67,27 @@ const Checkout=(()=>{
  }
  function approve(how){
   clearTimeout(pixTimer)
-  state.plan=order.id;state.planSince=day();state.planNext=addMonth(day());state.planMethod=how;delete state.planCancel;save()
+  state.plan=order.id;state.planSince=day();state.planNext=addMonth(day());state.planMethod=how;delete state.planCancel
+  billing(true);charge(order.id,day());save()
   const p=PLANS[order.id]
-  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado.</p>'+btn('close',0,'Começar','primary wide'))
+  modal('Pagamento aprovado','<div class="approved">'+p.faces.map(i=>face(i,64)).join('')+'</div><p><b>Boas-vindas ao '+p.name+'!</b> '+how+' · '+brl(order.price)+'.</p><p class="fine">Pagamento de teste: nada foi cobrado. A mensalidade entrou nas suas finanças, com o Nico, como conta fixa.</p>'+btn('close',0,'Começar','primary wide'))
   if(typeof celebrate==='function')celebrate($('#inside .approved'))
   order=null
+ }
+ // A assinatura entra no financeiro: uma conta fixa no Nico (todo mês, no dia da assinatura) e cada cobrança como gasto.
+ function charge(id,date){
+  const p=PLANS[id],ref='unyo-plan:'+date.slice(0,7);if(!p?.price)return
+  state.money??=[];if(state.money.some(x=>x.ref===ref))return
+  state.money.push({name:'Unyo '+p.name,category:'Assinaturas',amount:-p.price,date,ref})
+ }
+ function billing(fresh){
+  const L=state.bills??=[],p=PLANS[state.plan||'free']
+  let b=L.find(x=>x.id==='unyo-plan')
+  if(!p.price){if(b&&!b.stop)b.stop=day().slice(0,7);return}
+  const val={name:'Unyo '+p.name,category:'Assinaturas',amount:p.price,repeat:true}
+  if(!b){b={id:'unyo-plan',date:fresh?state.planSince:(state.planNext||day()),...val};L.push(b)}
+  else{Object.assign(b,val);if(fresh){b.date=state.planSince;delete b.stop}}
+  if(state.planCancel)b.stop=state.planCancel.slice(0,7);else if(!fresh)delete b.stop
  }
  // Mesmo dia no mês seguinte (31/jan → 28/fev).
  function addMonth(d){const t=new Date(d+'T12:00'),dd=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+1);t.setDate(Math.min(dd,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return t.toISOString().slice(0,10)}
@@ -79,10 +95,11 @@ const Checkout=(()=>{
  function tick(){
   if(!state.plan||state.plan==='free')return false
   let changed=false
-  if(state.planCancel&&day()>=state.planCancel){state.plan='free';delete state.planCancel;delete state.planNext;changed=true}
+  if(state.planCancel&&day()>=state.planCancel){state.plan='free';delete state.planCancel;delete state.planNext;billing();changed=true}
   else{
    if(!state.planNext){state.planNext=addMonth(state.planSince||day());changed=true}
-   while(state.planNext<=day()){state.planNext=addMonth(state.planNext);changed=true}
+   while(state.planNext<=day()){charge(state.plan,state.planNext);state.planNext=addMonth(state.planNext);changed=true}
+   if(!(state.bills||[]).some(x=>x.id==='unyo-plan')){billing();changed=true}
   }
   return changed
  }
@@ -142,8 +159,8 @@ const Checkout=(()=>{
    case 'co-fill':fill(v==='1');break
    case 'co-method':method(v);break
    case 'co-copy':navigator.clipboard?.writeText(order?.code||'').then(()=>note('Código copiado')).catch(()=>note('Não foi possível copiar'));break
-   case 'co-cancel':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para cancelar';return}state.planCancel=state.planNext||day();save();manage();note('Assinatura cancelada. Fica ativa até '+fmt(state.planCancel,{day:'numeric',month:'long'}));break
-   case 'co-resume':delete state.planCancel;save();manage();note('Assinatura reativada');break
+   case 'co-cancel':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para cancelar';return}state.planCancel=state.planNext||day();billing();save();manage();note('Assinatura cancelada. Fica ativa até '+fmt(state.planCancel,{day:'numeric',month:'long'}));break
+   case 'co-resume':delete state.planCancel;billing();save();manage();note('Assinatura reativada');break
    case 'co-manage':manage();break
   }
  })

@@ -261,3 +261,29 @@ html,body{overscroll-behavior-x:none}
 .tpanelfaces{display:flex;gap:2px;margin-bottom:6px}.tpanelfaces .face{width:30px!important;height:30px!important}
 .round.mini.sure{background:#fde7e5;color:#a8312c}
 .trow .check{width:30px;height:30px;min-height:0;margin:0 4px 0 0}
+
+/* Vitrine de recurso pago e grupos */
+.showcase{background:var(--surface);border:1px solid var(--line);border-radius:28px;padding:22px 20px;margin:16px 0;text-align:left}
+.showcase .planfaces{display:flex;gap:4px;margin-bottom:10px}.showcase h1{font-size:28px;margin:4px 0 6px;letter-spacing:-.02em}
+.grphead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0 12px}.grphead small{color:var(--sub);font-weight:600}.grphead h1{margin:0;font-size:28px;letter-spacing:-.02em}
+.grpfaces{display:flex}.gp{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--pc);color:#fff;font-weight:700;margin-left:-8px;border:2px solid var(--bg)}
+.grpbody{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:6px 16px 14px}
+.grp .teamtabs{margin-top:4px}
+.shopadd{display:flex;gap:8px;margin:4px 0 6px}.shopadd input{flex:1;margin:0}.shopadd .round{flex:none;width:46px;height:46px}
+.mchecks{display:flex;flex-wrap:wrap;gap:6px}.mcheck input{position:absolute;opacity:0}.mcheck span{display:inline-block;padding:8px 14px;border-radius:99px;background:var(--pale);font-weight:600;border:2px solid transparent}.mcheck input:checked+span{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,var(--surface))}
+.check.on{background:var(--accent);color:#fff}
+.lateTag{color:#c2362f;font-weight:600}
+.themegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.themeopt{display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;border:2px solid var(--line);background:var(--surface);font:inherit;font-weight:600;color:var(--ink)}.themeopt i{width:24px;height:24px;border-radius:50%;background:var(--c)}.themeopt.on{border-color:var(--c)}
+.twobtn{display:flex;gap:8px;justify-content:space-between;margin-top:14px}
+nav button{font-size:12px}
+
+/* Zuri consultora */
+.zcard{background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:16px;margin:0 0 14px}
+.zhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.zhead div{flex:1;min-width:0}.zhead b{display:block}.zhead small{color:var(--sub)}
+.zstats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.zstats div{background:var(--pale);border-radius:16px;padding:10px 12px}.zstats span{display:block;font-size:13px;color:var(--sub)}.zstats b{font-size:20px;display:block}.zstats b.neg{color:#c2362f}.zstats em{font-style:normal;font-size:13px;color:var(--sub)}.zstats em.up{color:#1e7b34}.zstats em.down{color:#c2362f}
+.zbe{margin-top:12px}.zbe i{display:block;height:8px;border-radius:9px;background:var(--pale);margin:6px 0 4px;overflow:hidden}.zbe u{display:block;height:100%;background:#a13a11;border-radius:9px}.zbe.zgoal u{background:var(--accent)}.zbe small{color:var(--sub)}
+.ztips{display:flex;flex-direction:column;gap:8px;margin-top:12px}.ztips div{border-left:3px solid #a13a11;padding:2px 0 2px 12px}.ztips p{margin:2px 0 0;color:var(--sub);font-size:15px}
+.zpanel{grid-column:1/-1}
+
+.trow .tmain{justify-content:stretch;justify-items:start}
+nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}

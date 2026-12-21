@@ -21,6 +21,7 @@ with sync_playwright() as p:
  try:t.locator('.skipIntro').tap(timeout=3000)
  except Exception:pass
  t.locator('[data-act="guest"]').last.tap()
+ t.evaluate("Plans.has=()=>true;render()")  # a Zuri vem com o Business
  t.wait_for_function('!!navigator.serviceWorker.controller')
  tomorrow=t.evaluate('shift(day(),1)')
  tap('.toolbox [data-v="1"]')
@@ -74,7 +75,7 @@ with sync_playwright() as p:
  eq("state.bills.at(-1).amount===1334 && state.tasks.at(-1).trip!=null")
  act('section',2);eq("Desk.modules[5].totals(state.outings.at(-1)).shares.join()==='1334,1333,1333'")
  print('Sol OK',flush=True)
- area(3);act('deal',-1);submit(name='Cliente',amount='940',date=tomorrow)
+ t.evaluate('Plans.has=()=>true');area(3);act('deal',-1);submit(name='Cliente',amount='940',date=tomorrow)
  eq('!!state.tasks.at(-1).deal')
  n=t.evaluate('state.deals.length-1');act('deal',n);t.select_option('[name=stage]','3');submit()
  eq('!state.tasks.some(t=>t.deal&&t.deal===state.deals.at(-1).id) && state.deals.at(-1).stage===3')

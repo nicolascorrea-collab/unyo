@@ -197,11 +197,12 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
- $('nav').innerHTML=['Início','Equipe','Conversas','Rotina'].map((s,i)=>btn('go',i,icon(['home','team','chat','date'][i])+s,i===view?'selected':'')).join('')
+ $('nav').innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Família','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s,v===view?'selected':'')).join('')
+ if(typeof Plans!=='undefined')Plans.applyTheme()
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
@@ -560,6 +561,7 @@ function markInSummary(button){
 }
 
 function chat(i,briefDate=null){
+ if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return Desk.open(3)
  modal(face(i,34)+names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
@@ -775,7 +777,7 @@ function profile(){
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
-  group('Business',row('team-open',0,icon('team',18),'Empresa','Equipe, funil, caixa e tarefas'))+
+  group('Premium e Business',row('go',4,icon('heart',18),'Família','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+

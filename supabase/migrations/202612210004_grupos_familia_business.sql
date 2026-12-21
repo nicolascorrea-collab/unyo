@@ -1,0 +1,6 @@
+-- Família e Business no mesmo motor de grupos (aplicado em 21/12/2026 pelo Claude como migração "groups_family_business").
+-- orgs.kind e org_members.kind: 'business' ou 'family'; cada pessoa pode estar em 1 família e 1 empresa (unique user_id, kind).
+-- Todas as funções recebem p_kind (padrão 'business'): org_load, org_create(p_name,p_display,p_kind), org_invite (família: qualquer
+-- pessoa convida, até 10; empresa: só dona/dono, até 20), org_join(p_code,p_display,p_kind), org_save(p_rev,p_payload,p_kind),
+-- org_leave, org_remove(p_user,p_kind), org_rename(p_name,p_kind). As versões antigas sem p_kind foram removidas.
+-- use_ai agora segue o plano salvo no estado (states.payload->>'plan'): business 300, premium 150, grátis 40 por dia; devolve quantas restam.

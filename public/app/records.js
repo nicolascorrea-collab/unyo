@@ -30,6 +30,8 @@ function aiContext(agent){
   }
   lines.push(...dayContext())
  }
+ // A Zuri conversa com os números da empresa (Business): vendas, custos, produtos, funil e divisão das tarefas.
+ if(agent===3&&typeof Zuri!=='undefined'&&Plans.has('zuri'))return [...lines.slice(0,6),...Zuri.context()].slice(0,34)
  return lines.slice(0,20)
 }
 // An undo expires if the affected collection has since changed or the account switched.

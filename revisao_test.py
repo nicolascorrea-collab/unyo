@@ -21,7 +21,7 @@ with sync_playwright() as p:
   ev("document.querySelector('#inside form').requestSubmit()")
  t.locator('.skipIntro').tap()
  action('guest')
- ev('state=fresh();date=day();render();flush=async()=>{}')
+ ev("state=fresh();state.plan='business';date=day();render();flush=async()=>{}")
  for logged in [False,True]:
   ev("user="+("{id:'teste',email:'teste@example.org'}" if logged else "null"))
   for agent in range(7):

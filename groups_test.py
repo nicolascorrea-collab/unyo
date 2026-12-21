@@ -1,0 +1,165 @@
+"""Planos, Família, Business e Zuri com um Supabase simulado (sem rede).
+
+Rodar com public/ em localhost:3010:  python groups_test.py
+"""
+import json, os, uuid
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+URL = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
+users, states, tokens, orgs, invites = {}, {}, {}, {}, {}
+ME = {}
+
+
+def supabase(route):
+    req, u = route.request, urlparse(route.request.url)
+    body = json.loads(req.post_data) if req.post_data else {}
+    auth = (req.headers.get('authorization') or '').replace('Bearer ', '')
+    me = users.get(tokens.get(auth))
+
+    def reply(data, status=200):
+        route.fulfill(status=status, content_type='application/json', body=json.dumps(data))
+
+    path = u.path
+    if path == '/auth/v1/signup':
+        uid = uuid.uuid4().hex
+        users[uid] = {'id': uid, 'email': body['email'], 'user_metadata': body.get('data', {})}
+        tok = uuid.uuid4().hex; tokens[tok] = uid
+        return reply({'access_token': tok, 'refresh_token': tok, 'expires_at': 4102444800, 'user': users[uid]})
+    if not me:
+        return reply({'message': 'no'}, 401)
+    if path == '/auth/v1/user':
+        return reply(me)
+    if path == '/rest/v1/members':
+        return reply([{'user_id': me['id']}])
+    if path == '/rest/v1/rpc/redeem_invite':
+        return reply(True)
+    if path == '/rest/v1/states':
+        row = states.get(me['id']); return reply([row] if row else [])
+    if path == '/rest/v1/rpc/save_state':
+        row = states.get(me['id'], {'rev': 0})
+        states[me['id']] = {'payload': body['p_state'], 'rev': row['rev'] + 1}
+        return reply(row['rev'] + 1)
+    kind = body.get('p_kind', 'business')
+    key = (me['id'], kind)
+    def view():
+        o = orgs.get(ME.get(key))
+        if not o: return None
+        return {**o, 'me': me['id'], 'owner': o['owner_id'] == me['id']}
+    if path == '/rest/v1/rpc/org_load':
+        return reply(view())
+    if path == '/rest/v1/rpc/org_create':
+        oid = uuid.uuid4().hex
+        orgs[oid] = {'id': oid, 'name': body['p_name'], 'kind': kind, 'owner_id': me['id'], 'rev': 0, 'payload': {},
+                     'members': [{'id': me['id'], 'name': body['p_display'], 'color': 0, 'role': 'owner'},
+                                 {'id': 'outra', 'name': 'Rita', 'color': 1, 'role': 'member'}]}
+        ME[key] = oid
+        return reply(view())
+    if path == '/rest/v1/rpc/org_save':
+        o = orgs[ME[key]]
+        if body['p_rev'] != o['rev']: return reply({'code': '40001'}, 409)
+        o['rev'] += 1; o['payload'] = body['p_payload']
+        return reply(o['rev'])
+    if path == '/rest/v1/rpc/org_invite':
+        return reply({'code': 'ABC123', 'expires_at': '2027-01-01T00:00:00Z'})
+    return reply(None)
+
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(**({'executable_path': os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}), args=['--no-sandbox'])
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, reduced_motion='reduce', service_workers='block')
+    t = ctx.new_page(); t.set_default_timeout(5000)
+    errors = []
+    t.on('pageerror', lambda e: errors.append(str(e)))
+    t.route('https://qycbplludijvsknomyur.supabase.co/**', supabase)
+    ev = t.evaluate
+    def close(): ev("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    def click(sel): t.locator(sel).first.dispatch_event('click')
+    def fill(**data):
+        for k, v in data.items():
+            loc = t.locator(f'dialog [name="{k}"]')
+            if loc.evaluate('e=>e.tagName') == 'SELECT': loc.select_option(v)
+            else: loc.fill(v)
+        ev("document.querySelector('dialog #inside form').requestSubmit()")
+
+    t.goto(URL)
+    try: t.locator('.skipIntro').tap(timeout=2500)
+    except Exception: pass
+    close()
+    t.locator('[data-act="access"][data-v="register"]').last.dispatch_event('click')
+    fill(**{k: v for k, v in {'name': 'Bia', 'email': 'bia@example.org', 'password': 'x' * 12, 'invite': 'TESTE12345'}.items() if t.locator(f'dialog [name="{k}"]').count()})
+    t.wait_for_function('!!user'); close()
+
+    # Rodapé novo
+    labels = ev("[...document.querySelectorAll('nav button')].map(b=>b.textContent.trim())")
+    assert labels == ['Início', 'Equipe', 'Família', 'Business', 'Rotina'], labels
+    # Grátis: Família e Business mostram a vitrine; Zuri trancada
+    ev('go(4)'); assert t.locator('.showcase').count() == 1, 'vitrine família'
+    ev('go(5)'); assert t.locator('.showcase').count() == 1, 'vitrine business'
+    ev('Desk.open(3)'); assert t.locator('.showcase').count() == 1, 'zuri trancada'
+    ev('chat(3)'); assert not ev('dlg.open') or 'chat' not in ev('dlg.className'), 'chat da zuri trancado'
+    close()
+    print('planos grátis OK', flush=True)
+
+    # Assina o Business (simulado): entra no financeiro
+    ev("state.plan='business';state.planSince=day();state.planNext=day();Checkout.tick();save();render()")
+    assert ev("state.bills.some(b=>b.id==='unyo-plan'&&b.amount===3990&&b.repeat)"), 'conta fixa da assinatura'
+    assert ev("state.money.filter(x=>x.ref==='unyo-plan:'+day().slice(0,7)).length")==1, 'cobrança no financeiro'
+    print('assinatura no financeiro OK', flush=True)
+
+    # Família
+    ev('go(4)'); t.wait_for_selector('#grp-family')
+    click('[data-act="grp-create"]'); fill(org='Casa Correa', display='Bia')
+    t.wait_for_function("Family.group.data&&Family.group.data.name==='Casa Correa'")
+    click('[data-act="grp-tab"][data-v="family:home"]')
+    click('[data-act="fam-task"][data-v="-1"]'); ev("document.querySelector('dialog [name=rot]').checked=true"); fill(name='Lavar a louça', date=ev('day()'), repeat='day')
+    t.wait_for_function("Family.group.api.list('tasks').length===1")
+    tid = ev("Family.group.api.list('tasks')[0].id")
+    click(f'[data-act="fam-done"][data-v="{tid}"]')
+    t.wait_for_function("Family.group.api.list('tasks')[0].date>day()")
+    t.fill('form[data-fam="shop"] [name="item"]', 'Leite'); ev("document.querySelector('form[data-fam=\"shop\"]').requestSubmit()")
+    t.wait_for_function("(Family.group.api.P().shop||[]).length===1")
+    click('[data-act="grp-tab"][data-v="family:money"]')
+    click('[data-act="fam-exp"][data-v="-1"]'); fill(name='Mercado', amount='100,00')
+    t.wait_for_function("Family.group.api.list('expenses').length===1")
+    assert t.locator('[data-act="fam-settle"]').count() >= 1, 'acerto entre as pessoas'
+    for tab in ['habits', 'agenda']: click(f'[data-act="grp-tab"][data-v="family:{tab}"]')
+    print('família criada OK', flush=True)
+
+    # Business: empresa, produto, vendas, custos, tarefas → Zuri calcula
+    ev('go(5)'); t.wait_for_selector('#grp-business')
+    click('[data-act="grp-create"]'); fill(org='Doces da Bia', display='Bia')
+    t.wait_for_function("Team.group.data&&Team.group.data.name==='Doces da Bia'")
+    ev("""Team.group.api.change(p=>{const d=day();p.products=[{id:'p1',name:'Bolo de pote',price:1200,cost:900}];
+      p.cash=[{id:'c1',name:'Venda',amount:120000,kind:'sale',date:d},{id:'c2',name:'Aluguel',amount:-150000,kind:'fixed',date:d},{id:'c3',name:'Insumos',amount:-60000,kind:'var',date:d}];
+      p.tasks=[1,2,3,4,5,6].map(i=>({id:'t'+i,name:'T'+i,owner:Team.group.data.me,done:false}));p.deals=[]},null)""")
+    t.wait_for_function("Team.group.data.rev>=1")
+    ev('render()')
+    t.wait_for_selector('.zcard')
+    n = ev("Zuri.numbers(Team.group.api.P(),day().slice(0,7))")
+    assert n['rev'] == 120000 and n['profit'] == -90000 and n['breakeven'] == 300000, n
+    tips = ev("Zuri.tips(Team.group.api).tips.map(x=>x[0])")
+    assert any('Faltam' in x for x in tips), tips
+    assert any('Bolo de pote' in x for x in tips), tips
+    assert any('6 tarefas' in x for x in tips), tips
+    ctxt = ev("aiContext(3)")
+    assert any('Doces da Bia' in x for x in ctxt) and any('Divisão da equipe' in x for x in ctxt), ctxt
+    assert not any('Doces' in x for x in ev("aiContext(2)")), 'contexto da empresa só para a Zuri'
+    # abas
+    for tab in ['tasks', 'deals', 'cash', 'products']:
+        click(f'[data-act="grp-tab"][data-v="business:{tab}"]')
+    click('[data-act="biz-prod"][data-v="-1"]'); fill(name='Brigadeiro', price='4,00', cost='1,20')
+    t.wait_for_function("Team.group.api.list('products').length===2")
+    click('[data-act="zuri-goal"]'); fill(goal='5.000,00')
+    t.wait_for_function("Team.group.api.P().goal===500000&&!dlg.open")
+    # Zuri na área Negócios
+    if os.getenv('SHOT'): ev('go(5);window.scrollTo(0,0)'); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True); ev('go(4)'); t.wait_for_timeout(300); t.screenshot(path='/tmp/fam.png', full_page=True)
+    ev('Desk.open(3)'); t.wait_for_selector('.workspace .zcard')
+    print('business e zuri OK', flush=True)
+
+    # Cancelar: a conta fixa para no fim do período
+    ev("Checkout.manage()"); click('[data-act="co-cancel"]'); click('[data-act="co-cancel"]')
+    assert ev("!!state.bills.find(b=>b.id==='unyo-plan').stop"), 'conta para ao cancelar'
+    print('cancelar OK', flush=True)
+    assert not errors, errors
+    print('ok'); browser.close()

@@ -39,6 +39,7 @@ with sync_playwright() as p:
     try: page.locator('.skipIntro').tap(timeout=3000)
     except Exception: pass
     page.locator('[data-act=guest]').last.tap()
+    page.evaluate("Plans.has=()=>true;render()")  # a Zuri vem com o Business
     page.goto(url+'#juno/3')
     try: page.locator('.skipIntro').tap(timeout=3000)
     except Exception: pass

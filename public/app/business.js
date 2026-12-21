@@ -1,154 +1,75 @@
-// Plano Business: empresa com várias pessoas. Cada pessoa tem a própria família de assistentes;
-// a empresa compartilha só o que é dela (tarefas, funil e caixa). Saúde, finanças pessoais e diário nunca vão para a empresa.
+// Unyo Business: a empresa organizada junto. Cada pessoa tem a própria equipe de assistentes;
+// a empresa compartilha só o que é dela (tarefas, funil, caixa e os números do negócio).
 const Team=(()=>{
- const COLORS=['#5634b5','#036853','#204eb8','#a13a11','#af225a','#875100','#0b6e7d','#6b4bd6']
+ let G
  const STAGES=['Contato','Proposta','Negociação','Ganha','Perdida']
- let org=null,loading=false,timer=null,section='tasks'
- const rpc=(name,body={})=>call('/rest/v1/rpc/'+name,{body})
- const P=()=>org.payload??={}
- const list=k=>P()[k]??=[]
- const person=id=>org.members.find(m=>m.id===id)
- const who=id=>person(id)?.name||'Alguém'
- const uid=()=>crypto.randomUUID().slice(0,12)
- const shortName=n=>esc(String(n).split(' ')[0])
- // Família de assistentes de uma pessoa: os sete rostinhos com a cor dela.
- const family=(m,size=22)=>'<span class="tfamily" style="--pc:'+COLORS[m.color%8]+'">'+[6,0,1,2,3,4,5].map(i=>face(i,size)).join('')+'</span>'
- async function load(){
-  loading=true
-  try{org=await rpc('org_load')}catch(e){org=undefined;throw e}finally{loading=false}
-  return org
- }
- // Salvar com segurança: busca a versão mais nova, aplica a mudança e grava. Se outra pessoa salvou no meio, tenta de novo.
- async function change(fn,msg){
-  for(let k=0;k<3;k++){
-   await load();if(!org)return
-   fn(P())
-   try{org.rev=await rpc('org_save',{p_rev:org.rev,p_payload:org.payload});if(msg)note(msg);draw();return true}
-   catch(e){if(e!==409)break}
-  }
-  note('Não foi possível salvar na empresa. Confira a conexão.',null,'error');draw()
- }
- function open(s){
-  if(s)section=s
-  if(!user)return modal('Empresa','<p>O plano Business junta você e sua equipe, cada pessoa com a própria família de assistentes.</p><p class="fine">Entre na sua conta para criar ou entrar numa empresa.</p>'+btn('access','login','Entrar','primary wide'))
-  modal('Empresa','<p class="fine">Carregando…</p>')
-  dlg.classList.add('teamdlg')
-  load().then(draw).catch(e=>{$('#inside .fine').textContent=e===403?'Ative sua conta com o convite para usar a empresa.':'Não foi possível abrir a empresa agora.'})
-  clearInterval(timer);timer=setInterval(()=>{if(!dlg.open||!dlg.classList.contains('teamdlg')){clearInterval(timer);return}if(!loading)load().then(draw).catch(()=>{})},30000)
- }
- dlg.addEventListener('close',()=>{dlg.classList.remove('teamdlg');clearInterval(timer)})
- function draw(){
-  if(!dlg.open||!dlg.classList.contains('teamdlg'))return
-  const inside=$('#inside'),title=inside.querySelector('h2')
-  const body=org?home():start()
-  if(title)title.textContent=org?org.name:'Empresa'
-  inside.querySelector('.teambody')?.remove();inside.querySelector('.fine:not(.keep)')?.remove()
-  inside.insertAdjacentHTML('beforeend','<div class="teambody">'+body+'</div>')
- }
- // Sem empresa: criar ou entrar com convite.
- function start(){
-  return '<div class="teamhero">'+[3,6,1].map(i=>face(i,52)).join('')+'</div>'+
-   '<p><b>Unyo Business</b>: você e sua equipe, cada pessoa com a própria família de assistentes, trabalhando no mesmo funil, caixa e lista de tarefas.</p>'+
-   '<ul class="subitems">'+['Até 20 pessoas por empresa','Tarefas com responsável, funil de vendas e caixa compartilhados','Saúde, finanças pessoais e diário nunca vão para a empresa'].map(x=>'<li>'+icon('check',15)+x+'</li>').join('')+'</ul>'+
-   btn('team-create',0,'Criar minha empresa','primary wide')+btn('team-join',0,'Tenho um código de convite','wide soft')+
-   '<p class="fine keep">No beta, o Business está liberado para teste, sem cobrança.</p>'
- }
- function home(){
-  const me=person(org.me)||{color:0}
-  const tabs=[['tasks','Tarefas'],['deals','Funil'],['cash','Caixa'],['people','Pessoas']]
-  return '<div class="teamtabs" role="tablist">'+tabs.map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(section===k)+'" class="'+(section===k?'on':'')+'" data-act="team-tab" data-v="'+k+'">'+l+'</button>').join('')+'</div>'+
-   ({tasks,deals,cash,people})[section]()+
-   '<div class="teamwall">'+icon('team',16)+'<span>Só o que está aqui é da empresa. Sua saúde, suas finanças pessoais e seu diário continuam só seus.</span></div>'
- }
- function tasks(){
-  const a=list('tasks').slice().sort((x,y)=>(x.done-y.done)||(x.date||'').localeCompare(y.date||''))
-  const mine=a.filter(t=>t.owner===org.me&&!t.done).length
-  return '<div class="teamhead"><span>'+(mine?mine+(mine>1?' tarefas suas em aberto':' tarefa sua em aberto'):'Nenhuma tarefa sua em aberto')+'</span>'+btn('team-task',-1,icon('plus',16)+'Tarefa','soft')+'</div>'+
-   (a.length?a.map(t=>{const m=person(t.owner)||{color:0,name:'?'}
-    return '<div class="trow'+(t.done?' done':'')+'">'+btn('team-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
-     btn('team-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?fmt(t.date,{day:'numeric',month:'short'})+' · ':'')+'<i class="tdot" style="background:'+COLORS[m.color%8]+'"></i>'+(t.owner===org.me?'Você':shortName(m.name))+(t.by&&t.by!==t.owner?' · pedido por '+(t.by===org.me?'você':shortName(who(t.by))):'')+'</small>','tmain')+'</div>'}).join('')
+ const today=()=>day()
+ function tasks(a){
+  const g=a.g(),L=a.list('tasks').slice().sort((x,y)=>(x.done-y.done)||(x.date||'9').localeCompare(y.date||'9'))
+  const mine=L.filter(t=>t.owner===g.me&&!t.done),late=mine.filter(t=>t.date&&t.date<today()).length
+  return '<div class="teamhead"><span>'+(mine.length?mine.length+(mine.length>1?' tarefas suas':' tarefa sua')+(late?' · '+late+' atrasada'+(late>1?'s':''):''):'Nenhuma tarefa sua em aberto')+'</span>'+btn('biz-task',-1,icon('plus',16)+'Tarefa','soft')+'</div>'+
+   (L.length?L.map(t=>'<div class="trow'+(t.done?' done':'')+'">'+btn('biz-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
+    btn('biz-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?'<span class="'+(!t.done&&t.date<today()?'lateTag':'')+'">'+(t.date===today()?'Hoje':'até '+fmt(t.date,{weekday:'short',day:'numeric'}))+'</span> · ':'')+a.dot(t.owner)+a.who(t.owner)+(t.by&&t.by!==t.owner?' · pedido por '+a.who(t.by).toLowerCase():'')+'</small>','tmain')+'</div>').join('')
    :'<p class="empty">Crie a primeira tarefa e escolha quem cuida dela.</p>')
  }
- function deals(){
-  const a=list('deals'),open_=a.filter(d=>d.stage<3),won=a.filter(d=>d.stage===3)
-  const sum=x=>x.reduce((s,d)=>s+(d.amount||0),0)
+ function deals(a){
+  const L=a.list('deals'),open_=L.filter(d=>d.stage<3),won=L.filter(d=>d.stage===3),sum=x=>x.reduce((s,d)=>s+(d.amount||0),0)
   return '<div class="sublines"><div><span>Em aberto</span><b>'+money(sum(open_))+'</b></div><div><span>Ganhas</span><b>'+money(sum(won))+'</b></div></div>'+
-   '<div class="teamhead"><span>'+open_.length+(open_.length===1?' oportunidade aberta':' oportunidades abertas')+'</span>'+btn('team-deal',-1,icon('plus',16)+'Oportunidade','soft')+'</div>'+
-   (a.length?a.slice().sort((x,y)=>(x.stage>=3)-(y.stage>=3)||y.amount-x.amount).map(d=>{const m=person(d.owner)||{color:0,name:'?'}
-    return '<div class="trow'+(d.stage===4?' done':'')+'">'+btn('team-deal',d.id,'<b>'+esc(d.name)+'</b><small><span class="stage s'+d.stage+'">'+STAGES[d.stage]+'</span> · <i class="tdot" style="background:'+COLORS[m.color%8]+'"></i>'+(d.owner===org.me?'Você':shortName(m.name))+'</small>','tmain')+'<em class="tval">'+money(d.amount)+'</em></div>'}).join('')
+   '<div class="teamhead"><span>'+open_.length+(open_.length===1?' oportunidade aberta':' oportunidades abertas')+'</span>'+btn('biz-deal',-1,icon('plus',16)+'Oportunidade','soft')+'</div>'+
+   (L.length?L.slice().sort((x,y)=>(x.stage>=3)-(y.stage>=3)||y.amount-x.amount).map(d=>'<div class="trow'+(d.stage===4?' done':'')+'">'+btn('biz-deal',d.id,'<b>'+esc(d.name)+'</b><small><span class="stage s'+d.stage+'">'+STAGES[d.stage]+'</span> · '+a.dot(d.owner)+a.who(d.owner)+'</small>','tmain')+'<em class="tval">'+money(d.amount)+'</em></div>').join('')
    :'<p class="empty">Anote o primeiro cliente e quem vai cuidar dele.</p>')
  }
- function cash(){
-  const a=list('cash').slice().sort((x,y)=>y.date.localeCompare(x.date)),m=day().slice(0,7)
-  const month=a.filter(x=>x.date.slice(0,7)===m),inn=month.filter(x=>x.amount>0).reduce((s,x)=>s+x.amount,0),out=-month.filter(x=>x.amount<0).reduce((s,x)=>s+x.amount,0)
-  return '<div class="sublines"><div><span>Entradas no mês</span><b class="pos">'+money(inn)+'</b></div><div><span>Saídas no mês</span><b>'+money(out)+'</b></div><div><span>Resultado</span><b>'+(inn-out<0?'−':'')+money(Math.abs(inn-out))+'</b></div></div>'+
-   '<div class="teamhead"><span>Movimentações da empresa</span>'+btn('team-cash',-1,icon('plus',16)+'Lançar','soft')+'</div>'+
-   (a.length?a.slice(0,40).map(x=>'<div class="trow">'+btn('team-cash',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.by===org.me?'você':shortName(who(x.by)))+'</small>','tmain')+'<em class="tval'+(x.amount>0?' pos':'')+'">'+(x.amount>0?'+':'−')+money(Math.abs(x.amount))+'</em></div>').join('')
-   :'<p class="empty">Nenhuma movimentação ainda. O caixa pessoal de cada um continua separado.</p>')
+ function cash(a){
+  const L=a.list('cash').slice().sort((x,y)=>y.date.localeCompare(x.date))
+  return '<div class="teamhead"><span>Entradas e saídas da empresa</span>'+btn('biz-cash',-1,icon('plus',16)+'Lançar','soft')+'</div>'+
+   (L.length?L.slice(0,40).map(x=>'<div class="trow">'+btn('biz-cash',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.kind==='fixed'?'custo fixo':x.kind==='var'?'custo variável':x.amount>0?'venda':'saída')+' · '+a.who(x.by).toLowerCase()+'</small>','tmain')+'<em class="tval'+(x.amount>0?' pos':'')+'">'+(x.amount>0?'+':'−')+money(Math.abs(x.amount))+'</em></div>').join('')
+   :'<p class="empty">Lance vendas e custos: a Zuri usa esses números para calcular o faturamento e o lucro.</p>')
  }
- function people(){
-  return '<div class="teamhead"><span>'+org.members.length+(org.members.length>1?' pessoas':' pessoa')+'</span>'+(org.owner?btn('team-invite',0,icon('plus',16)+'Convidar','soft'):'')+'</div>'+
-   org.members.map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===org.me?'Você':esc(m.name))+'</b><small>Família '+(m.id===org.me?'sua':'da '+shortName(m.name))+(m.role==='owner'?' · dona ou dono':'')+'</small></div>'+
-    (org.owner&&m.id!==org.me?btn('team-remove',m.id,icon('x',16),'round mini','Tirar '+esc(m.name)+' da empresa'):'')+'</div>').join('')+
-   (org.owner?btn('team-rename',0,'Mudar o nome da empresa','wide link'):'')+btn('team-leave',0,'Sair da empresa','danger wide')
+ function products(a){
+  const L=a.list('products')
+  return '<div class="teamhead"><span>Preço e custo de cada produto ou serviço</span>'+btn('biz-prod',-1,icon('plus',16)+'Produto','soft')+'</div>'+
+   (L.length?L.map(p=>{const mg=p.price?(p.price-(p.cost||0))/p.price:0;return '<div class="trow">'+btn('biz-prod',p.id,'<b>'+esc(p.name)+'</b><small>custo '+money(p.cost||0)+' · sobra <span class="'+(mg<.3?'lateTag':'')+'">'+Math.round(mg*100)+'%</span></small>','tmain')+'<em class="tval">'+money(p.price)+'</em></div>'}).join('')
+   :'<p class="empty">Cadastre o que você vende com preço e custo. A Zuri usa isso para calcular a margem de cada um.</p>')
  }
- const members=sel=>'<label>Responsável<select name="owner">'+org.members.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+(m.id===org.me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
- // Formulários abrem por cima e voltam para a empresa ao salvar.
- function sub(title,html,onSave,del){
-  modal(title,'<form>'+html+submit('Salvar')+'</form>'+(del?btn('team-del',del,'Excluir','danger wide'):'')+btn('team-back',0,'Voltar','wide link'),async d=>{const ok=await onSave(d);if(ok!==false){open()}})
- }
- function taskForm(id){
-  const t=list('tasks').find(x=>x.id===id)
-  sub(t?'Tarefa da empresa':'Nova tarefa da empresa',field('Tarefa','name',t?.name||'','text','required maxlength="70" placeholder="Ex.: Enviar orçamento para a Clara"')+field('Data (opcional)','date',t?.date||'','date')+members(t?.owner||org.me),
-   d=>change(p=>{const a=p.tasks??=[];const x=a.find(q=>q.id===id);const v={name:d.name.trim(),date:d.date||'',owner:d.owner};if(x)Object.assign(x,v);else a.push({id:uid(),...v,done:false,by:org.me})},t?'Tarefa salva':d.owner===org.me?'Tarefa criada':'Tarefa enviada para '+shortName(who(d.owner))),t?'tasks:'+id:null)
- }
- function dealForm(id){
-  const x=list('deals').find(q=>q.id===id)
-  sub(x?'Oportunidade':'Nova oportunidade',field('Cliente ou negócio','name',x?.name||'','text','required maxlength="60"')+field('Valor (opcional)','amount',x?.amount?(x.amount/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','inputmode="decimal" placeholder="0,00"')+
-   '<label>Etapa<select name="stage">'+STAGES.map((s,i)=>'<option value="'+i+'"'+((x?.stage??0)===i?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+members(x?.owner||org.me),
-   d=>change(p=>{const a=p.deals??=[];const y=a.find(q=>q.id===id);const v={name:d.name.trim(),amount:amountOf(d.amount),stage:+d.stage,owner:d.owner};if(y)Object.assign(y,v);else a.push({id:uid(),...v,by:org.me,created:day()})},'Funil atualizado'),x?'deals:'+id:null)
- }
- function cashForm(id){
-  const x=list('cash').find(q=>q.id===id)
-  sub(x?'Movimentação':'Lançar no caixa da empresa','<label>Tipo<select name="kind"><option value="1"'+(x?.amount>0?' selected':'')+'>Entrada</option><option value="-1"'+(x&&x.amount<0?' selected':'')+'>Saída</option></select></label>'+
-   field('Descrição','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Venda para a Clara"')+field('Valor','amount',x?(Math.abs(x.amount)/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||day(),'date','required'),
-   d=>{const v=amountOf(d.amount);if(!v){note('Confira o valor.',null,'error');return false}
-    return change(p=>{const a=p.cash??=[];const y=a.find(q=>q.id===id);const w={name:d.name.trim(),amount:v*(+d.kind),date:d.date};if(y)Object.assign(y,w);else a.push({id:uid(),...w,by:org.me})},'Caixa atualizado')},x?'cash:'+id:null)
- }
- async function invite(){
-  try{
-   const code=await rpc('org_invite'),text='Entre na nossa empresa no Unyo! Abra '+location.origin+location.pathname+' , crie sua conta e, em Empresa, use o código '+code+' (vale 7 dias).'
-   modal('Convite para a empresa','<p>Mande este código para a pessoa. Ele vale por 7 dias e funciona uma vez.</p><div class="invcode">'+code+'</div>'+
-    '<a class="primary wide btnlink" href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>'+btn('team-copy',code,'Copiar código','wide soft')+
-    '<p class="fine">A pessoa também precisa ter acesso ao beta da Unyo.</p>'+btn('team-back',0,'Voltar','wide link'))
-  }catch(e){note(e===429||e===400?'A empresa já tem 20 pessoas.':'Não foi possível criar o convite agora.',null,'error')}
- }
- document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-act^="team-"]');if(!b)return
-  const v=b.dataset.v
+ function forms(e){
+  const b=e.target.closest('[data-act^="biz-"]');if(!b||!G?.data)return
+  const a=G.api,g=a.g(),v=b.dataset.v,find=(k,id)=>a.list(k).find(x=>x.id===id)
   switch(b.dataset.act){
-   case 'team-open':open();break
-   case 'team-tab':section=v;draw();break
-   case 'team-back':open();break
-   case 'team-task':taskForm(v);break
-   case 'team-deal':dealForm(v);break
-   case 'team-cash':cashForm(v);break
-   case 'team-done':change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(t)t.done=!t.done},null);break
-   case 'team-del':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}const [k,id]=v.split(':');await change(p=>{p[k]=(p[k]||[]).filter(x=>x.id!==id)},'Excluído');open();break}
-   case 'team-invite':invite();break
-   case 'team-copy':navigator.clipboard?.writeText(v).then(()=>note('Código copiado'),()=>note('Não foi possível copiar.',null,'error'));break
-   case 'team-create':modal('Criar empresa','<form>'+field('Nome da empresa','org','','text','required maxlength="60" placeholder="Ex.: Doces da Ana"')+field('Como a equipe te chama','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Criar')+'</form>'+btn('team-back',0,'Voltar','wide link'),async d=>{
-     try{org=await rpc('org_create',{p_name:d.org,p_display:d.display});note('Empresa criada!');open('people')}catch(e){note(e===409?'Você já está numa empresa.':'Não foi possível criar agora.',null,'error')}});break
-   case 'team-join':modal('Entrar numa empresa','<form>'+field('Código de convite','code','','text','required autocapitalize="characters" autocomplete="off" maxlength="12"')+field('Como a equipe te chama','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Entrar')+'</form>'+btn('team-back',0,'Voltar','wide link'),async d=>{
-     try{org=await rpc('org_join',{p_code:d.code,p_display:d.display});note('Boas-vindas à '+org.name+'!');open('tasks')}catch(e){note(e===409?'Você já está numa empresa.':'Código inválido ou vencido.',null,'error')}});break
-   case 'team-rename':modal('Nome da empresa','<form>'+field('Nome','org',org.name,'text','required maxlength="60"')+submit('Salvar')+'</form>'+btn('team-back',0,'Voltar','wide link'),async d=>{try{await rpc('org_rename',{p_name:d.org});note('Nome salvo')}catch{note('Não foi possível salvar.',null,'error')}open('people')});break
-   case 'team-remove':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+' da empresa.');return}try{await rpc('org_remove',{p_user:v});note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}open('people');break}
-   case 'team-leave':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent=org.owner&&org.members.length===1?'Toque de novo: a empresa e os dados dela serão apagados':'Toque de novo para sair';return}try{await rpc('org_leave');org=null;note('Você saiu da empresa');open()}catch{note('Não foi possível sair agora.',null,'error')}break}
+   case 'biz-task':{const t=find('tasks',v)
+    a.form(t?'Tarefa da empresa':'Nova tarefa da empresa',field('Tarefa','name',t?.name||'','text','required maxlength="70" placeholder="Ex.: Enviar orçamento para a Clara"')+'<div class="two">'+field('Prazo (opcional)','date',t?.date||'','date')+field('Horário (opcional)','time',t?.time||'','time')+'</div>'+a.memberSelect('owner',t?.owner||g.me,'Responsável')+
+     '<label>Detalhes (opcional)<textarea name="notes" maxlength="300" rows="2">'+esc(t?.notes||'')+'</textarea></label>',
+     d=>a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),date:d.date||'',time:d.time||'',owner:d.owner,notes:(d.notes||'').trim()};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:g.me})},t?'Tarefa salva':d.owner===g.me?'Tarefa criada':'Tarefa enviada para '+a.who(d.owner)),t?'tasks|'+v:null);break}
+   case 'biz-done':a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(t){t.done=!t.done;t.doneAt=t.done?today():null}},null);break
+   case 'biz-deal':{const x=find('deals',v)
+    a.form(x?'Oportunidade':'Nova oportunidade',field('Cliente ou negócio','name',x?.name||'','text','required maxlength="60"')+field('Valor (opcional)','amount',x?.amount?(x.amount/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','inputmode="decimal" placeholder="0,00"')+
+     '<label>Etapa<select name="stage">'+STAGES.map((s,i)=>'<option value="'+i+'"'+((x?.stage??0)===i?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+a.memberSelect('owner',x?.owner||g.me,'Responsável'),
+     d=>a.change(p=>{const L=p.deals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:amountOf(d.amount),stage:+d.stage,owner:d.owner};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me,created:today()})},'Funil atualizado'),x?'deals|'+v:null);break}
+   case 'biz-prod':{const x=find('products',v),val=n=>n?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''
+    a.form(x?'Produto':'Novo produto ou serviço',field('Nome','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Bolo de pote"')+'<div class="two">'+field('Preço de venda','price',val(x?.price),'text','required inputmode="decimal" placeholder="0,00"')+field('Custo por unidade','cost',val(x?.cost),'text','inputmode="decimal" placeholder="0,00"')+'</div>',
+     d=>{const price=amountOf(d.price);if(!price){note('Confira o preço.',null,'error');return false}
+      return a.change(p=>{const L=p.products??=[],y=L.find(q=>q.id===v),nv={name:d.name.trim(),price,cost:amountOf(d.cost)};if(y)Object.assign(y,nv);else L.push({id:a.uid(),...nv})},'Produto salvo')},x?'products|'+v:null);break}
+   case 'biz-cash':{const x=find('cash',v),k=x?.kind||(x&&x.amount>0?'sale':'sale')
+    a.form(x?'Movimentação':'Lançar no caixa da empresa','<label>Tipo<select name="kind"><option value="sale"'+(k==='sale'?' selected':'')+'>Venda (entrada)</option><option value="var"'+(k==='var'?' selected':'')+'>Custo variável (produto, material, taxa)</option><option value="fixed"'+(k==='fixed'?' selected':'')+'>Custo fixo (aluguel, salários, internet)</option><option value="other"'+(k==='other'?' selected':'')+'>Outra saída</option></select></label>'+
+     field('Descrição','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Venda para a Clara"')+'<div class="two">'+field('Valor','amount',x?(Math.abs(x.amount)/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||today(),'date','required')+'</div>'+
+     (a.list('products').length?'<label>Produto (opcional)<select name="product"><option value="">—</option>'+a.list('products').map(p=>'<option value="'+p.id+'"'+(x?.product===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>':'')+
+     field('Quantidade vendida (opcional)','qty',x?.qty||'','number','min="1" max="100000" inputmode="numeric"'),
+     d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
+      return a.change(p=>{const L=p.cash??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:d.kind==='sale'?n:-n,kind:d.kind,date:d.date,qty:+d.qty||null,product:d.product||null};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me})},'Caixa atualizado')},x?'cash|'+v:null);break}
   }
- })
- // Cartão de entrada na área do Zuri.
- function panel(){
-  return '<section class="workPanel teampanel"><div class="workTitle"><h2>Empresa</h2>'+btn('team-open',0,'Abrir','soft')+'</div><div class="tpanelfaces">'+[3,6,1].map(i=>face(i,30)).join('')+'</div><p class="fine">Business: você e sua equipe, cada um com a própria família de assistentes, no mesmo funil, caixa e tarefas.</p></section>'
  }
- return {open,panel,COLORS}
+ document.addEventListener('click',forms)
+ G=Group('business',{
+  feature:'business',label:'Empresa',create:'Criar minha empresa',nameLabel:'Nome da empresa',namePh:'Ex.: Doces da Ana',ownerLabel:'responsável pela empresa',
+  wall:'Só o que está aqui é da empresa. Sua saúde, suas finanças pessoais e seu diário continuam só seus.',
+  pitch:{title:'Unyo Business',faces:[3,6,1],lead:'Você e sua equipe, cada pessoa com a própria equipe de assistentes, e a Zuri cuidando dos números do negócio.',items:['Tarefas com responsável e prazo, na rotina de cada um','Funil de vendas e caixa da empresa','Zuri calcula faturamento e lucro e dá dicas para vender mais','Até 20 pessoas por empresa']},
+  top:a=>typeof Zuri!=='undefined'?Zuri.card(a):'',
+  tabs:[['tasks','Tarefas',tasks],['deals','Funil',deals],['cash','Caixa',cash],['products','Produtos',products]]
+ })
+ // Na área da Zuri (Negócios), o resumo da empresa aparece no topo quando ela existe.
+ function panel(){
+  if(!user||!Plans.has('zuri'))return ''
+  if(!G.data){G.load().then(d=>{if(d&&Desk.index===3)render()}).catch(()=>{});return ''}
+  return '<div class="zpanel">'+Zuri.card(G.api)+'</div>'
+ }
+ return {page:()=>G.page(),open:()=>go(5),group:G,panel}
 })()

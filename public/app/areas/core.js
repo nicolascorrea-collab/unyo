@@ -91,9 +91,11 @@ const Desk=(()=>{
   const plan=Checkout.current(),badge=plan==='business'?' · Business':plan==='premium'?' · Premium':' · Demonstração'
   if(current===-1)return '<h1>Minha equipe</h1><p>Escolha uma área para ver seus dados e ferramentas.</p><div class="areasGrid">'+order.map(i=>{
    const m=modules[i]
-   return link('area',i,face(i,88)+'<span><small>'+names[i]+(i===3?badge:'')+'</small><b>'+titles[i]+'</b><em>'+esc(m.summary())+'</em></span>'+icon('up',19),'areaTile ag'+i)
+   return link('area',i,face(i,88)+'<span><small>'+names[i]+(i===3&&plan!=='business'?' · Business':'')+'</small><b>'+titles[i]+'</b><em>'+esc(m.summary())+'</em></span>'+icon('up',19),'areaTile ag'+i)
   }).join('')+'</div>'
   const i=current,m=modules[i]
+  // Zuri vem com o Business: sem o plano, a área mostra o que ela faz e como liberar.
+  if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return '<div class="workspace" data-id="3" style="--tone:'+themes[3]+';--tint:'+colors[3]+'"><div class="workNav"><button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button></div>'+Zuri.locked()+'</div>'
   return '<div class="workspace" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
    '<div class="workNav">'+'<button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button>'+
     '<div class="swap"><button type="button" class="swapBtn" data-act="swap-open" aria-haspopup="true" aria-expanded="false">'+face(i,26)+'<span>'+titles[i]+'</span>'+icon('down',14)+'</button>'+
