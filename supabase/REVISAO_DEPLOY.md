@@ -1,5 +1,7 @@
 # Entrega do beta para o responsável pelo Supabase
 
+**Aplicado em 21/12/2026 (Claude):** as duas migrações e as funções `lembretes` (v4) e `assistente` (v7). O agendador seguiu respondendo 200 depois da troca.
+
 A publicação do GitHub Pages entrega o app e o site. Para ativar as funções que dependem do servidor, aplique no projeto do beta, nesta ordem, os arquivos abaixo. Os scripts não substituem as tabelas de estados, convites ou assinaturas do push.
 
 1. Aplique `migrations/202612210001_unyo_beta.sql`. Ativa os formulários de interesse pessoal e empresarial na página inicial e de sugestões no perfil. As tabelas `unyo_waitlist` e `unyo_suggestions` são privadas. O envio de um pedido de convite não cadastra nem aprova o usuário. O fluxo de aprovação continua pelo sistema de convites da equipe. Monitore abuso dos formulários públicos e limite o tráfego na camada de entrada antes de abrir a divulgação.
