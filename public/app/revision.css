@@ -203,3 +203,44 @@ dialog.opening .skipIntro:focus-visible{outline:none}
  @keyframes groupGlint{0%,65%,100%{scale:1}75%{scale:.48;rotate:35deg}}
  @keyframes groupMeter{from{scale:0 1}}
 }
+
+/* Dinheiro e metas da família */
+#grp-family .workPanel:has(.familyFunds){padding:0 17px 16px}
+.familyFunds{font-variant-numeric:tabular-nums;margin-inline:-17px}
+.fundBalance{
+ background:radial-gradient(circle at 102% 115%,transparent 0 30%,#ffffff18 30.2% 39%,transparent 39.2% 47%,#ffffff12 47.3% 56%,transparent 56.3%),linear-gradient(115deg,#193ea8,#356cf2);
+ color:white;padding:21px;display:grid;gap:9px;justify-items:start;border-radius:22px;
+}
+.fundBalance span,.settledFamily,.goalDate,.goalFoot b{display:flex;align-items:center;gap:7px}
+.fundBalance span{font-size:15px;font-weight:600}
+.fundBalance strong{font-size:clamp(28px,9cqw,42px);letter-spacing:-.045em;line-height:1.14;overflow-wrap:anywhere;max-width:100%}
+.grp .fundBalance button.soft{background:white;color:#163b9d;padding:0 16px;min-height:42px;margin:7px 0 0;font-size:14px}
+.fundMonth{display:flex;flex-wrap:wrap;gap:12px;padding:18px 17px 2px}
+.fundMonth div{display:grid;align-content:space-between;flex:1 1 max-content;gap:5px;max-width:100%}
+.fundMonth div+div{border-left:1px solid var(--line);padding-left:16px}
+.fundMonth span{color:var(--sub);font-size:14px}
+.fundMonth b{font-size:clamp(19px,6cqw,26px);letter-spacing:-.03em;overflow-wrap:anywhere}
+.settledFamily{font-size:15px;color:var(--sub);margin:8px 0}
+.settledFamily svg{color:#057158;background:#d9f9ee;width:25px;height:25px;border-radius:50%;padding:4px;flex:none}
+#grp-family .workPanel:has(.familyGoals){background:none;border:0;box-shadow:none;padding:0;overflow:visible}
+#grp-family .workPanel:has(.familyGoals) .workTitle{margin:8px 2px 14px}
+.familyGoals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
+.familyGoals .famgoal{
+ --goalInk:#a2380c;--goalSoft:#ffeadc;--goalBar:#f56423;
+ border-radius:23px;border:1px solid var(--line);background:var(--surface);padding:14px 18px 16px;
+ display:flex;flex-direction:column;gap:12px;min-width:0;overflow-wrap:anywhere;
+}
+.familyGoals .reached{--goalInk:#00654e;--goalSoft:#d5f7eb;--goalBar:#00aa83}
+.familyGoals .gopen,.goalAmount,.goalFoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.familyGoals .gopen{min-height:40px;padding:0;background:none;color:var(--ink);text-align:left;font-size:19px;letter-spacing:-.035em}
+.familyGoals .gopen b{min-width:0}
+.familyGoals .gopen .ic{border-radius:50%;width:34px;height:34px;padding:9px;background:var(--pale);color:var(--sub);flex:none}
+.goalAmount{font-size:15px;color:var(--sub);font-variant-numeric:tabular-nums}
+.goalAmount strong{font-size:20px;color:var(--ink);letter-spacing:-.035em}
+.goalAmount>b{color:var(--goalInk);background:var(--goalSoft);padding:4px 9px;border-radius:18px;font-size:13px}
+.familyGoals .gbar{height:8px;margin:0;background:color-mix(in srgb,var(--goalBar) 13%,var(--pale))}
+.familyGoals .gbar i{background:var(--goalBar)}
+.goalDate{font-size:14px;color:var(--sub);text-wrap:balance}.goalDate svg{flex:none}
+.familyGoals .fairkey{margin:0}
+.goalFoot{border-top:1px solid var(--line);padding-top:12px;margin-top:auto;font-size:14px;flex-wrap:wrap}
+.familyGoals .goalFoot .chip{background:var(--goalSoft);color:var(--goalInk);border:0;min-height:42px;padding-inline:15px;font-size:14px}

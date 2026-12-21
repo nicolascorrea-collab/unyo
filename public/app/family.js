@@ -144,16 +144,28 @@ const Family=(()=>{
  }
  // ---------- Metas juntos: dinheiro ou vezes, com prazo e quanto falta por mês ----------
  function metas(a){
-  const G2=a.list('goals')
-  return head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))+
-   (G2.length?G2.map(x=>{const money_=x.type!=='count',f=v=>money_?money(v):v+(x.unit?' '+esc(x.unit):''),f0=v=>money_?money(v):String(v),p=(x.current||0)/x.target,left=Math.max(0,x.target-(x.current||0))
-    let pace='';if(x.deadline&&left>0){const n=Math.max(1,days(today(),x.deadline)),mo=Math.max(1,Math.ceil(n/30));pace=days(today(),x.deadline)<0?'Prazo passou':money_?'Faltam '+money(left)+' · '+money(Math.ceil(left/mo/100)*100)+' por mês até '+fmt(x.deadline,{month:'short',year:'numeric'}):'Faltam '+left+' · '+Math.ceil(left/Math.max(1,n/7))+' por semana'}
-    const by={};for(const [,n,id] of x.log||[])by[id]=(by[id]||0)+n
-    return '<div class="goal famgoal"><button type="button" class="grow gopen" data-act="fam-goal" data-v="'+x.id+'"><b>'+esc(x.name)+'</b><span>'+f0(x.current||0)+' de '+f(x.target)+'</span></button>'+bar(p)+
-     '<small class="gpace">'+(p>=1?'Meta alcançada!':pace||Math.round(p*100)+'%')+'</small>'+
-     (Object.keys(by).length?'<div class="fairkey">'+Object.entries(by).map(([id,n])=>'<span>'+a.dot(id)+a.who(id)+' · '+f(n)+'</span>').join('')+'</div>':'')+
-     (p<1?'<div class="gact">'+btn('fam-give',x.id,money_?'Guardei':'+1','chip')+'</div>':'')+'</div>'}).join('')
-   :'<p class="empty">Uma viagem, a reserva da casa, 12 passeios no ano: metas em dinheiro ou em vezes, com prazo e a parte de cada um.</p>')
+  const list=a.list('goals')
+  const title=head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
+  if(!list.length)return title+'<p class="empty">Planejem uma viagem, montem uma reserva ou combinem quantos passeios querem fazer juntos.</p>'
+  return title+'<div class="familyGoals">'+list.map(x=>{
+   const cash=x.type!=='count',current=x.current||0,left=Math.max(0,x.target-current),done=left===0
+   const value=v=>cash?money(v):v.toLocaleString('pt-BR')
+   const withUnit=v=>value(v)+(!cash&&x.unit?' '+esc(x.unit):'')
+   const progress=done?1:Math.min(.99,current/x.target)
+   let pace=''
+   if(!done&&x.deadline){
+    const n=days(today(),x.deadline),date=fmt(x.deadline,{day:'numeric',month:'short',year:'numeric'})
+    const rate=n<=0?'':cash?money(Math.ceil(left/Math.ceil(n/30)))+' por mês':Math.ceil(left/Math.max(1,n/7))+' por semana'
+    pace=n<0?'Prazo encerrado em '+date:n===0?'O prazo termina hoje':(n>(cash?30:7)?rate+' até ':'Até ')+date
+   }
+   const by={};for(const [,n,id] of x.log||[])by[id]=(by[id]||0)+n
+   return '<article class="goal famgoal'+(done?' reached':'')+'">'+
+    btn('fam-goal',x.id,'<b>'+esc(x.name)+'</b>'+icon('edit',16),'gopen','Editar meta '+x.name)+
+    '<div class="goalAmount"><span><strong>'+value(current)+'</strong> de '+withUnit(x.target)+'</span><b>'+Math.round(progress*100)+'%</b></div>'+bar(progress)+
+    (pace?'<small class="goalDate">'+icon('date',15)+pace+'</small>':'')+
+    (Object.keys(by).length?'<div class="fairkey">'+Object.entries(by).map(([id,n])=>'<span>'+a.dot(id)+a.who(id)+' · '+withUnit(n)+'</span>').join('')+'</div>':'')+
+    '<div class="goalFoot">'+(done?'<b>'+icon('check',17)+' Meta alcançada!</b>':'<span>'+(left===1&&!cash?'Falta ':'Faltam ')+value(left)+'</span>'+btn('fam-give',x.id,icon('plus',15)+(cash?'Guardei':'1'),'chip',(cash?'Guardar valor em ':'Somar um em ')+x.name))+'</div></article>'
+  }).join('')+'</div>'
  }
  // ---------- Dinheiro da casa ----------
  function dinheiro(a){
@@ -161,15 +173,19 @@ const Family=(()=>{
   const mine=month.reduce((s,x)=>s+shareOf(a,x,g.me),0),cats={};for(const x of month)cats[x.cat||'Outros']=(cats[x.cat||'Outros']||0)+x.amount
   const moves=balances(a),bills=a.list('bills').slice().sort((x,y)=>(+x.day)-(+y.day))
   const bal=saldo(a),inc=a.list('incomes').slice().sort((x,y)=>y.date.localeCompare(x.date))
-  return '<div class="grpstats"><div class="wide"><span>Saldo da família</span><b class="'+(bal<0?'neg':'')+'">'+(bal<0?'−':'')+money(Math.abs(bal))+'</b></div><div><span>Gastos da casa no mês</span><b>'+money(total)+'</b></div><div><span>Sua parte</span><b>'+money(mine)+'</b></div></div>'+
-   '<div class="twobtn">'+btn('fam-in',-1,icon('plus',16)+'Entrada no saldo','soft')+btn('fam-exp',-1,icon('plus',16)+'Gasto','soft')+'</div>'+
+  const monthName=fmt(today(),{month:'long'})
+  return '<div class="familyFunds"><div class="fundBalance"><span>'+icon('wallet',19)+'Saldo da família</span>'+
+   '<strong>'+(bal<0?'−':'')+money(Math.abs(bal))+'</strong>'+
+   btn('fam-in',-1,icon('plus',16)+'Entrada no saldo','soft')+'</div>'+
+   '<div class="fundMonth"><div><span>Gastos de '+monthName+'</span><b>'+money(total)+'</b></div>'+
+   '<div><span>Sua parte</span><b>'+money(mine)+'</b></div></div></div>'+
    (P.budget?'<div class="zbe"><div class="between"><span>Orçamento da casa</span><b>'+money(total)+' de '+money(P.budget)+'</b></div>'+bar(total/P.budget,total>P.budget?'#c2362f':'')+'<small>'+(total>P.budget?'Passou '+money(total-P.budget):'Ainda cabem '+money(P.budget-total))+'</small></div>':'')+
-   (Object.keys(cats).length?'<div class="catbars">'+Object.entries(cats).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([c,v])=>'<div><span>'+c+'</span>'+bar(v/total)+'<b>'+money(v)+'</b></div>').join('')+'</div>':'')+
+   (Object.keys(cats).length?'<div class="catbars">'+Object.entries(cats).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([c,v])=>'<div><span>'+esc(c)+'</span>'+bar(v/total)+'<b>'+money(v)+'</b></div>').join('')+'</div>':'')+
    head('Acertos',btn('fam-split',0,P.splitMode==='share'?'Divisão proporcional':'Divisão igual','link'))+
-   (moves.length?moves.map(x=>'<div class="trow"><span class="tmain"><b>'+(x.from===g.me?'Você':a.who(x.from))+' → '+(x.to===g.me?'você':a.who(x.to))+'</b><small>'+(x.from===g.me?'Você paga':x.to===g.me?'Você recebe':'Entre vocês')+'</small></span><em class="tval">'+money(x.amount)+'</em>'+btn('fam-settle',x.from+'|'+x.to+'|'+x.amount,'Acertado','chip')+'</div>').join(''):'<p class="empty">Tudo acertado entre vocês.</p>')+
+   (moves.length?moves.map(x=>'<div class="trow"><span class="tmain"><b>'+(x.from===g.me?'Você':a.who(x.from))+' → '+(x.to===g.me?'você':a.who(x.to))+'</b><small>'+(x.from===g.me?'Você paga':x.to===g.me?'Você recebe':'Entre vocês')+'</small></span><em class="tval">'+money(x.amount)+'</em>'+btn('fam-settle',x.from+'|'+x.to+'|'+x.amount,'Acertado','chip')+'</div>').join(''):'<p class="settledFamily">'+icon('check',18)+'Tudo acertado entre vocês.</p>')+
    head('Contas da casa',btn('fam-bill',-1,icon('plus',16)+'Conta','soft'))+
    (bills.length?bills.map(b=>{const paid=b.paid?.[m],due=billDue(b,m),late=!paid&&due<today();return '<div class="trow'+(paid?' done':'')+'">'+btn('fam-bill',b.id,'<b>'+esc(b.name)+'</b><small><span class="'+(late?'lateTag':'')+'">'+(paid?'Paga':'Vence dia '+(+b.day))+'</span> · '+(b.paidBy==='fund'?'sai do saldo':a.who(b.paidBy).toLowerCase()+' paga')+'</small>','tmain')+'<em class="tval">'+money(b.amount)+'</em>'+(paid?'':btn('fam-billpay',b.id,'Paguei','chip'))+'</div>'}).join('')
-    :'<p class="empty">Aluguel, luz, internet: cadastre uma vez e marque quando pagar. Vira gasto da casa e entra nos acertos.</p>')+
+    :'<p class="empty">Cadastre contas fixas, como aluguel e luz. Ao marcar o pagamento, o gasto entra no mês.</p>')+
    head('Entradas no saldo')+(inc.length?inc.slice(0,15).map(x=>'<div class="trow">'+btn('fam-in',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.by===g.me?'você':a.who(x.by).toLowerCase())+'</small>','tmain')+'<em class="tval pos">+'+money(x.amount)+'</em></div>').join(''):'<p class="empty">O que entra no dinheiro da família: a parte de cada um, um salário na conta conjunta, um presente.</p>')+
    head('Gastos',btn('fam-exp',-1,icon('plus',16)+'Gasto','soft'))+
    (a.list('expenses').length?a.list('expenses').slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,30).map(x=>'<div class="trow">'+btn('fam-exp',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.settle?'acerto':(x.cat||'Outros')+' · '+(x.paidBy==='fund'?'do saldo da família':x.paidBy===g.me?'você pagou':'pago por '+a.who(x.paidBy).toLowerCase()))+(x.split?.length&&x.split.length<g.members.length&&!x.settle?' · só '+x.split.map(id=>a.who(id).toLowerCase()).join(' e '):'')+'</small>','tmain')+'<em class="tval">'+money(x.amount)+'</em></div>').join('')

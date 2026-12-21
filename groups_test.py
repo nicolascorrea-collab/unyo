@@ -168,8 +168,13 @@ with sync_playwright() as p:
     t.wait_for_function(A+".list('goals').length===2")
     gid = ev(A+".list('goals')[1].id"); click(f'[data-act="fam-give"][data-v="{gid}"]')
     t.wait_for_function(A+".list('goals')[1].current===1")
+    assert ev("""(() => {
+      const cards = [...document.querySelectorAll('.familyGoals .famgoal')]
+      return cards.length === 2 && cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom >= 12
+    })()"""), 'metas precisam de espaço entre os cartões'
     # Dinheiro: proporcional, conta da casa, acertos
     ev("Family.group.api.open('money')")
+    assert ev("document.querySelector('.familyFunds').scrollWidth <= document.querySelector('.familyFunds').clientWidth")
     me = ev(A+".g().me")
     click('[data-act="fam-split"]'); fill(mode='share', **{f'sh_{me}': '60', 'sh_outra': '40'}, budget='2.000,00')
     t.wait_for_function(A+".P().splitMode==='share'")
