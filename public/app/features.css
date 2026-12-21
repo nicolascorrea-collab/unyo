@@ -415,3 +415,4 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .gwgoal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:8px 0 2px;border-top:1px solid color-mix(in srgb,var(--tone) 14%,transparent)}.gwgoal>span{display:grid;min-width:0}.gwgoal b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gwgoal small{font-size:12px;color:var(--sub)}.gwgoal em{font-style:normal;font-weight:700;color:var(--tone)}.gwgoal .gbar{grid-column:1/-1;margin:4px 0 0}.gwgoal.due small{color:var(--tone);font-weight:700}
 .grpsec .goalsFunds{margin:0}
 .shoplist{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-bottom:4px}
+.shoplist .more{background:none;border:1px dashed color-mix(in srgb,var(--tone) 35%,transparent);color:var(--tone);font-weight:700}
