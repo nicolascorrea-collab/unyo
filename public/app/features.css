@@ -406,3 +406,7 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .wkrange{color:var(--sub);margin:0 0 8px}.wkstats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wkstat{background:var(--pale);border-radius:16px;padding:10px 12px;display:grid}.wkstat span{font-size:13px;color:var(--sub)}.wkstat b{font-size:22px}.wkstat small{font-size:12px;color:var(--sub)}
 .wkjuno{background:var(--pale);border-radius:16px;padding:10px 12px;margin:10px 0;font-weight:600}
 .wklate{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}.wklate span{display:flex;justify-content:space-between;gap:8px}.wklate small{color:var(--sub)}
+
+/* Hoje na equipe */
+.sdrow{border-top:1px solid var(--line);padding:10px 0}.sdrow b{display:flex;align-items:center;gap:6px}.sdrow p{margin:4px 0 0;font-size:15px}.sdrow p span{display:inline-block;min-width:64px;font-size:12px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.03em}.sdrow p.block span{color:#c2362f}.sdrow .empty{font-size:14px}
+.wkjuno .face,.wkjuno svg{vertical-align:middle}

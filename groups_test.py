@@ -304,6 +304,12 @@ with sync_playwright() as p:
     t.wait_for_function("Team.group.api.list('tasks').some(x=>x.name==='Enviar orçamento')")
     t.wait_for_timeout(300)
     assert any(p.get('action')=='group' and p.get('to')==['outra'] and 'Enviar orçamento' in p.get('text','') for p in pushes), pushes[-3:]
+    # Hoje na equipe: resposta com trava avisa a equipe
+    ev("Team.group.api.open('home')"); click('[data-act="biz-sd"]'); fill(plan='Fechar a proposta', block='Esperando o fornecedor')
+    t.wait_for_function("Object.values(Team.group.api.P().standups||{})[0]?.[Team.group.data.me]?.block==='Esperando o fornecedor'")
+    t.wait_for_timeout(300)
+    assert any('travado' in p.get('text','') for p in pushes)
+    ev("Team.group.api.open('standup')"); t.wait_for_selector('.sdrow p.block')
     # Busca geral: acha tarefa pessoal pelo comentário e a tarefa da empresa
     assert any(r['label']=='Ligar pro banco' for r in ev("Search.results('protocolo')"))
     click('[data-act="s-open"]'); t.fill('#searchq', 'orcamento'); t.wait_for_selector('#searchres .srow')
