@@ -22,6 +22,8 @@ function relativeDay(s){
 function aiContext(agent){
  const now=new Date(),mem=state.memory||{},p=state.profile||{}
  const lines=['Nome ou apelido: '+state.name.split(' ')[0],'Data e hora locais: '+day(now)+' · '+fmt(day(now),{weekday:'long'})+' · '+now.toTimeString().slice(0,5)]
+ // Grupos da pessoa (para o chat poder mexer na lista, nas tarefas e nas metas quando ela pedir).
+ if(typeof Shared!=='undefined')lines.push(...Shared.groupLines())
  if(mem.context){
   const fields={finance:['payday','income','limit','save'],study:['subject','minutes','goal','exam'],leisure:['likes','budget'],business:['name','offer','client'],focus:['start','end','block']}
   for(const k of Object.keys(fields)){
@@ -59,7 +61,7 @@ const Records=(()=>{
  const health=d=>['water','sleep','move','activity'].includes(d.kind)
  const units={water:'ml',sleep:'h',move:'min',activity:'km'}
  function controls(m,j){
-  if(m.crisis)return '<div class="recordActions"><a href="tel:192">SAMU 192</a><a href="tel:+55188?oai_link_source=model_response_hotline">CVV 188</a></div>'
+  if(m.crisis)return '<div class="recordActions"><a href="tel:192">SAMU 192</a><a href="tel:188">CVV 188</a></div>'
   if(!m.draft&&!m.saved)return ''
   return '<div class="recordActions">'+(m.draft?btn('record-ok',j,'Confirmar','chip')+btn('record-edit',j,'Editar','chip')+btn('record-dismiss',j,'Descartar','chip'):btn('record-undo',j,'Desfazer','chip'))+'</div>'
  }

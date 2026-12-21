@@ -24,6 +24,7 @@ Cada fala tem no máximo ${i === 3 ? "5 frases curtas (para análise de números
 Em "plano", proponha de 2 a 5 itens concretos para a rotina, cada um com o assistente responsável: "tarefa" (algo para fazer uma vez, com "quando" hoje ou amanha e "hora" HH:MM quando fizer sentido, senão vazia) ou "habito" (algo para repetir todo dia). Títulos curtos, começando por verbo, com até 45 caracteres. Se o pedido for só uma pergunta ou conversa, "plano" pode ficar vazio.
 O plano é montado em etapas: cada assistente chega na sua vez e conversa sobre o seu item. Quando o item depende da situação da pessoa (por exemplo uma consulta, uma compra, uma inscrição), escreva em "pergunta" uma pergunta de sim ou não (ex.: "Você já passou com um médico este ano?"), em "se_nao" o que recomenda se a resposta for não (ex.: "Recomendo começar com um clínico geral ou um nutricionista.") e em "titulo_se_nao" a tarefa nesse caso. Sem dependência, deixe esses campos vazios. Os dias e horários são combinados depois com a pessoa. Não diga que já adicionou nada.
 Em "registros", quando a pessoa contar algo que JÁ fez e que dá para anotar, preencha: "gasto" ou "receita" (valor em reais, descricao curta do que foi, ex.: "mercado"), "agua" (valor em ml; um copo = 250 ml, um litro = 1000), "sono" (valor em horas, ex.: 7.5), "movimento" (valor em minutos, descricao da atividade). Só anote o que ela disse, sem inventar valores; bebida que não é água não conta como água. A pessoa confirma cada registro num botão, então na fala diga que deixou pronto para ela confirmar, nunca que já salvou. Sem nada para anotar, deixe vazio.
+Em "grupo", só quando a pessoa pedir para mexer na família ou na empresa dela e o grupo aparecer nos dados abaixo: "compra" (itens para a lista de compras da família, em "texto", separados por vírgula), "tarefa" (texto da tarefa, "pessoa" com o nome de quem faz exatamente como aparece nos dados, "quando" hoje ou amanha ou "data" AAAA-MM-DD, "hora" HH:MM se dita), "guardar" (valor em reais para a meta cujo nome vai em "meta"), "gasto" (gasto da casa: valor e descrição em "texto"), "recado" (texto do recado) e "agenda" (compromisso: texto, data, hora). Não invente pessoas, metas nem valores. A pessoa confirma cada ação num botão; diga que deixou pronto para confirmar. Sem pedido de grupo, deixe vazio.
 Se houver risco de suicídio ou automutilação, priorize acolhimento, pergunte sobre segurança imediata e incentive a pessoa a ficar com alguém de confiança e se afastar do que possa machucá-la. No Brasil, em perigo imediato oriente ligar para o SAMU 192 e para apoio emocional informe CVV 188. Não proponha tarefas nem planos em uma crise.
 ${HEALTH}
 Você só sabe da rotina da pessoa o que vier abaixo; não invente tarefas, valores ou registros dela. Não peça nem repita senhas, números de cartão, CPF ou outros documentos; se a pessoa enviar algum, diga para não enviar e siga sem repeti-lo.
@@ -33,6 +34,7 @@ const SCHEMA = {
   properties: {
     respostas: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, fala: { type: "STRING" } }, required: ["agente", "fala"] } },
     registros: { type: "ARRAY", items: { type: "OBJECT", properties: { tipo: { type: "STRING", enum: ["gasto", "receita", "agua", "sono", "movimento"] }, valor: { type: "NUMBER" }, descricao: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "ontem"] } }, required: ["tipo", "valor"] } },
+    grupo: { type: "ARRAY", items: { type: "OBJECT", properties: { destino: { type: "STRING", enum: ["family", "business"] }, acao: { type: "STRING", enum: ["compra", "tarefa", "guardar", "gasto", "recado", "agenda"] }, texto: { type: "STRING" }, pessoa: { type: "STRING" }, valor: { type: "NUMBER" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, data: { type: "STRING" }, hora: { type: "STRING" }, meta: { type: "STRING" } }, required: ["destino", "acao", "texto"] } },
     plano: { type: "ARRAY", items: { type: "OBJECT", properties: { agente: { type: "STRING", enum: NAMES }, tipo: { type: "STRING", enum: ["tarefa", "habito"] }, titulo: { type: "STRING" }, quando: { type: "STRING", enum: ["hoje", "amanha"] }, hora: { type: "STRING" }, pergunta: { type: "STRING" }, se_nao: { type: "STRING" }, titulo_se_nao: { type: "STRING" } }, required: ["agente", "tipo", "titulo"] } },
   },
   required: ["respostas", "plano"],
@@ -65,7 +67,16 @@ function tidy(raw: any, agent: number) {
     if (v > max) return null;
     return { kind, sign: r.tipo === "receita" ? 1 : -1, value: Math.round(v * 100) / 100, name: clip(r?.descricao, 50), yesterday: r?.quando === "ontem" };
   }).filter(Boolean).slice(0, 3);
-  return { replies, plan, records };
+  const okDate = (d: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(d ?? "")) ? String(d) : "";
+  const group = (Array.isArray(raw?.grupo) ? raw.grupo : []).map((g: any) => ({
+    to: g?.destino === "business" ? "business" : "family",
+    kind: ["compra", "tarefa", "guardar", "gasto", "recado", "agenda"].includes(g?.acao) ? g.acao : "",
+    text: clip(g?.texto, 120), who: clip(g?.pessoa, 40), goal: clip(g?.meta, 50),
+    value: isFinite(Number(g?.valor)) && Number(g.valor) > 0 && Number(g.valor) < 1e7 ? Math.round(Number(g.valor) * 100) / 100 : 0,
+    when: g?.quando === "amanha" ? 1 : g?.quando === "hoje" ? 0 : null, date: okDate(g?.data),
+    time: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(g?.hora ?? "")) ? g.hora : "",
+  })).filter((g: any) => g.kind && (g.text || g.kind === "guardar")).slice(0, 4);
+  return { replies, plan, records, group };
 }
 
 const cors = (origin: string | null) => ({
@@ -148,10 +159,10 @@ Deno.serve(async (req) => {
     const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("").trim();
     let parsed: unknown = null;
     try { parsed = JSON.parse(text); } catch { /* resposta fora do formato */ }
-    const { replies, plan, records } = tidy(parsed, agent);
+    const { replies, plan, records, group } = tidy(parsed, agent);
     if (!replies.length) { await db.rpc("refund_ai"); return out(502, { error: "sem_resposta" }); }
     // "text" mantém funcionando versões antigas do app que ainda estão no cache do celular.
-    return out(200, { replies, plan, records, left: Math.max(0, Number(used.data ?? 0)), model, agent: replies[0].agent, text: replies.map((r) => (r.agent === agent ? "" : NAMES[r.agent] + ": ") + r.text).join("\n") });
+    return out(200, { replies, plan, records, group, left: Math.max(0, Number(used.data ?? 0)), model, agent: replies[0].agent, text: replies.map((r) => (r.agent === agent ? "" : NAMES[r.agent] + ": ") + r.text).join("\n") });
   }
   await db.rpc("refund_ai");
   return out(502, { error: "gemini" });

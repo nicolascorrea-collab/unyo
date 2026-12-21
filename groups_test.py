@@ -25,6 +25,9 @@ def supabase(route):
     path = u.path
     if NET['off'] and path.startswith('/rest/v1/rpc/org_'):
         return route.abort()
+    if path == '/functions/v1/assistente':
+        return reply({'replies': [{'agent': 6, 'text': 'Deixei pronto para você confirmar.'}], 'plan': [], 'records': [],
+                      'group': [{'to': 'family', 'kind': 'compra', 'text': 'leite, pão'}, {'to': 'family', 'kind': 'tarefa', 'text': 'Levar o lixo', 'who': 'Rita', 'when': 1}], 'left': 30})
     if path == '/functions/v1/lembretes':
         pushes.append(body); return reply({'sent': 0})
     if path == '/auth/v1/signup':
@@ -260,6 +263,14 @@ with sync_playwright() as p:
     fam = next(x for x in orgs.values() if x['kind'] == 'family')
     t.wait_for_timeout(300)
     assert any(n['text'] == 'Sem sinal aqui' for n in fam['payload'].get('notes', [])), 'enviado ao voltar'
+    # Juno agindo no grupo: a IA propõe, eu confirmo
+    ev("chat(6)"); ev("send('coloca leite e pão na lista da família e passa o lixo pra Rita amanhã por favor')")
+    t.wait_for_selector('dialog [data-act="gact-ok"]')
+    assert 'Rita' in ev("[...document.querySelectorAll('.history .bubble')].map(b=>b.textContent).join(' ')")
+    for _ in range(2):
+        t.locator('dialog [data-act="gact-ok"]').first.dispatch_event('click'); t.wait_for_timeout(400)
+    t.wait_for_function("Family.group.api.list('shop').some(x=>x.name==='pão') && Family.group.api.list('tasks').some(x=>x.name==='Levar o lixo'&&x.owner==='outra'&&x.date===shift(day(),1))")
+    close(); ev("go(4)"); t.wait_for_selector('#grp-family')
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])
@@ -316,7 +327,7 @@ with sync_playwright() as p:
     assert any('6 tarefas' in x for x in tips), tips
     ctxt = ev("aiContext(3)")
     assert any('Doces da Bia' in x for x in ctxt) and any('Divisão da equipe' in x for x in ctxt), ctxt
-    assert not any('Doces' in x for x in ev("aiContext(2)")), 'contexto da empresa só para a Zuri'
+    assert not any('faturamento' in x.lower() for x in ev("aiContext(2)")), 'números da empresa só para a Zuri'
     # abas
     for tab in ['tasks', 'deals', 'cash', 'products']:
         ev(f"Team.group.api.open('{tab}')")
