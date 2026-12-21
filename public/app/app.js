@@ -51,7 +51,7 @@ function seed(){
 let state=JSON.parse(localStorage.getItem(key)||'null')||seed()
 // Cada conversa guarda as últimas 300 mensagens; as mais antigas saem para o salvamento continuar leve.
 function trimLogs(){for(const k in state.logs||{}){const l=state.logs[k];if(Array.isArray(l)&&l.length>300)l.splice(0,l.length-300)}}
-function save(){Goals.sync();trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
+function save(){Goals.sync();syncHabits();trimLogs();if(user){pending=true;flush();return true}try{localStorage.setItem(key,JSON.stringify(state))}catch{note('Armazenamento cheio. Não foi possível salvar.');return false}return true}
 function note(msg,undo=null,status="info"){let t=$('#toast');(dlg.open?dlg:document.body).append(t)
  // Aviso no topo: ícone de ok, ou de atenção quando algo não deu certo.
  const bad=status==='error'
@@ -72,6 +72,39 @@ const dueOn=(x,d)=>!x.freq?.length||x.freq.includes(new Date(d+'T12:00').getDay(
 const dueCount=d=>state.habits.filter(x=>dueOn(x,d)).length
 const WEEK=['D','S','T','Q','Q','S','S'],WEEKN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
 const UNITS={vezes:'vezes',min:'min',copos:'copos',ml:'ml',paginas:'páginas',km:'km',h:'h'}
+// Hábitos ligados aos registros: "Beber 2 litros de água" se marca sozinho quando a água do dia chega lá,
+// "Dormir 8 horas" com o sono registrado, "Caminhar 30 min" com o movimento. Quem marca à mão continua marcando.
+const NUMW={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,doze:12,meia:.5}
+function habitLink(x){
+ const n=(x.name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const num=re=>{const m=n.match(re);if(!m)return null;const v=m[1].replace(',','.');return NUMW[v]??(+v||null)}
+ const word='(\\d+(?:[.,]\\d+)?|'+Object.keys(NUMW).join('|')+')'
+ const unit=x.unit,t=+x.target||0
+ if(/agua/.test(n)||(/beb/.test(n)&&/litro|copo|ml/.test(n))||unit==='copos'||unit==='ml'){
+  let ml=unit==='ml'&&t?t:unit==='copos'&&t?t*(typeof Tracker!=='undefined'?Tracker.cup():250):null
+  if(!ml){const l=num(new RegExp(word+'\\s*(?:l\\b|litro)'));const m=num(new RegExp(word+'\\s*ml'));const c=num(new RegExp(word+'\\s*copo'))
+   ml=l?l*1000:m||(c?c*(typeof Tracker!=='undefined'?Tracker.cup():250):null)}
+  if(!ml)ml=state.profile?.health?.goal||2000
+  return {kind:'water',goal:ml}
+ }
+ if(/dorm|sono/.test(n)){const h=(unit==='h'&&t)||num(new RegExp(word+'\\s*(?:h\\b|hora)'))||8;return {kind:'sleep',goal:h}}
+ if(/caminh|corr|exercic|trein|pedal|nad|alongar|yoga|academia|movimento/.test(n)){const m=(unit==='min'&&t)||(unit==='h'&&t*60)||num(new RegExp(word+'\\s*min'))||(num(new RegExp(word+'\\s*(?:h\\b|hora)'))||0)*60;return m?{kind:'move',goal:m}:null}
+ return null
+}
+function habitProgress(x,d){const l=habitLink(x);if(!l)return null;const e=state.diary?.[d]||{},v=l.kind==='water'?e.water||0:l.kind==='sleep'?e.sleep||0:e.move||0;return {...l,value:v,met:v>=l.goal}}
+function syncHabits(){
+ const today=day()
+ for(const x of state.habits||[]){
+  if(!habitLink(x))continue
+  for(let k=0;k<7;k++){const d=shift(today,-k),p=habitProgress(x,d);if(!p)continue
+   x.auto??=[];const has=x.days.includes(d),auto=x.auto.includes(d)
+   if(p.met&&!has){x.days.push(d);x.auto.push(d)}
+   else if(!p.met&&has&&auto){x.days=x.days.filter(s=>s!==d);x.auto=x.auto.filter(s=>s!==d)}
+  }
+  if(x.auto?.length>30)x.auto=x.auto.slice(-30)
+ }
+}
+function progressLabel(p){if(!p)return '';return p.kind==='water'?(p.value/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})+' de '+(p.goal/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})+' L':p.kind==='sleep'?(typeof Tracker!=='undefined'&&p.value?Tracker.dur(p.value):'0 h')+' de '+p.goal+' h':p.value+' de '+p.goal+' min'}
 function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.freq.length===5&&!x.freq.includes(0)&&!x.freq.includes(6)?'Seg a sex':x.freq.slice().sort().map(i=>WEEKN[i]).join(', ')
  return [f,x.time,x.target?localNum(x.target)+' '+(x.unit==='vezes'&&x.target===1?'vez':UNITS[x.unit]||x.unit||''):''].filter(Boolean).join(' · ')}
 // As 3 áreas mais abertas (no começo: Finanças, Saúde e Estudos).
@@ -142,7 +175,7 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+rowExtras(x,h,id)
+ return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+(x.auto?.includes(date)?' · marcado pelo registro':'')+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+rowExtras(x,h,id)
  }).join('')
 }
 function agenda(short){if(short&&!tasks().length&&!state.habits.length)return '';return '<div class="panels"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+'</section><section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
