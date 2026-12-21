@@ -6,7 +6,10 @@ function Group(kind,cfg){
  const rpc=(name,body={})=>call('/rest/v1/rpc/'+name,{body:{...body,p_kind:kind}})
  const P=()=>g.payload??={}
  const list=k=>P()[k]??=[]
- const person=id=>g?.members.find(m=>m.id===id)
+ // Crianças sem celular (só no Family): aparecem nas tarefas, no rodízio e nos pontos; quem marca são os adultos.
+ const kids=()=>kind==='family'?(g?.payload?.kids||[]):[]
+ const everyoneHome=()=>[...(g?.members||[]),...kids().map(k=>({...k,kid:true}))]
+ const person=id=>g?.members.find(m=>m.id===id)||kids().find(k=>k.id===id)
  const first=n=>esc(String(n||'').split(' ')[0])
  const who=id=>id===g?.me?'Você':first(person(id)?.name||'Alguém')
  const dot=id=>'<i class="tdot" style="background:'+COLORS[(person(id)?.color||0)%8]+'"></i>'
@@ -127,13 +130,14 @@ function Group(kind,cfg){
  function people(){
   const canInvite=kind==='family'||g.owner
   return '<div class="teamhead"><span>'+g.members.length+(g.members.length>1?' pessoas':' pessoa')+'</span>'+(canInvite?btn('grp-invite',kind,icon('plus',16)+'Convidar','soft'):'')+'</div>'+
-   g.members.map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:kind==='business'&&m.role==='manager'?' · gestor':'')+(m.kid?' · sem celular':'')+'</small></div>'+
+   everyoneHome().map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:kind==='business'&&m.role==='manager'?' · gestor':'')+(m.kid?' · sem celular':'')+'</small></div>'+
     (kind==='business'&&g.owner&&m.id!==g.me&&m.role!=='owner'?btn('grp-role',kind+':'+m.id+'|'+(m.role==='manager'?'member':'manager'),m.role==='manager'?'Tirar gestor':'Tornar gestor','chip'):'')+
-    (g.owner&&m.id!==g.me&&!m.kid?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
+    (m.kid?btn('grp-kiddel',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+(g.owner&&m.id!==g.me&&!m.kid?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
    (kind==='business'?'<div class="permbox"><b>Números da empresa</b><small>Caixa, produtos, meta e contas a receber. '+(g.payload?.perms?.money==='all'?'Toda a equipe vê.':'Só você e os gestores veem.')+'</small>'+((g.owner||g.role==='manager')?btn('grp-perm',kind+':'+(g.payload?.perms?.money==='all'?'managers':'all'),g.payload?.perms?.money==='all'?'Deixar só com gestores':'Liberar para a equipe','chip'):'')+'</div>':'')+
+   (kind==='family'?btn('grp-kid',kind,icon('plus',16)+'Adicionar criança sem celular','wide soft'):'')+
    (g.owner?btn('grp-rename',kind,'Mudar o nome','wide link'):'')+btn('grp-leave',kind,'Sair '+(kind==='family'?'da Family':'da empresa'),'danger wide')
  }
- const memberSelect=(name,sel,label='Quem')=>'<label>'+label+'<select name="'+name+'">'+g.members.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+(m.id===g.me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
+ const memberSelect=(name,sel,label='Quem')=>'<label>'+label+'<select name="'+name+'">'+everyoneHome().map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+(m.id===g.me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
  const memberChecks=(name,sel)=>'<fieldset class="weekpick"><legend>Quem participa</legend><div class="mchecks">'+g.members.map(m=>'<label class="mcheck"><input type="checkbox" name="'+name+'_'+m.id+'"'+(!sel||sel.includes(m.id)?' checked':'')+'><span style="--pc:'+COLORS[m.color%8]+'">'+(m.id===g.me?'Você':first(m.name))+'</span></label>').join('')+'</div></fieldset>'
  const picked=(d,name)=>g.members.filter(m=>d[name+'_'+m.id]).map(m=>m.id)
  // Formulário por cima da página; ao salvar, volta para a aba.
@@ -182,7 +186,7 @@ function Group(kind,cfg){
   const L=actList().slice(0,3),n=unread()
   return widget('activity',6,'Atividade'+(n?' · '+n+(n>1?' novas':' nova'):''),L.length?L.map(actRow).join(''):'<span class="hint">O que cada pessoa faz aparece aqui.</span>','',true)
  }
- const api={actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ const api={kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
@@ -199,6 +203,8 @@ function Group(kind,cfg){
      try{g=await rpc('org_join',{p_code:d.code,p_display:d.display});loaded=Date.now();dlg.close();tab=cfg.home?'home':cfg.tabs[0][0];redraw();note('Boas-vindas, '+esc(g.name)+'!')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Código inválido ou vencido.',null,'error')}});break
    case 'grp-role':{const [id,role]=v.split('|');try{await rpc('org_set_role',{p_user:id,p_role:role});await load(true);redraw();note(role==='manager'?who(id)+' agora é gestor':who(id)+' agora é da equipe')}catch{note('Não foi possível mudar agora.',null,'error')}break}
    case 'grp-perm':{await change(p=>{p.perms={...(p.perms||{}),money:v}},v==='all'?'A equipe agora vê os números':'Números só com você e os gestores');await load(true);redraw();break}
+   case 'grp-kid':modal('Criança sem celular','<p>Ela aparece nas tarefas, no rodízio e nos pontos da casa. Quem marca o que ela fez são os adultos, no celular de vocês.</p><form>'+field('Nome','kname','','text','required maxlength="30" placeholder="Ex.: Davi"')+submit('Adicionar')+'</form>',async d=>{const ok=await change(p=>{const L=p.kids??=[];L.push({id:'kid_'+uid(),name:d.kname.trim(),color:(g.members.length+L.length)%8})},d.kname.trim()+' entrou na Family');if(ok&&dlg.open)dlg.close()});break
+   case 'grp-kiddel':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}await change(p=>{p.kids=(p.kids||[]).filter(k=>k.id!==v)},'Perfil removido');break}
    case 'grp-rename':modal('Mudar o nome','<form>'+field('Nome','org',g.name,'text','required maxlength="60"')+submit('Salvar')+'</form>',async d=>{try{await rpc('org_rename',{p_name:d.org});dlg.close();await load(true);redraw();note('Nome salvo')}catch{note('Não foi possível salvar.',null,'error')}});break
    case 'grp-remove':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}try{await rpc('org_remove',{p_user:v});await load(true);redraw();note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}break}
    case 'grp-leave':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent=g.owner&&g.members.length===1?'Toque de novo: tudo daqui será apagado':'Toque de novo para sair';return}try{await rpc('org_leave');g=null;loaded=Date.now();redraw();note('Você saiu')}catch{note('Não foi possível sair agora.',null,'error')}break}

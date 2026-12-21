@@ -140,7 +140,7 @@ with sync_playwright() as p:
     click('[data-act="fam-reward"][data-v="-1"]'); fill(name='Escolher o filme', cost='3')
     t.wait_for_function(A+".list('rewards').length===1")
     rid = ev(A+".list('rewards')[0].id")
-    click(f'[data-act="fam-redeem"][data-v="{rid}"]'); click(f'[data-act="fam-redeem"][data-v="{rid}"]')
+    click(f'[data-act="fam-redeem"][data-v="{rid}"]'); t.wait_for_selector('dialog [name="who"]'); ev("document.querySelector('dialog #inside form').requestSubmit()")
     t.wait_for_function(A+".list('redeemed').length===1")
     # Hoje: divisão justa e recados
     ev("Family.group.api.open('home')")
@@ -271,6 +271,16 @@ with sync_playwright() as p:
         t.locator('dialog [data-act="gact-ok"]').first.dispatch_event('click'); t.wait_for_timeout(400)
     t.wait_for_function("Family.group.api.list('shop').some(x=>x.name==='pão') && Family.group.api.list('tasks').some(x=>x.name==='Levar o lixo'&&x.owner==='outra'&&x.date===shift(day(),1))")
     close(); ev("go(4)"); t.wait_for_selector('#grp-family')
+    # Criança sem celular: entra no rodízio e ganha os pontos quando um adulto marca
+    ev("Family.group.api.open('people')"); click('[data-act="grp-kid"]'); fill(kname='Davi')
+    t.wait_for_function("(Family.group.api.P().kids||[]).some(k=>k.name==='Davi')")
+    kid = ev("Family.group.api.P().kids[0].id")
+    ev("Family.group.api.open('house')"); click('[data-act="fam-task"][data-v="-1"]'); fill(name='Guardar os brinquedos', owner=kid, effort='2')
+    t.wait_for_function("Family.group.api.list('tasks').some(x=>x.name==='Guardar os brinquedos')")
+    tid = ev("Family.group.api.list('tasks').find(x=>x.name==='Guardar os brinquedos').id")
+    click(f'[data-act="fam-done"][data-v="{tid}"]')
+    t.wait_for_function(f"Family.group.api.list('tasks').find(x=>x.id==='{tid}').hist.at(-1)?.[1]==='{kid}'")
+    assert ev("Family.balances(Family.group.api).every(x=>x.from!=='"+kid+"'&&x.to!=='"+kid+"')"), 'criança fora do dinheiro'
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])

@@ -25,7 +25,7 @@ const Shared=(()=>{
  function groupLines(){
   const out=[]
   for(const [to,label] of [['family','Família'],['business','Empresa']]){const gr=G(to),g=gr&&gr.data;if(!g)continue
-   const people=g.members.map(m=>m.id===g.me?'a pessoa ('+m.name.split(' ')[0]+')':m.name.split(' ')[0]).join(', ')
+   const people=(to==='family'?gr.api.everyoneHome():g.members).map(m=>m.id===g.me?'a pessoa ('+m.name.split(' ')[0]+')':m.name.split(' ')[0]).join(', ')
    const goals=to==='family'?(g.payload?.goals||[]).filter(x=>(x.current||0)<x.target).map(x=>x.name).slice(0,8):[]
    out.push(label+' no Unyo ('+(to==='family'?'Family':'Business')+' "'+g.name+'"): pessoas '+people+(goals.length?'; metas: '+goals.join(', '):''))}
   return out
@@ -33,7 +33,8 @@ const Shared=(()=>{
  const agentFor=x=>({compra:6,tarefa:x.to==='business'?2:6,guardar:1,gasto:1,recado:6,agenda:5})[x.kind]??6
  // Quem é a pessoa pelo nome falado ("Yasmin", "eu", "mim").
  function person(g,name){const n=String(name||'').toLowerCase().trim();if(!n||/^(eu|mim|me|comigo|você|voce)$/.test(n))return g.me
-  const m=g.members.find(x=>x.name.toLowerCase()===n)||g.members.find(x=>x.name.toLowerCase().split(' ')[0]===n.split(' ')[0]);return m?.id||null}
+  const L=g.kind==='family'&&typeof Family!=='undefined'?Family.group.api.everyoneHome():g.members
+  const m=L.find(x=>x.name.toLowerCase()===n)||L.find(x=>x.name.toLowerCase().split(' ')[0]===n.split(' ')[0]);return m?.id||null}
  function goalOf(g,name){const n=String(name||'').toLowerCase();return (g.payload?.goals||[]).find(x=>x.name.toLowerCase()===n)||(g.payload?.goals||[]).find(x=>n&&(x.name.toLowerCase().includes(n)||n.includes(x.name.toLowerCase())))}
  const dateOf=x=>x.date||(x.when!=null?shift(day(),x.when):'')
  function describe(x){
