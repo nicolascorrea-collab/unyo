@@ -36,6 +36,27 @@ const Team=(()=>{
    (L.length?L.map(p=>{const mg=p.price?(p.price-(p.cost||0))/p.price:0;return '<div class="trow">'+btn('biz-prod',p.id,'<b>'+esc(p.name)+'</b><small>custo '+money(p.cost||0)+' · sobra <span class="'+(mg<.3?'lateTag':'')+'">'+Math.round(mg*100)+'%</span></small>','tmain')+'<em class="tval">'+money(p.price)+'</em></div>'}).join('')
    :'<p class="empty">Cadastre o que você vende com preço e custo. A Zuri usa isso para calcular a margem de cada um.</p>')
  }
+ // ---------- Clientes: quem compra, com o histórico de oportunidades, vendas e o que falta receber ----------
+ const cents_=n=>n?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''
+ function clientInfo(a,c){const n=c.name.toLowerCase(),deals=a.list('deals').filter(d=>d.client===c.id||(!d.client&&d.name.toLowerCase()===n)),rec=a.list('receivables').filter(r=>r.client===c.id&&!r.paid)
+  return {deals,won:deals.filter(d=>d.stage===3).reduce((s,d)=>s+(d.amount||0),0),open:rec.reduce((s,r)=>s+r.amount,0),late:rec.filter(r=>r.due<today()).length}}
+ function clients(a){
+  const L=a.list('clients').slice().sort((x,y)=>x.name.localeCompare(y.name))
+  return head(L.length+(L.length===1?' cliente':' clientes'),btn('biz-client',-1,icon('plus',16)+'Cliente','soft'))+
+   (L.length?L.map(c=>{const i=clientInfo(a,c),can=a.g().canMoney!==false;return '<div class="trow">'+btn('biz-client',c.id,'<b>'+esc(c.name)+'</b><small>'+[i.deals.length?i.deals.length+(i.deals.length>1?' oportunidades':' oportunidade'):'',can&&i.won?money(i.won)+' em vendas':'',can&&i.open?'<span class="'+(i.late?'lateTag':'')+'">'+money(i.open)+' a receber</span>':'',c.phone?esc(c.phone):''].filter(Boolean).join(' · ')||'Sem histórico ainda'+'</small>','tmain')+(c.phone?'<a class="chip" href="https://wa.me/'+c.phone.replace(/\D/g,'').replace(/^(?!55)/,'55')+'" target="_blank" rel="noopener">WhatsApp</a>':'')+'</div>'}).join('')
+    :'<p class="empty">Cadastre quem compra de vocês. Cada cliente junta oportunidades, vendas e o que falta receber.</p>')
+ }
+ // ---------- A receber: quem deve à empresa e quando vence ----------
+ function receivables(a){
+  if(a.g().canMoney===false)return '<p class="empty">Os números da empresa ficam com o dono e os gestores.</p>'
+  const L=a.list('receivables'),open=L.filter(r=>!r.paid).sort((x,y)=>x.due.localeCompare(y.due)),paid=L.filter(r=>r.paid).sort((x,y)=>(y.paidAt||'').localeCompare(x.paidAt||'')).slice(0,10)
+  const tot=open.reduce((s,r)=>s+r.amount,0),late=open.filter(r=>r.due<today()),cn=id=>esc(a.list('clients').find(c=>c.id===id)?.name||'')
+  const row=r=>'<div class="trow'+(r.paid?' done':'')+'">'+btn('biz-rec',r.id,'<b>'+esc(r.name)+(r.client?' · '+cn(r.client):'')+'</b><small><span class="'+(!r.paid&&r.due<today()?'lateTag':'')+'">'+(r.paid?'recebido '+fmt(r.paidAt,{day:'numeric',month:'short'}):(r.due<today()?'venceu ':'vence ')+fmt(r.due,{day:'numeric',month:'short'}))+'</span></small>','tmain')+'<em class="tval">'+money(r.amount)+'</em>'+(r.paid?'':btn('biz-recpay',r.id,'Recebi','chip'))+'</div>'
+  return '<div class="grpstats"><div><span>A receber</span><b>'+money(tot)+'</b></div><div><span>Em atraso</span><b class="'+(late.length?'neg':'')+'">'+money(late.reduce((s,r)=>s+r.amount,0))+'</b></div></div>'+
+   head('Em aberto',btn('biz-rec',-1,icon('plus',16)+'Lançar','soft'))+(open.length?open.map(row).join(''):'<p class="empty">Nada a receber. Lance vendas a prazo, parcelas e serviços para cobrar.</p>')+
+   (paid.length?head('Recebidos')+paid.map(row).join(''):'')
+ }
+ const clientSelect=(a,sel)=>a.list('clients').length?'<label>Cliente (opcional)<select name="client"><option value="">—</option>'+a.list('clients').slice().sort((x,y)=>x.name.localeCompare(y.name)).map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>':''
  function forms(e){
   const b=e.target.closest('[data-act^="biz-"]');if(!b||!G?.data)return
   const a=G.api,g=a.g(),v=b.dataset.v,find=(k,id)=>a.list(k).find(x=>x.id===id)
@@ -57,8 +78,25 @@ const Team=(()=>{
    case 'biz-done':{const t0=find('tasks',v);if(t0&&!t0.done)a.did('concluiu '+t0.name);a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(t){t.done=!t.done;t.doneAt=t.done?today():null}},null).then(ok=>{if(ok&&t0&&!t0.done&&t0.by&&t0.by!==g.me)a.notify([t0.by],'concluiu: '+t0.name,'done')});break}
    case 'biz-deal':{const x=find('deals',v)
     a.form(x?'Oportunidade':'Nova oportunidade',field('Cliente ou negócio','name',x?.name||'','text','required maxlength="60"')+field('Valor (opcional)','amount',x?.amount?(x.amount/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','inputmode="decimal" placeholder="0,00"')+
+     clientSelect(a,x?.client)+(x?.stage===3?'':'<label class="toggle"><input type="checkbox" name="torec" checked> Ao ganhar, lançar o valor em A receber</label>')+
      '<label>Etapa<select name="stage">'+STAGES.map((s,i)=>'<option value="'+i+'"'+((x?.stage??0)===i?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+a.memberSelect('owner',x?.owner||g.me,'Responsável'),
-     d=>{if(!x)a.did('abriu a oportunidade '+d.name.trim());else if(+d.stage===3&&x.stage!==3)a.did('ganhou '+d.name.trim()+'!');return a.change(p=>{const L=p.deals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:amountOf(d.amount),stage:+d.stage,owner:d.owner};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me,created:today()})},'Funil atualizado')},x?'deals|'+v:null);break}
+     d=>{if(!x)a.did('abriu a oportunidade '+d.name.trim());else if(+d.stage===3&&x.stage!==3)a.did('ganhou '+d.name.trim()+'!');return a.change(p=>{const L=p.deals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:amountOf(d.amount),stage:+d.stage,owner:d.owner,client:d.client||y?.client||null};const won=val.stage===3&&(!y||y.stage!==3);if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me,created:today()})
+      if(won&&d.torec&&val.amount&&a.g().canMoney!==false)(p.receivables??=[]).push({id:a.uid(),name:val.name,amount:val.amount,due:shift(today(),7),client:val.client,paid:false,by:g.me})},'Funil atualizado')},x?'deals|'+v:null);break}
+   case 'biz-client':{const x=find('clients',v)
+    a.form(x?'Cliente':'Novo cliente',field('Nome','name',x?.name||'','text','required maxlength="60"')+'<div class="two">'+field('WhatsApp (opcional)','phone',x?.phone||'','tel','maxlength="20" inputmode="tel" placeholder="(11) 99999-9999"')+field('E-mail (opcional)','email',x?.email||'','email','maxlength="80"')+'</div>'+
+     '<label>Anotações (opcional)<textarea name="notes" maxlength="400" rows="3" placeholder="Ex.: prefere entrega à tarde">'+esc(x?.notes||'')+'</textarea></label>',
+     d=>{if(!x)a.did('cadastrou o cliente '+d.name.trim());return a.change(p=>{const L=p.clients??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),phone:(d.phone||'').trim(),email:(d.email||'').trim(),notes:(d.notes||'').trim()};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,created:today(),by:g.me})},'Cliente salvo')},x?'clients|'+v:null);break}
+   case 'biz-rec':{const x=find('receivables',v)
+    a.form(x?'A receber':'Lançar a receber',field('O que é','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Bolo de aniversário, parcela 1 de 3"')+clientSelect(a,x?.client)+
+     '<div class="two">'+field('Valor','amount',cents_(x?.amount),'text','required inputmode="decimal" placeholder="0,00"')+field('Vence em','due',x?.due||today(),'date','required')+'</div>'+
+     (x?'':field('Parcelas','parts',1,'number','min="1" max="24" inputmode="numeric"')),
+     d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
+      const parts=Math.max(1,Math.min(24,+d.parts||1))
+      return a.change(p=>{const L=p.receivables??=[],y=L.find(q=>q.id===v)
+       if(y)Object.assign(y,{name:d.name.trim(),amount:n,due:d.due,client:d.client||null})
+       else for(let i=0;i<parts;i++){const due=new Date(d.due+'T12:00');due.setMonth(due.getMonth()+i);L.push({id:a.uid(),name:d.name.trim()+(parts>1?' · '+(i+1)+'/'+parts:''),amount:i<parts-1?Math.floor(n/parts):n-Math.floor(n/parts)*(parts-1),due:due.toISOString().slice(0,10),client:d.client||null,paid:false,by:g.me})}},parts>1?parts+' parcelas lançadas':'Lançado em A receber')},x?'receivables|'+v:null);break}
+   case 'biz-recpay':{const x=find('receivables',v);if(!x)break
+    a.change(p=>{const y=(p.receivables||[]).find(q=>q.id===v);if(!y||y.paid)return;y.paid=true;y.paidAt=today();(p.cash??=[]).push({id:a.uid(),name:y.name,amount:y.amount,kind:'sale',date:today(),qty:null,by:g.me,receivable:y.id})},'Recebido: entrou no caixa');break}
    case 'biz-prod':{const x=find('products',v),val=n=>n?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''
     a.form(x?'Produto':'Novo produto ou serviço',field('Nome','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Bolo de pote"')+'<div class="two">'+field('Preço de venda','price',val(x?.price),'text','required inputmode="decimal" placeholder="0,00"')+field('Custo por unidade','cost',val(x?.cost),'text','inputmode="decimal" placeholder="0,00"')+'</div>',
      d=>{const price=amountOf(d.price);if(!price){note('Confira o preço.',null,'error');return false}
@@ -91,6 +129,8 @@ const Team=(()=>{
    (late?tasksCard+numbersCard:numbersCard+tasksCard)+
    (()=>{const {answered,blocks}=teamDay(a),mine=teamDay(a).S[g.me];return a.widget('standup',6,'Hoje na equipe','<strong>'+answered+'<small> de '+g.members.length+'</small></strong><span class="hint">'+(blocks.length?'<span class="lateTag">'+blocks.length+(blocks.length>1?' travas':' trava')+'</span> · ':'')+(mine?'você já respondeu':'conte o que vai fazer hoje')+'</span>',mine?'':btn('biz-sd',0,icon('chat',15)+'Responder','chip'),true)})()+
    a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Cliente','chip'))+
+   (()=>{const o=a.list('receivables').filter(r=>!r.paid),late=o.filter(r=>r.due<d);return a.widget('receivables',1,'A receber','<strong>'+money(o.reduce((s,r)=>s+r.amount,0))+'</strong><span class="hint">'+(late.length?'<span class="lateTag">'+late.length+(late.length>1?' em atraso':' em atraso')+'</span> · ':'')+(o.length?o.length+(o.length>1?' cobranças':' cobrança'):'nada em aberto')+'</span>',btn('biz-rec',-1,icon('plus',15)+'Lançar','chip'))})()+
+   a.widget('clients',5,'Clientes','<strong>'+a.list('clients').length+'</strong><span class="hint">'+(a.list('clients').length?'com histórico de compras':'cadastre quem compra')+'</span>',btn('biz-client',-1,icon('plus',15)+'Cliente','chip'))+
    a.widget('cash',1,'Saídas do mês',n?'<strong>'+money(n.vari+n.fixed+n.other)+'</strong><span class="hint">Entradas de '+money(n.rev)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
    a.widget('products',4,'Produtos','<strong>'+prods.length+'</strong><span class="hint">'+(low?esc(low.name)+' deixa '+Math.round(low.mg*100)+'%':'preço e custo de cada um')+'</span>',btn('biz-prod',-1,icon('plus',15)+'Produto','chip'))+
    a.widget('people',0,'Equipe',g.members.length>1?'<div class="gwload">'+load.slice(0,4).map(x=>'<div><span>'+a.dot(x.id)+a.who(x.id)+'</span><i><u style="width:'+Math.round(x.n*100/maxL)+'%;background:'+a.COLORS[(a.person(x.id)?.color||0)%8]+'"></u></i><b>'+x.n+'</b></div>').join('')+'</div>'+(load.length>4?'<span class="hint">Ver equipe · '+load.length+' pessoas</span>':''):'<span class="hint">Convide quem trabalha com você.</span>','',false)+(a.unread()?'':a.actWidget())))
@@ -110,7 +150,7 @@ const Team=(()=>{
    (Object.keys(Y).length?head('Ontem')+g.members.filter(m=>Y[m.id]).map(m=>card(m,Y)).join(''):'')
  }
  // Quem não vê os números da empresa não vê os widgets de caixa, produtos e Zuri.
- const moneyOnly=(g,html)=>g.canMoney===false?html.split(/(?=<section[^>]*class="gw[ "])/).filter(c=>!/data-area="(cash|products|numbers)"/.test(c)).join(''):html
+ const moneyOnly=(g,html)=>g.canMoney===false?html.split(/(?=<section[^>]*class="gw[ "])/).filter(c=>!/data-area="(cash|products|numbers|receivables)"/.test(c)).join(''):html
  const bar=(p)=>'<div class="gbar"><i style="width:'+Math.round(Math.max(0,Math.min(1,p))*100)+'%"></i></div>'
  function numbers(a){if(a.g().canMoney===false)return '<p class="empty">Os números da empresa ficam com o dono e os gestores.</p>';return typeof Zuri!=='undefined'&&Plans.has('zuri')?Zuri.card(a):Zuri.locked()}
  document.addEventListener('click',forms)
@@ -124,6 +164,8 @@ const Team=(()=>{
    ['tasks','Tarefas',tasks,2,a=>'Tarefas da empresa com responsável e prazo.',btn('biz-task',-1,icon('plus',17)+'Nova tarefa','primary')],
    ['standup','Hoje na equipe',standup,6,a=>junoLine(a),btn('biz-sd',0,icon('chat',17)+'Responder','primary')],
    ['deals','Funil',deals,6,a=>'Clientes e oportunidades, de contato a venda ganha.',btn('biz-deal',-1,icon('plus',17)+'Nova oportunidade','primary')],
+   ['clients','Clientes',clients,5,a=>'Quem compra de vocês, com oportunidades, vendas e o que falta receber.',btn('biz-client',-1,icon('plus',17)+'Novo cliente','primary')],
+   ['receivables','A receber',receivables,1,a=>{const o=a.list('receivables').filter(r=>!r.paid);return o.length?o.length+(o.length>1?' cobranças em aberto':' cobrança em aberto')+'.':'Vendas a prazo, parcelas e serviços para cobrar.'},btn('biz-rec',-1,icon('plus',17)+'Lançar','primary')],
    ['cash','Caixa',cash,1,a=>'Vendas e custos da empresa. É daqui que a Zuri tira os números.',btn('biz-cash',-1,icon('plus',17)+'Lançar','primary')],
    ['products','Produtos',products,4,a=>'Preço e custo de cada produto ou serviço, para saber quanto sobra.',btn('biz-prod',-1,icon('plus',17)+'Novo produto','primary')]]
  })

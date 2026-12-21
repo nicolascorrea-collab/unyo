@@ -73,6 +73,7 @@ const Zuri=(()=>{
   if(isFinite(n.breakeven))out.push('Ponto de equilíbrio do mês: R$'+r(n.breakeven))
   if(o.count||o.fixed)out.push(label(o.m)+': faturamento R$'+r(o.rev)+', '+o.count+' vendas, lucro R$'+r(o.profit))
   if(P.goal)out.push('Meta de faturamento do mês: R$'+r(P.goal))
+  const rec=(P.receivables||[]).filter(x=>!x.paid);if(rec.length)out.push('A receber: R$'+r(rec.reduce((s,x)=>s+x.amount,0))+' em '+rec.length+' cobranças, '+rec.filter(x=>x.due<day()).length+' em atraso')
   for(const p of (P.products||[]).slice(0,10))out.push('Produto '+p.name+': preço R$'+r(p.price)+', custo R$'+r(p.cost||0)+(p.price?', margem '+pct((p.price-(p.cost||0))/p.price):''))
   const d=a.list('deals');if(d.length)out.push('Funil: '+[0,1,2,3,4].map(s=>['contato','proposta','negociação','ganhas','perdidas'][s]+' '+d.filter(x=>x.stage===s).length).join(', '))
   const W=load_(a);if(W.length>1)out.push('Divisão da equipe: '+W.map(p=>(p.name==='Você'?'a pessoa':p.name)+' '+p.open+' tarefas abertas'+(p.late?' ('+p.late+' atrasadas)':'')+', '+p.deals+' clientes').join('; '))

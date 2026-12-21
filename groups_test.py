@@ -361,6 +361,18 @@ with sync_playwright() as p:
     click('[data-act="s-open"]'); t.fill('#searchq', 'orcamento'); t.wait_for_selector('#searchres .srow')
     t.locator('#searchres .srow').first.dispatch_event('click')
     t.wait_for_function("view===5 && !!document.querySelector('#grp-business') && !dlg.open"); t.wait_for_timeout(400)
+    # Clientes e A receber: parcelas, recebido entra no caixa, venda ganha vira cobrança
+    ev("Team.group.api.open('clients')"); click('[data-act="biz-client"][data-v="-1"]'); fill(name='Clara', phone='11999990000')
+    t.wait_for_function("Team.group.api.list('clients').length===1")
+    cid = ev("Team.group.api.list('clients')[0].id")
+    ev("Team.group.api.open('receivables')"); click('[data-act="biz-rec"][data-v="-1"]'); fill(name='Bolo', client=cid, amount='300,00', parts='3')
+    t.wait_for_function("Team.group.api.list('receivables').length===3 && Team.group.api.list('receivables').reduce((s,r)=>s+r.amount,0)===30000")
+    rid = ev("Team.group.api.list('receivables')[0].id"); n0 = ev("Team.group.api.list('cash').length")
+    click(f'[data-act="biz-recpay"][data-v="{rid}"]')
+    t.wait_for_function(f"Team.group.api.list('cash').length==={n0}+1 && Team.group.api.list('receivables').find(r=>r.id==='{rid}').paid")
+    ev("Team.group.api.open('deals')"); click('[data-act="biz-deal"][data-v="-1"]'); fill(name='Festa da Clara', amount='800,00', stage='3', client=cid)
+    t.wait_for_function("Team.group.api.list('receivables').some(r=>r.name==='Festa da Clara'&&r.amount===80000)")
+    ev("Team.group.api.open('clients')"); t.wait_for_function("document.querySelector('.grpsec').textContent.includes('a receber')")
     # Zuri na área Negócios
     if os.getenv('SHOT'): ev("Team.group.api.open('home')"); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True)
     ev('Desk.open(3)'); t.wait_for_selector('.workspace .zcard')
