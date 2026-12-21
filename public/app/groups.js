@@ -2,7 +2,7 @@
 // no grupo fica só o que foi colocado nele. Saúde, finanças pessoais e diário nunca vão para o grupo.
 const COLORS=['#5634b5','#036853','#204eb8','#a13a11','#af225a','#875100','#0b6e7d','#6b4bd6']
 function Group(kind,cfg){
- let g=null,loaded=0,loading=null,tab=cfg.home?'home':cfg.tabs[0][0]
+ let g=null,tried=0,loaded=0,loading=null,tab=cfg.home?'home':cfg.tabs[0][0]
  const rpc=(name,body={})=>call('/rest/v1/rpc/'+name,{body:{...body,p_kind:kind}})
  const P=()=>g.payload??={}
  const list=k=>P()[k]??=[]
@@ -46,8 +46,10 @@ function Group(kind,cfg){
  function cover(html){
   return '<div class="groupCover '+kind+'">'+html.replace(/<div class="planfaces">.*?<\/div>/,'').replace('<h1>',art()+'<h1>')+'</div>'
  }
+ const redraw_=()=>{if(typeof view!=='undefined'&&view===(kind==='family'?4:5))render(false)}
  function page(){
-  if(!Plans.has(cfg.feature))return cover(Plans.showcase(cfg.feature,cfg.pitch))
+  // Sem plano próprio: confere se a pessoa já está num grupo de alguém que assina (o grupo libera).
+  if(!Plans.has(cfg.feature)){if(user&&g===null&&Date.now()-tried>60000){tried=Date.now();load().then(d=>{if(d&&Plans.has(cfg.feature))redraw_()}).catch(()=>{})}return cover(Plans.showcase(cfg.feature,cfg.pitch))}
   if(!user)return cover('<section class="showcase"><h1>'+cfg.pitch.title+'</h1><p>Entre na sua conta para usar.</p>'+btn('access','login','Entrar','primary wide')+'</section>')
   if(g===null||Date.now()-loaded>20000)load().then(redraw).catch(e=>{const h=host();if(h)h.innerHTML='<p class="empty">'+(e===403?'Ative sua conta com o convite.':'Não foi possível carregar agora. Confira a conexão.')+'</p>'})
   return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty">Carregando…</p>':body())+'</div>'
@@ -89,8 +91,10 @@ function Group(kind,cfg){
  function people(){
   const canInvite=kind==='family'||g.owner
   return '<div class="teamhead"><span>'+g.members.length+(g.members.length>1?' pessoas':' pessoa')+'</span>'+(canInvite?btn('grp-invite',kind,icon('plus',16)+'Convidar','soft'):'')+'</div>'+
-   g.members.map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:'')+'</small></div>'+
-    (g.owner&&m.id!==g.me?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
+   g.members.map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:kind==='business'&&m.role==='manager'?' · gestor':'')+(m.kid?' · sem celular':'')+'</small></div>'+
+    (kind==='business'&&g.owner&&m.id!==g.me&&m.role!=='owner'?btn('grp-role',kind+':'+m.id+'|'+(m.role==='manager'?'member':'manager'),m.role==='manager'?'Tirar gestor':'Tornar gestor','chip'):'')+
+    (g.owner&&m.id!==g.me&&!m.kid?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
+   (kind==='business'?'<div class="permbox"><b>Números da empresa</b><small>Caixa, produtos, meta e contas a receber. '+(g.payload?.perms?.money==='all'?'Toda a equipe vê.':'Só você e os gestores veem.')+'</small>'+((g.owner||g.role==='manager')?btn('grp-perm',kind+':'+(g.payload?.perms?.money==='all'?'managers':'all'),g.payload?.perms?.money==='all'?'Deixar só com gestores':'Liberar para a equipe','chip'):'')+'</div>':'')+
    (g.owner?btn('grp-rename',kind,'Mudar o nome','wide link'):'')+btn('grp-leave',kind,'Sair '+(kind==='family'?'da Family':'da empresa'),'danger wide')
  }
  const memberSelect=(name,sel,label='Quem')=>'<label>'+label+'<select name="'+name+'">'+g.members.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+(m.id===g.me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
@@ -143,6 +147,8 @@ function Group(kind,cfg){
      try{g=await rpc('org_create',{p_name:d.org,p_display:d.display});loaded=Date.now();dlg.close();tab='people';redraw();note('Pronto! Agora convide as pessoas.')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Não foi possível criar agora.',null,'error')}});break
    case 'grp-join':modal('Entrar com convite','<form>'+field('Código de convite','code','','text','required autocapitalize="characters" autocomplete="off" maxlength="12"')+field('Como te chamam','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Entrar')+'</form>',async d=>{
      try{g=await rpc('org_join',{p_code:d.code,p_display:d.display});loaded=Date.now();dlg.close();tab=cfg.home?'home':cfg.tabs[0][0];redraw();note('Boas-vindas, '+esc(g.name)+'!')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Código inválido ou vencido.',null,'error')}});break
+   case 'grp-role':{const [id,role]=v.split('|');try{await rpc('org_set_role',{p_user:id,p_role:role});await load(true);redraw();note(role==='manager'?who(id)+' agora é gestor':who(id)+' agora é da equipe')}catch{note('Não foi possível mudar agora.',null,'error')}break}
+   case 'grp-perm':{await change(p=>{p.perms={...(p.perms||{}),money:v}},v==='all'?'A equipe agora vê os números':'Números só com você e os gestores');await load(true);redraw();break}
    case 'grp-rename':modal('Mudar o nome','<form>'+field('Nome','org',g.name,'text','required maxlength="60"')+submit('Salvar')+'</form>',async d=>{try{await rpc('org_rename',{p_name:d.org});dlg.close();await load(true);redraw();note('Nome salvo')}catch{note('Não foi possível salvar.',null,'error')}});break
    case 'grp-remove':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}try{await rpc('org_remove',{p_user:v});await load(true);redraw();note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}break}
    case 'grp-leave':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent=g.owner&&g.members.length===1?'Toque de novo: tudo daqui será apagado':'Toque de novo para sair';return}try{await rpc('org_leave');g=null;loaded=Date.now();redraw();note('Você saiu')}catch{note('Não foi possível sair agora.',null,'error')}break}

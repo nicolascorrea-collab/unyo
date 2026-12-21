@@ -1,0 +1,6 @@
+-- Aplicado em 21/12/2026 pelo Claude (migração "groups_plan_and_roles").
+-- org_plan(o): melhor plano entre as pessoas do grupo; org_load devolve 'plan', 'role' e 'canMoney'.
+-- Uma assinatura libera o grupo: quem está numa Family/Business de quem assina usa sem plano próprio.
+-- Business: papéis dono, gestor (manager) e equipe (member); org_set_role(p_user, p_role) só o dono.
+-- payload.perms.money = 'all' libera os números para a equipe; senão só dono e gestores.
+-- Para quem não vê: org_load tira cash, products, goal e receivables; org_save mantém os do servidor e não deixa mudar perms.

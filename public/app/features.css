@@ -416,3 +416,4 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .grpsec .goalsFunds{margin:0}
 .shoplist{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-bottom:4px}
 .shoplist .more{background:none;border:1px dashed color-mix(in srgb,var(--tone) 35%,transparent);color:var(--tone);font-weight:700}
+.permbox{display:grid;gap:4px;justify-items:start;background:var(--pale);border-radius:16px;padding:12px 14px;margin:12px 0}.permbox small{color:var(--sub)}

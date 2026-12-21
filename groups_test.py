@@ -48,7 +48,11 @@ def supabase(route):
     def view():
         o = orgs.get(ME.get(key))
         if not o: return None
-        return {**o, 'me': me['id'], 'owner': o['owner_id'] == me['id']}
+        plan = o.get('plan_override') or (states.get(me['id'], {}).get('payload') or {}).get('plan') or 'free'
+        role = next((m['role'] for m in o['members'] if m['id'] == me['id']), 'member')
+        can = o['kind'] == 'family' or role in ('owner', 'manager') or (o['payload'].get('perms') or {}).get('money') == 'all'
+        pl = o['payload'] if can else {k: v for k, v in o['payload'].items() if k not in ('cash', 'products', 'goal', 'receivables')}
+        return {**o, 'payload': pl, 'me': me['id'], 'owner': o['owner_id'] == me['id'], 'plan': plan, 'role': role, 'canMoney': can}
     if path == '/rest/v1/rpc/org_load':
         return reply(view())
     if path == '/rest/v1/rpc/org_create':
@@ -328,5 +332,16 @@ with sync_playwright() as p:
     ev("Checkout.manage()"); click('[data-act="co-cancel"]'); click('[data-act="co-cancel"]')
     assert ev("!!state.bills.find(b=>b.id==='unyo-plan').stop"), 'conta para ao cancelar'
     print('cancelar OK', flush=True)
+    # Uma assinatura libera o grupo: sem plano próprio, a Family de quem assina continua aberta
+    fam = next(x for x in orgs.values() if x['kind'] == 'family'); fam['plan_override'] = 'premium'
+    ev("state.plan='free';save();Family.group.load(true).then(()=>{go(4)})")
+    t.wait_for_selector('#grp-family'); assert t.locator('.showcase').count() == 0
+    # Equipe sem permissão não vê os números da empresa
+    biz = next(x for x in orgs.values() if x['kind'] == 'business'); biz['plan_override'] = 'business'
+    for m in biz['members']:
+        if m['role'] == 'owner': m['role'] = 'member'
+    ev("Team.group.load(true).then(()=>{go(5)})"); t.wait_for_selector('#grp-business')
+    t.wait_for_function("Team.group.data.canMoney===false && !document.querySelector('[data-area=cash]') && Team.group.api.list('cash').length===0")
+    print('plano do grupo e permissões OK', flush=True)
     assert not errors, errors
     print('ok'); browser.close()

@@ -4,7 +4,9 @@ const Plans=(()=>{
  const LEVEL={free:0,premium:1,business:2}
  const NEED={family:1,report:1,themes:1,aiPlus:1,zuri:2,business:2}
  const current=()=>LEVEL[typeof Checkout!=='undefined'?Checkout.current():'free']??0
- const has=f=>current()>=(NEED[f]??0)
+ // Uma assinatura libera o grupo: quem está numa Family ou num Business de alguém que assina usa sem pagar de novo.
+ const groupLevel=f=>{const G=f==='family'?(typeof Family!=='undefined'&&Family.group.data):(f==='business'||f==='zuri')?(typeof Team!=='undefined'&&Team.group.data):null;return G?LEVEL[G.plan]??0:0}
+ const has=f=>Math.max(current(),groupLevel(f))>=(NEED[f]??0)
  const need=f=>NEED[f]===2?'business':'premium'
  const AI={0:40,1:150,2:300}
  // Vitrine de um recurso pago: o que ele faz e como liberar.

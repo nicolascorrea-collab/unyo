@@ -402,7 +402,7 @@ const Family=(()=>{
   },scope==='family'?'Lançado no dinheiro da família':'Lançado para você e para a família')
  }
  let preloaded=false
- function preload(){if(preloaded||!user||!Plans.has('family'))return;preloaded=true;G.load().then(()=>{if(view===0||view===3)render(false)}).catch(()=>{preloaded=false})}
+ function preload(){if(preloaded||!user)return;preloaded=true;G.load().then(()=>{if(view===0||view===3)render(false)}).catch(()=>{preloaded=false})}
  const scopeField=()=>{preload();return G?.data?'<label>Para quem<select name="scope"><option value="me">Só pra mim</option><option value="family">Pra família</option><option value="both">Pros dois</option></select></label>':''}
  // ---------- Cardápio da semana: o que a família vai comer e os ingredientes direto na lista ----------
  const MEALS=[['lunch','Almoço'],['dinner','Jantar']]
