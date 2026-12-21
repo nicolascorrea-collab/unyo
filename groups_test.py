@@ -9,6 +9,7 @@ from playwright.sync_api import sync_playwright
 URL = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
 users, states, tokens, orgs, invites = {}, {}, {}, {}, {}
 pushes = []
+NET = {'off': False}
 ME = {}
 
 
@@ -22,6 +23,8 @@ def supabase(route):
         route.fulfill(status=status, content_type='application/json', body=json.dumps(data))
 
     path = u.path
+    if NET['off'] and path.startswith('/rest/v1/rpc/org_'):
+        return route.abort()
     if path == '/functions/v1/lembretes':
         pushes.append(body); return reply({'sent': 0})
     if path == '/auth/v1/signup':
@@ -243,6 +246,20 @@ with sync_playwright() as p:
     gid = ev("Family.group.api.list('goals').find(x=>x.name==='Natal').id"); c0 = ev(f"Family.group.api.list('goals').find(x=>x.id==='{gid}').current")
     fill(goal=gid, amount='50,00', src='free')
     t.wait_for_function(f"Family.group.api.list('goals').find(x=>x.id==='{gid}').current==={c0}+5000")
+    # Atividade: o que aconteceu fica registrado
+    assert any('na lista de compras' in x['text'] for x in ev("Family.group.api.P().activity||[]"))
+    ev("Family.group.api.open('activity')"); t.wait_for_selector('.grpsec .actrow')
+    # Sem internet: o recado fica salvo aqui e vai quando a conexão volta
+    NET['off'] = True
+    ev("Family.group.api.open('notes')"); click('[data-act="fam-note"]'); fill(text='Sem sinal aqui')
+    t.wait_for_function("Family.group.api.list('notes').some(x=>x.text==='Sem sinal aqui') && Family.group.api.isOffline()")
+    assert ev("JSON.parse(localStorage.getItem('unyo.grp.family')).pending!=null")
+    NET['off'] = False
+    ev("window.dispatchEvent(new Event('online'))")
+    t.wait_for_function("!Family.group.api.isOffline()")
+    fam = next(x for x in orgs.values() if x['kind'] == 'family')
+    t.wait_for_timeout(300)
+    assert any(n['text'] == 'Sem sinal aqui' for n in fam['payload'].get('notes', [])), 'enviado ao voltar'
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])

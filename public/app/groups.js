@@ -14,12 +14,35 @@ function Group(kind,cfg){
  const family=(m,size=22)=>'<span class="tfamily" style="--pc:'+COLORS[m.color%8]+'">'+[6,0,1,2,3,4,5].map(i=>face(i,size)).join('')+'</span>'
  const host=()=>document.getElementById('grp-'+kind)
  const TONES=['#036853','#204eb8','#a13a11','#6535be','#af225a','#875100','#5634b5']
+ // Sem internet: o grupo fica guardado neste aparelho e as mudanças entram numa fila que vai quando a conexão volta.
+ const CK='unyo.grp.'+kind
+ const cacheGet=()=>{try{return JSON.parse(localStorage.getItem(CK)||'null')}catch{return null}}
+ const cacheSet=x=>{try{localStorage.setItem(CK,JSON.stringify(x))}catch{}}
+ let queue=[],offline=false
+ const isNet=e=>typeof e!=='number'
  async function load(force){
   if(!user)return null
   if(!force&&g!==null&&Date.now()-loaded<20000)return g
-  loading??=rpc('org_load').then(r=>{g=r;loaded=Date.now();return g}).finally(()=>{loading=null})
+  loading??=rpc('org_load').then(async r=>{g=r;loaded=Date.now();offline=false;const c=cacheGet()
+    if(g&&queue.length){await flush()}
+    else if(g&&c?.pending&&c.me===g.me){if(c.pending.base===g.rev){try{g.rev=await rpc('org_save',{p_rev:g.rev,p_payload:c.pending.payload});g.payload=c.pending.payload;note('Mudanças feitas sem internet enviadas.')}catch{}}else note('Algumas mudanças feitas sem internet não puderam ser enviadas: o grupo mudou nesse meio tempo.',null,'error')}
+    cacheSet(g?{g,me:g.me,at:Date.now()}:null);return g})
+   .catch(e=>{if(isNet(e)){const c=cacheGet();if(c?.g&&(!g||g.id===c.g.id)){g=c.g;offline=true;return g}}throw e}).finally(()=>{loading=null})
   return loading
  }
+ // Reenvia a fila: pega a versão mais nova do grupo, refaz as mudanças na ordem e grava uma vez.
+ async function flush(){
+  if(!queue.length||!g)return
+  const fns=queue.slice()
+  for(let k=0;k<3;k++){
+   try{const r=await rpc('org_load');if(!r)return;g=r;for(const fn of fns)fn(P());g.rev=await rpc('org_save',{p_rev:g.rev,p_payload:g.payload});queue=queue.slice(fns.length);offline=false;cacheSet({g,me:g.me,at:Date.now()});note('Mudanças feitas sem internet enviadas.');redraw();return}
+   catch(e){if(isNet(e)){offline=true;return}if(e!==409)break}
+  }
+ }
+ window.addEventListener('online',()=>{if(queue.length||cacheGet()?.pending)load(true).then(redraw).catch(()=>{})})
+ // Registro do que acontece no grupo (aparece em "Atividade"). Quem chama api.did(texto) antes de change().
+ let nextAct=null
+ const did=t=>{nextAct=t}
  function redraw(){
   const h=host()
   // Fora da página do grupo, atualiza o seu dia (as tarefas do grupo aparecem no Início e na Rotina).
@@ -30,13 +53,26 @@ function Group(kind,cfg){
  }
  // Salvar com segurança: pega a versão mais nova, aplica a mudança e grava; se outra pessoa salvou no meio, tenta de novo.
  async function change(fn,msg){
+  const act=nextAct;nextAct=null
+  const run=p=>{fn(p);if(act){const L=p.activity??=[];L.push({id:uid(),by:g.me,text:act,at:new Date().toISOString()});p.activity=L.slice(-80)}}
   for(let k=0;k<3;k++){
-   await load(true);if(!g)return
-   fn(P())
-   try{g.rev=await rpc('org_save',{p_rev:g.rev,p_payload:g.payload});if(msg)note(msg);redraw();return true}
-   catch(e){if(e!==409)break}
+   try{await load(true)}catch(e){if(!isNet(e))break}
+   if(!g)return
+   if(offline)return keepOffline(run,msg)
+   run(P())
+   try{g.rev=await rpc('org_save',{p_rev:g.rev,p_payload:g.payload});cacheSet({g,me:g.me,at:Date.now()});if(msg)note(msg);redraw();return true}
+   catch(e){if(isNet(e))return keepOffline(null,msg,run);if(e!==409)break}
   }
   note('Não foi possível salvar. Confira a conexão.',null,'error');redraw()
+ }
+ // Sem conexão: aplica aqui, guarda na fila e no aparelho (para sobreviver a fechar o app).
+ function keepOffline(run,msg,applied){
+  offline=true
+  if(run)run(P())
+  queue.push(run||applied)
+  const c=cacheGet()||{}
+  cacheSet({g,me:g.me,at:Date.now(),pending:{base:c.pending?.base??g.rev,payload:g.payload}})
+  note((msg?msg+'. ':'')+'Sem internet: fica salvo aqui e vai quando a conexão voltar.');redraw();return true
  }
  function art(){
   const family=kind==='family'
@@ -59,8 +95,8 @@ function Group(kind,cfg){
   if(!g)return cover(start())
   const wall='<div class="teamwall">'+icon('team',16)+'<span>'+cfg.wall+'</span></div>'
   if(tab==='home'&&cfg.home)return cfg.home(api)+wall
-  const t=cfg.tabs.find(x=>x[0]===tab)||['people','Pessoas',null,kind==='family'?6:0,()=>g.members.length+(g.members.length>1?' pessoas, cada uma com a própria equipe de assistentes.':' pessoa por enquanto. Convide quem faz parte.'),(kind==='family'||g.owner)?btn('grp-invite',kind,icon('plus',17)+'Convidar','primary'):'']
-  const ag=t[3]??6,html=tab==='people'?people():t[2](api)
+  const t=cfg.tabs.find(x=>x[0]===tab)||(tab==='activity'?['activity','Atividade',null,6,()=>'O que cada pessoa fez em '+esc(g.name)+'.','']:null)||['people','Pessoas',null,kind==='family'?6:0,()=>g.members.length+(g.members.length>1?' pessoas, cada uma com a própria equipe de assistentes.':' pessoa por enquanto. Convide quem faz parte.'),(kind==='family'||g.owner)?btn('grp-invite',kind,icon('plus',17)+'Convidar','primary'):'']
+  const ag=t[3]??6,html=tab==='people'?people():tab==='activity'?activity():t[2](api)
   // Mesmo padrão das áreas: topo na cor do assistente e o conteúdo em cartões; cada título abre um cartão novo.
   const cards=('<section class="workPanel">'+html.replace(/<div class="teamhead"><span>(.*?)<\/span>(.*?)<\/div>/g,'</section><section class="workPanel"><div class="workTitle"><h2>$1</h2>$2</div>')+'</section>').replace(/<section class="workPanel"><\/section>/g,'')
   // O botão principal fica no topo; o mesmo botão não se repete no título do cartão.
@@ -80,7 +116,7 @@ function Group(kind,cfg){
  const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
  // Cada widget leva a cor do assistente que cuida daquilo, como os cartões do Início.
- const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team',standup:'chat',menu:'heart'}
+ const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team',standup:'chat',menu:'heart',activity:'bell'}
  const widget=(t,ag,title,body,foot='',wide=false)=>'<section data-area="'+t+'" class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
   btn('grp-tab',kind+':'+t,'<span class="gwt">'+icon(WICON[t]||'spark',16)+title+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){
@@ -132,7 +168,21 @@ function Group(kind,cfg){
   const close=()=>{if(run.length%2)L[run.at(-1)]=L[run.at(-1)].replace(/class="gw/,'class="gw wide');run=[]}
   L.forEach((c,k)=>{if(wide(c))close();else run.push(k)});close()
   return '<div class="gwgrid">'+L.join('')+'</div>'}
- const api={grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ // Atividade: o que cada pessoa fez no grupo, do mais novo para o mais antigo.
+ const actList=()=>(g?.payload?.activity||[]).slice().reverse()
+ const unread=()=>{const s=state.seenAct?.[kind]||'';return actList().filter(x=>x.by!==g.me&&x.at>s).length}
+ const ago_=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'agora':m<60?'há '+m+' min':m<1440?'há '+Math.round(m/60)+' h':fmt(iso.slice(0,10),{day:'numeric',month:'short'})}
+ const actRow=x=>'<div class="actrow">'+dot(x.by)+'<p><b>'+who(x.by)+'</b> '+esc(x.text)+'<small>'+ago_(x.at)+'</small></p></div>'
+ function activity(){
+  const L=actList();(state.seenAct??={})[kind]=L[0]?.at||'';save()
+  if(!L.length)return '<p class="empty">Quando alguém criar, concluir ou mudar algo, aparece aqui.</p>'
+  let last='';return L.map(x=>{const d=x.at.slice(0,10),h=d!==last?'<h3 class="famsub">'+(d===day()?'Hoje':d===shift(day(),-1)?'Ontem':fmt(d,{weekday:'long',day:'numeric',month:'short'}))+'</h3>':'';last=d;return h+actRow(x)}).join('')
+ }
+ function actWidget(){
+  const L=actList().slice(0,3),n=unread()
+  return widget('activity',6,'Atividade'+(n?' · '+n+(n>1?' novas':' nova'):''),L.length?L.map(actRow).join(''):'<span class="hint">O que cada pessoa faz aparece aqui.</span>','',true)
+ }
+ const api={actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')

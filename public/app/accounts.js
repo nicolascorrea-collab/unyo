@@ -160,7 +160,7 @@ function newPassword(){
 }
 async function signOut(){
  if(pending)return syncNow()
- try{await call('/auth/v1/logout').catch(e=>{if(e!==401)throw e});keep(null);Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
+ try{await call('/auth/v1/logout').catch(e=>{if(e!==401)throw e});keep(null);try{for(const k of Object.keys(localStorage))if(k.startsWith('unyo.grp.'))localStorage.removeItem(k)}catch{};Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
 }
 async function boot(){
  if(session){
@@ -191,7 +191,7 @@ function deleteAccount(){
   const button=$('#inside form button'),error=$('#authError')
   if(d.confirm.trim().toUpperCase()!=='EXCLUIR'){error.textContent='Digite EXCLUIR para confirmar.';return}
   busy(button,true);error.textContent=''
-  try{if(typeof Files!=='undefined')await Files.wipe();await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key)}catch{};Desk.leave();location.reload()}
+  try{if(typeof Files!=='undefined')await Files.wipe();await call('/rest/v1/rpc/delete_my_account',{body:{}});pending=false;keep(null);try{localStorage.removeItem(key);for(const k of Object.keys(localStorage))if(k.startsWith('unyo.grp.'))localStorage.removeItem(k)}catch{};Desk.leave();location.reload()}
   catch{busy(button,false);error.textContent='Não foi possível excluir agora. Tente de novo.'}
  })
 }

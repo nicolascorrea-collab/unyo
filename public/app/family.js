@@ -102,7 +102,7 @@ const Family=(()=>{
   const dashboard=[
    [billAlert?0:5,moneyCard],[mine.some(t=>t.date<d)?1:4,houseCard],
    [ev?.at===d?2:9,agendaCard],[note_?.pin?3:10,notesCard],
-   [6,shopCard],[7,menuCard],[7,habitsCard],[8,goalsCard],[11,fairCard]
+   [6,shopCard],[7,menuCard],[7,habitsCard],[8,goalsCard],[a.unread()?2.5:10.5,a.actWidget()],[11,fairCard]
   ].sort(([a],[b])=>a-b).map(([,card])=>card)
   return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
    a.crew([[6,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[2,'goals','Metas']])+
@@ -245,8 +245,9 @@ const Family=(()=>{
      '<div class="two">'+sel('Cômodo','room',ROOMS,t?.room||'Limpeza')+sel('Esforço','effort',EFFORT,t?.effort||1)+'</div>'+
      '<div class="two">'+field('Quando','date',t?.date??today(),'date')+sel('Repetir','repeat',[['','Não repete'],['day','Todo dia'],['week','Toda semana'],['month','Todo mês']],t?.repeat||'')+'</div>'+
      a.memberSelect('owner',t?.owner||me,'Quem faz')+'<label class="toggle"><input type="checkbox" name="rot"'+(t?.rotate?.length>1?' checked':'')+'> Rodízio: ao terminar, passa a vez para a próxima pessoa</label>',
-     async d=>{const ok=await a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),room:d.room,effort:+d.effort||1,date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:me,hist:[]})},t?'Tarefa salva':'Tarefa criada');if(ok&&d.owner!==me&&(!t||t.owner!==d.owner))a.notify([d.owner],'te passou uma tarefa da casa: '+d.name.trim(),'task');return ok},t?'tasks|'+v:null);break}
+     async d=>{if(!t)a.did('criou a tarefa '+d.name.trim()+(d.owner!==me?' para '+a.who(d.owner):''));else if(t.owner!==d.owner)a.did('passou '+d.name.trim()+' para '+(d.owner===me?'si':a.who(d.owner)));const ok=await a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),room:d.room,effort:+d.effort||1,date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:me,hist:[]})},t?'Tarefa salva':'Tarefa criada');if(ok&&d.owner!==me&&(!t||t.owner!==d.owner))a.notify([d.owner],'te passou uma tarefa da casa: '+d.name.trim(),'task');return ok},t?'tasks|'+v:null);break}
    case 'fam-done':{let msg=null,turn=null
+    {const t0=find('tasks',v);if(t0&&!t0.done)a.did('fez '+t0.name)}
     await a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(!t)return
      if(t.done){t.done=false;return}
      const pts=t.effort||1;t.hist=[...(t.hist||[]),[today(),me,pts]].filter(h=>h[0]>=shift(today(),-90));t.last={by:me,at:today()};msg='+'+pts+(pts>1?' pontos':' ponto')
@@ -264,7 +265,7 @@ const Family=(()=>{
    case 'fam-redeem':{const r=find('rewards',v);if(!r)break
     if(wallet(a,me)<r.cost){note('Faltam '+(r.cost-wallet(a,me))+' pontos para '+r.name+'.');break}
     if(!two(b,'Trocar '+r.cost+' pts?'))break
-    await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
+    a.did('trocou pontos por '+r.name);await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
     if(typeof celebrate==='function')celebrate();break}
    case 'fam-ask':chatIn('family',+v);break
    case 'fam-meal':{const [d,k]=v.split('|'),x=(a.P().menu||{})[d]?.[k],dishes=a.P().dishes||{}
@@ -272,14 +273,14 @@ const Family=(()=>{
      '<label>Ingredientes (separados por vírgula)<textarea name="ing" maxlength="400" rows="2" placeholder="Ex.: massa, carne moída, queijo, molho">'+esc((x?.ing||[]).join(', '))+'</textarea></label>'+
      '<label class="toggle"><input type="checkbox" name="toshop" checked> Colocar na lista o que faltar</label>'+(x?btn('fam-mealdel',v,'Tirar do cardápio','link'):''),
      async q=>{const name=q.name.trim(),ing=splitIng(q.ing).length?splitIng(q.ing):(dishes[name]||[])
-      const ok=await a.change(p=>{((p.menu??={})[d]??={})[k]={name,ing};const D=p.dishes??={};D[name]=ing;const ks=Object.keys(D);if(ks.length>40)delete D[ks[0]]
+      a.did('pôs '+name+' no cardápio de '+fmt(d,{weekday:'long'}));const ok=await a.change(p=>{((p.menu??={})[d]??={})[k]={name,ing};const D=p.dishes??={};D[name]=ing;const ks=Object.keys(D);if(ks.length>40)delete D[ks[0]]
        for(const day_ of Object.keys(p.menu))if(day_<shift(today(),-21))delete p.menu[day_]},'Cardápio salvo')
       if(ok&&q.toshop){const L=menuIngredients(a,[d]);if(L.length)await addItem(a,L)}return ok});
     setTimeout(()=>{const n=document.querySelector('dialog [name=name]'),t=document.querySelector('dialog [name=ing]');if(n&&t)n.addEventListener('change',()=>{if(!t.value.trim()&&dishes[n.value.trim()])t.value=dishes[n.value.trim()].join(', ')})});break}
    case 'fam-mealdel':{const [d,k]=v.split('|');if(dlg.open)dlg.close();a.change(p=>{if(p.menu?.[d])delete p.menu[d][k]},'Tirado do cardápio');break}
    case 'fam-menushop':{const L=menuIngredients(a,[...Array(7)].map((_,i)=>shift(monday(today()),i)));addItem(a,L);note(L.length+(L.length>1?' ingredientes foram':' ingrediente foi')+' para a lista');break}
    case 'fam-menuprev':{const s=monday(today());a.change(p=>{const M=p.menu??={};for(let i=0;i<7;i++){const from=M[shift(s,i-7)];if(from&&!M[shift(s,i)])M[shift(s,i)]=JSON.parse(JSON.stringify(from))}},'Semana anterior repetida onde estava vazio');break}
-   case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),async d=>{const ok=await a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado');if(ok)a.notify(a.everyone(),'deixou um recado na Family.','note');return ok});break
+   case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),async d=>{a.did('deixou um recado: '+d.text.trim().slice(0,60));const ok=await a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado');if(ok)a.notify(a.everyone(),'deixou um recado na Family.','note');return ok});break
    case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
    case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
    case 'fam-shop':a.change(p=>{const x=(p.shop||[]).find(q=>q.id===v);if(x)x.done=!x.done},null);break
@@ -290,7 +291,7 @@ const Family=(()=>{
     a.form('Fechar compra','<p>'+n+(n===1?' item no carrinho.':' itens no carrinho.')+' O total vira um gasto da casa e entra nos acertos.</p>'+field('Total pago','amount','','text','required inputmode="decimal" placeholder="0,00"')+payer(a,me)+'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
      async d=>{const n2=amountOf(d.amount);if(!n2){note('Confira o valor.',null,'error');return false}
       const exp={id:a.uid(),name:'Mercado',amount:n2,date:today(),paidBy:d.paidBy,split:null,cat:'Mercado',by:me}
-      const ok=await a.change(p=>{(p.expenses??=[]).push(exp);p.shop=(p.shop||[]).filter(q=>!q.done)},'Compra fechada: '+money(n2))
+      a.did('fechou a compra do mercado ('+money(n2)+')');const ok=await a.change(p=>{(p.expenses??=[]).push(exp);p.shop=(p.shop||[]).filter(q=>!q.done)},'Compra fechada: '+money(n2))
       if(ok&&d.mine)toNico(a,exp);return ok})
     break}
    case 'fam-habit':{const h=find('habits',v)
@@ -316,7 +317,7 @@ const Family=(()=>{
       return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),type:d.type,target:tg,deadline:d.deadline||'',unit:isM?'':d.unit.trim(),monthly:isM?amountOf(d.monthly)||null:null,day:Math.min(28,Math.max(1,+d.day||5))};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
    case 'fam-give':{let x=find('goals',v),gid=v;const open=a.list('goals').filter(q=>(q.current||0)<q.target);if(!x&&v!=='-1')break;if(v==='-1'&&!open.length){note('Crie uma meta primeiro.');break}
     const add=async(n,src)=>{let msg='';const inc=src!=='free'?{id:a.uid(),name:'Para '+x.name,amount:n,date:today(),by:me,goal:x.id}:null
-     const ok=await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===gid);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me,src]);const after=y.current/y.target
+     a.did((x.type==='count'?'somou 1 em ':'guardou '+money(n)+' em ')+x.name);const ok=await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===gid);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me,src]);const after=y.current/y.target
       if(inc)(p.incomes??=[]).push(inc)
       for(const m of [.25,.5,.75,1])if(before<m&&after>=m)msg=m===1?'Meta alcançada! '+y.name:m===.5?'Metade do caminho!':Math.round(m*100)+'% da meta'},null)
      if(!ok)return false
@@ -336,7 +337,7 @@ const Family=(()=>{
     a.form('Usar dinheiro de '+esc(x.name),'<p>Guardado: '+money(x.current||0)+'</p>'+field('Quanto','amount','','text','required inputmode="decimal" placeholder="0,00"')+
      sel('Para quê','how',[['spend','Pagar algo (vira gasto do saldo)'],['free','Devolver para o saldo livre']],'spend')+field('O que foi (para gasto)','what','','text','maxlength="50" placeholder="Ex.: Presentes"')+sel('Categoria','cat',CATS,'Outros'),
      d=>{const n=amountOf(d.amount);if(!n||n>(x.current||0)){note('Use até '+money(x.current||0)+'.',null,'error');return false}
-      return a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;y.current=(y.current||0)-n;(y.log??=[]).push([today(),-n,me,d.how])
+      a.did('usou '+money(n)+' de '+x.name);return a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;y.current=(y.current||0)-n;(y.log??=[]).push([today(),-n,me,d.how])
        if(d.how==='spend')(p.expenses??=[]).push({id:a.uid(),name:(d.what||'').trim()||x.name,amount:n,date:today(),paidBy:'fund',cat:d.cat,split:null,by:me,goal:x.id})},d.how==='spend'?'Pago com o dinheiro de '+x.name:'Devolvido ao saldo livre')});break}
    case 'fam-split':{const P=a.P()
     a.form('Como a família divide','<p>Igual: cada um paga a mesma parte. Proporcional: cada um paga conforme a sua parte (por exemplo, pela renda).</p>'+sel('Divisão','mode',[['equal','Igual para todos'],['share','Proporcional']],P.splitMode||'equal')+
@@ -350,18 +351,18 @@ const Family=(()=>{
      async d=>{const n=amountOf(d.amount),ms=a.picked(d,'s');if(!n){note('Confira o valor.',null,'error');return false}if(!ms.length){note('Escolha quem divide.',null,'error');return false}
       const val={name:d.name.trim(),amount:n,date:d.date,paidBy:d.paidBy,cat:d.cat,split:ms.length===g.members.length?null:ms}
       const nu=x?null:{id:a.uid(),...val,by:me}
-      const ok=await a.change(p=>{const L=p.expenses??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,val);else L.push(nu)},'Gasto anotado')
+      if(!x)a.did('anotou o gasto '+val.name+' ('+money(n)+')');const ok=await a.change(p=>{const L=p.expenses??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,val);else L.push(nu)},'Gasto anotado')
       if(ok&&nu&&d.mine)toNico(a,nu);return ok},x?'expenses|'+v:null);break}
    case 'fam-in':{const x=find('incomes',v)
     a.form(x?'Entrada no saldo':'Entrada no saldo da família',field('O que entrou','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Minha parte do mês"')+'<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||today(),'date','required')+'</div>'+
      (x?'':'<label class="toggle"><input type="checkbox" name="mine"> Saiu das minhas finanças (vira um gasto meu “Para a família”)</label>'),
      async d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
       const nu=x?null:{id:a.uid(),name:d.name.trim(),amount:n,date:d.date,by:me}
-      const ok=await a.change(p=>{const L=p.incomes??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,{name:d.name.trim(),amount:n,date:d.date});else L.push(nu)},'Saldo da família atualizado')
+      if(!x)a.did('pôs '+money(n)+' no saldo da família');const ok=await a.change(p=>{const L=p.incomes??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,{name:d.name.trim(),amount:n,date:d.date});else L.push(nu)},'Saldo da família atualizado')
       if(ok&&nu&&d.mine){state.money??=[];state.money.push({name:'Para a família · '+nu.name,category:'Outros',amount:-n,date:nu.date,ref:'family-in:'+nu.id});save()}
       return ok},x?'incomes|'+v:null);break}
    case 'fam-settle':{const [from,to,amt]=v.split('|');if(!two(b,'Confirmar'))break
-    a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado');break}
+    a.did('registrou um acerto de '+money(+amt));a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado');break}
    case 'fam-bill':{const x=find('bills',v)
     a.form(x?'Conta da casa':'Nova conta da casa',field('Conta','name',x?.name||'','text','required maxlength="40" placeholder="Ex.: Aluguel"')+
      '<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Vence todo dia','day',x?.day||10,'number','required min="1" max="31" inputmode="numeric"')+'</div>'+
@@ -372,13 +373,13 @@ const Family=(()=>{
     a.form('Pagar '+esc(x.name),field('Valor pago','amount',cents(x.amount),'text','required inputmode="decimal"')+payer(a,x.paidBy||me)+'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
      async d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}const m=today().slice(0,7)
       const exp={id:a.uid(),name:x.name,amount:n,date:today(),paidBy:d.paidBy,cat:x.cat||'Contas',split:null,by:me,bill:x.id}
-      const ok=await a.change(p=>{const y=(p.bills||[]).find(q=>q.id===v);if(y){(y.paid??={})[m]=true;(p.expenses??=[]).push(exp)}},x.name+' paga')
+      a.did('pagou '+x.name+' ('+money(n)+')');const ok=await a.change(p=>{const y=(p.bills||[]).find(q=>q.id===v);if(y){(y.paid??={})[m]=true;(p.expenses??=[]).push(exp)}},x.name+' paga')
       if(ok&&d.mine)toNico(a,exp);return ok});break}
    case 'fam-event':{const x=find('events',v)
     a.form(x?'Compromisso':'Novo compromisso',field('O quê','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Reunião da escola"')+sel('Tipo','kind',[['event','Compromisso'],['bday','Aniversário'],['date','Data especial']],x?.kind||'event')+
      '<div class="two">'+field('Data','date',x?.date||today(),'date','required')+field('Horário (opcional)','time',x?.time||'','time')+'</div>'+field('Local (opcional)','place',x?.place||'','text','maxlength="60"')+
      '<label class="toggle"><input type="checkbox" name="yearly"'+(x?.yearly?' checked':'')+'> Repete todo ano</label>'+a.memberChecks('w',x?.who),
-     d=>a.change(p=>{const L=p.events??=[],y=L.find(q=>q.id===v),ms=a.picked(d,'w'),val={name:d.name.trim(),kind:d.kind,date:d.date,time:d.time||'',place:(d.place||'').trim(),yearly:!!d.yearly||d.kind==='bday',who:ms.length===g.members.length?null:ms};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:me})},'Salvo na agenda'),x?'events|'+v:null);break}
+     d=>{if(!x)a.did('marcou '+d.name.trim()+' na agenda');return a.change(p=>{const L=p.events??=[],y=L.find(q=>q.id===v),ms=a.picked(d,'w'),val={name:d.name.trim(),kind:d.kind,date:d.date,time:d.time||'',place:(d.place||'').trim(),yearly:!!d.yearly||d.kind==='bday',who:ms.length===g.members.length?null:ms};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:me})},'Salvo na agenda')},x?'events|'+v:null);break}
   }
  }
  // A minha parte de um gasto da casa vai para as minhas finanças (Nico), uma vez só.
@@ -424,6 +425,7 @@ const Family=(()=>{
  function addItem(a,raw){
   const items=(Array.isArray(raw)?raw:[raw]).map(r=>{const m=String(r).trim().match(/^(\d+)\s*x?\s+(.+)$/i);return {qty:m?Math.min(99,+m[1]):1,name:(m?m[2]:String(r)).trim().slice(0,50)}}).filter(x=>x.name)
   if(!items.length)return Promise.resolve(false)
+  a.did('pôs '+items.map(x=>x.name).slice(0,4).join(', ')+(items.length>4?' e mais '+(items.length-4):'')+' na lista de compras')
   return a.change(p=>{const L=p.shop??=[],h=p.shopHist??={}
    for(const {qty,name} of items){const same=L.find(q=>!q.done&&q.name.toLowerCase()===name.toLowerCase())
     if(same)same.qty=(same.qty||1)+qty;else L.push({id:a.uid(),name,qty,aisle:aisle(name),done:false,by:a.g().me})
