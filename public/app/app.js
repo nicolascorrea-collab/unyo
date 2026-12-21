@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),main=$('main')
-const paths={
+const paths={cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
 chart:'M4 19V9M12 19V4M20 19v-6',list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',
 activity:'M2 12h5l3-9 4 18 3-9h5',credit:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
 folder:'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2Z',funnel:'M3 5h18l-7 9v5l-4 2v-7Z',
@@ -347,6 +347,8 @@ function edit(kind,id,message,fromDay){
  update((user?'Salvando na conta…':'Salvo no dispositivo'))
  if(f)finance()
  })
+ // Comentários só seus, embaixo da tarefa ou do hábito.
+ if(obj&&(h||kind==='tasks')&&typeof Comments!=='undefined')Comments.attach(kind,id)
 }
 const prompts=[['Planejar consulta','Hábito: caminhar 15 minutos','Quero me movimentar','Melhorar meu sono'],['Meu saldo','Quero juntar R$ 1.200 em 4 meses','Gastei 24,90 no almoço','Recebi 150 de um cliente','Economizar','Revisar gastos'],['Tarefas de hoje','Tarefa: ligar para Ana amanhã às 14h','Preciso de foco','Organizar o dia'],['Testar uma ideia','Quero vender mais'],['Tenho prova','Praticar inglês'],['Quero viajar','Quero relaxar'],['Tarefas de hoje','Quero juntar R$ 1.200 em 4 meses','Meu saldo','Tarefa: ligar para Ana amanhã às 14h','Hábito: ler 10 minutos','Gastei 24,90 no almoço','Planejar meu dia','Economizar','Quero viajar','Estudar']]
 const ideas=['Caminhar por 15 minutos','Revisar os gastos desta semana','Focar por 25 minutos na prioridade do dia','Entrevistar um possível cliente','Revisar a última aula','Ouvir um álbum novo']
@@ -511,7 +513,7 @@ function summaryHTML(d){
   const rows=items.map(x=>{
    const done=isHabit?x.days.includes(d):x.done
    return '<button type="button" class="dailyLine" '+(done?'hidden ':'')+'data-act="mark" data-v="'+kind+','+all.indexOf(x)+'" aria-pressed="'+done+'">'+
-    '<span class="dailyCheck">'+icon('check',15)+'</span><span>'+esc(x.name)+'</span>'+(x.time?'<time>'+esc(x.time)+'</time>':'')+'</button>'
+    '<span class="dailyCheck">'+icon('check',15)+'</span><span>'+esc(x.name)+'</span>'+(x.comments?.length?'<em class="cmtcount">'+icon('chat',13)+x.comments.length+'</em>':'')+(x.time?'<time>'+esc(x.time)+'</time>':'')+'</button>'
   }).join('')
   return '<section class="dailyBlock '+kind+'"><div class="dailyTitle">'+agent(isHabit?0:2,label+'s')+
    '<button type="button" class="fold" data-act="fold" aria-expanded="false" '+(count?'':'disabled')+'><strong>'+count+' de '+items.length+'</strong>'+icon('right',15)+'</button>'+btn('newDayItem',kind,icon('plus',19),'','Adicionar '+label.toLowerCase())+'</div>'+
@@ -882,7 +884,7 @@ document.addEventListener('click',e=>{
  case 'finance':finance();break
  case 'health':Desk.open(0);break
  case 'close':Setup.dismiss();dlg.close();break
- case 'go':date=day();go(i);break
+ case 'go':date=day();if(i===4&&typeof Family!=='undefined')Family.group.home();if(i===5&&typeof Team!=='undefined')Team.group.home();go(i);break
  case 'back':Back.go();break
  case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}
  case 'wd-all':case 'wd-week':case 'wd-end':{const set={'wd-all':[0,1,2,3,4,5,6],'wd-week':[1,2,3,4,5],'wd-end':[0,6]}[act];for(let k=0;k<7;k++)$('#inside [name=f'+k+']').checked=set.includes(k);break}

@@ -2,7 +2,7 @@
 // no grupo fica só o que foi colocado nele. Saúde, finanças pessoais e diário nunca vão para o grupo.
 const COLORS=['#5634b5','#036853','#204eb8','#a13a11','#af225a','#875100','#0b6e7d','#6b4bd6']
 function Group(kind,cfg){
- let g=null,loaded=0,loading=null,tab=cfg.tabs[0][0]
+ let g=null,loaded=0,loading=null,tab=cfg.home?'home':cfg.tabs[0][0]
  const rpc=(name,body={})=>call('/rest/v1/rpc/'+name,{body:{...body,p_kind:kind}})
  const P=()=>g.payload??={}
  const list=k=>P()[k]??=[]
@@ -37,14 +37,25 @@ function Group(kind,cfg){
   if(g===null||Date.now()-loaded>20000)load().then(redraw).catch(e=>{const h=host();if(h)h.innerHTML='<p class="empty">'+(e===403?'Ative sua conta com o convite.':'Não foi possível carregar agora. Confira a conexão.')+'</p>'})
   return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty">Carregando…</p>':body())+'</div>'
  }
+ // Cada grupo é um app à parte: um início próprio (com equipe e widgets) e as seções abrem por cima, com Voltar.
  function body(){
   if(!g)return start()
-  return '<section class="grphead"><div><small>'+cfg.label+'</small><h1>'+esc(g.name)+'</h1></div><div class="grpfaces">'+g.members.slice(0,6).map(m=>'<span class="gp" style="--pc:'+COLORS[m.color%8]+'" title="'+esc(m.name)+'">'+esc((m.name||'?')[0].toUpperCase())+'</span>').join('')+'</div></section>'+
-   (cfg.top?cfg.top(api):'')+
-   '<div class="teamtabs" role="tablist" style="grid-template-columns:repeat('+(cfg.tabs.length+1)+',1fr)">'+[...cfg.tabs,['people','Pessoas']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(tab===k)+'" class="'+(tab===k?'on':'')+'" data-act="grp-tab" data-v="'+kind+':'+k+'">'+l+'</button>').join('')+'</div>'+
-   '<section class="grpbody">'+(tab==='people'?people():cfg.tabs.find(t=>t[0]===tab)[2](api))+'</section>'+
-   '<div class="teamwall">'+icon('team',16)+'<span>'+cfg.wall+'</span></div>'
+  const wall='<div class="teamwall">'+icon('team',16)+'<span>'+cfg.wall+'</span></div>'
+  if(tab==='home'&&cfg.home)return cfg.home(api)+wall
+  const t=cfg.tabs.find(x=>x[0]===tab)||['people','Pessoas']
+  return '<div class="grpbar">'+btn('grp-tab',kind+':home',icon('left',16)+esc(g.name),'back')+'<h1>'+t[1]+'</h1></div>'+
+   '<section class="grpbody">'+(tab==='people'?people():t[2](api))+'</section>'+wall
  }
+ // Topo do início do grupo: data, nome, pessoas e as ações principais.
+ function hero(sub,actions){
+  return '<section class="grphero"><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><small>'+cfg.label+'</small><h1>'+esc(g.name)+'</h1><p>'+sub+'</p>'+
+   '<div class="grpfaces">'+g.members.slice(0,8).map(m=>'<span class="gp" style="--pc:'+COLORS[m.color%8]+'" title="'+esc(m.name)+'">'+esc((m.name||'?')[0].toUpperCase())+'</span>').join('')+btn('grp-tab',kind+':people',icon('plus',15),'gp add','Pessoas e convites')+'</div>'+
+   '<div class="heroActions">'+actions+'</div></section>'
+ }
+ // Fileira da equipe: cada assistente abre a seção que cuida no grupo.
+ const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+label)).join('')+'</div>'
+ // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
+ const widget=(t,ic,title,body,foot='',wide=false)=>'<section class="gw'+(wide?' wide':'')+'">'+btn('grp-tab',kind+':'+t,'<span class="gwt">'+ic+title+icon('right',15)+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){
   const p=cfg.pitch
   return '<section class="showcase"><div class="planfaces">'+p.faces.map(i=>face(i,56)).join('')+'</div><h1>'+p.title+'</h1><p>'+p.lead+'</p><ul class="subitems">'+p.items.map(x=>'<li>'+icon('check',15)+x+'</li>').join('')+'</ul>'+
@@ -71,25 +82,25 @@ function Group(kind,cfg){
    modal('Convite','<p>Mande este código. Ele vale por 7 dias e funciona uma vez.</p><div class="invcode">'+code+'</div><a class="primary wide btnlink" href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>'+btn('grp-copy',code,'Copiar código','wide soft')+'<p class="fine">A pessoa também precisa ter acesso ao beta da Unyo.</p>')
   }catch(e){note('Não foi possível criar o convite agora.',null,'error')}
  }
- const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family}
+ const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:t=>{tab=t;redraw();window.scrollTo(0,0)}}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
   if(k!==kind)return
   switch(b.dataset.act){
-   case 'grp-tab':tab=v;redraw();break
+   case 'grp-tab':tab=v;redraw();window.scrollTo(0,0);break
    case 'grp-invite':invite();break
    case 'grp-copy':break
    case 'grp-del':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}const [col,id]=v.split('|');await change(p=>{p[col]=(p[col]||[]).filter(x=>x.id!==id)},'Excluído');if(dlg.open)dlg.close();break}
    case 'grp-create':modal(cfg.create,'<form>'+field(cfg.nameLabel,'org','','text','required maxlength="60" placeholder="'+cfg.namePh+'"')+field('Como te chamam','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Criar')+'</form>',async d=>{
      try{g=await rpc('org_create',{p_name:d.org,p_display:d.display});loaded=Date.now();dlg.close();tab='people';redraw();note('Pronto! Agora convide as pessoas.')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Não foi possível criar agora.',null,'error')}});break
    case 'grp-join':modal('Entrar com convite','<form>'+field('Código de convite','code','','text','required autocapitalize="characters" autocomplete="off" maxlength="12"')+field('Como te chamam','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Entrar')+'</form>',async d=>{
-     try{g=await rpc('org_join',{p_code:d.code,p_display:d.display});loaded=Date.now();dlg.close();tab=cfg.tabs[0][0];redraw();note('Boas-vindas, '+esc(g.name)+'!')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Código inválido ou vencido.',null,'error')}});break
+     try{g=await rpc('org_join',{p_code:d.code,p_display:d.display});loaded=Date.now();dlg.close();tab=cfg.home?'home':cfg.tabs[0][0];redraw();note('Boas-vindas, '+esc(g.name)+'!')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Código inválido ou vencido.',null,'error')}});break
    case 'grp-rename':modal('Mudar o nome','<form>'+field('Nome','org',g.name,'text','required maxlength="60"')+submit('Salvar')+'</form>',async d=>{try{await rpc('org_rename',{p_name:d.org});dlg.close();await load(true);redraw();note('Nome salvo')}catch{note('Não foi possível salvar.',null,'error')}});break
    case 'grp-remove':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}try{await rpc('org_remove',{p_user:v});await load(true);redraw();note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}break}
    case 'grp-leave':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent=g.owner&&g.members.length===1?'Toque de novo: tudo daqui será apagado':'Toque de novo para sair';return}try{await rpc('org_leave');g=null;loaded=Date.now();redraw();note('Você saiu')}catch{note('Não foi possível sair agora.',null,'error')}break}
   }
  })
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="grp-copy"]');if(b)navigator.clipboard?.writeText(b.dataset.v).then(()=>note('Código copiado'),()=>note('Não foi possível copiar.',null,'error'))})
- return {page,load,api,get data(){return g}}
+ return {page,load,api,home(){tab=cfg.home?'home':cfg.tabs[0][0]},get data(){return g}}
 }

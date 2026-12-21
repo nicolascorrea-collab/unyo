@@ -50,44 +50,65 @@ const Family=(()=>{
  function upcoming(a,limit=400){return a.list('events').map(x=>({...x,at:nextDate(x)})).filter(x=>x.at>=today()&&days(today(),x.at)<=limit).sort((x,y)=>(x.at+(x.time||'')).localeCompare(y.at+(y.time||'')))}
  const billDue=(b,m)=>m+'-'+String(Math.min(+b.day||1,new Date(+m.slice(0,4),+m.slice(5),0).getDate())).padStart(2,'0')
 
- // ---------- Hoje: o dia da casa numa tela ----------
- function hoje(a){
-  const g=a.g(),d=today(),m=d.slice(0,7)
-  const tasks=a.list('tasks').filter(t=>!t.done&&t.owner===g.me&&t.date&&t.date<=d)
-  const hab=a.list('habits').filter(x=>hWho(a,x).includes(g.me))
-  const ev=upcoming(a,1),shop=a.list('shop').filter(x=>!x.done).length
-  const owe=balances(a).filter(x=>x.from===g.me||x.to===g.me)
-  const bills=a.list('bills').filter(b=>!b.paid?.[m]&&days(d,billDue(b,m))<=5)
-  const bday=upcoming(a,14).filter(x=>x.yearly&&x.at!==d&&x.kind==='bday').slice(0,2)
-  const F=fair(a),top=F.rows.slice().sort((x,y)=>y.pts-x.pts)
-  const notes=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))
-  let tip=''
-  if(F.tot>=6&&g.members.length>1&&top[0].share>.6){const low=top.at(-1);tip='<p class="famtip">'+icon('spark',15)+'<span>'+(top[0].id===g.me?'Você fez':a.who(top[0].id)+' fez')+' '+Math.round(top[0].share*100)+'% do trabalho da casa nesta semana. Que tal a próxima tarefa ficar com '+(low.id===g.me?'você':a.who(low.id))+'?</span></p>'}
-  const lines=[
-   ...ev.map(x=>'<div class="trow">'+'<span class="ticon">'+icon('date',16)+'</span><span class="tmain"><b>'+esc(x.name)+'</b><small>'+(x.at===d?'Hoje':'Amanhã')+(x.time?' · '+x.time:'')+(x.place?' · '+esc(x.place):'')+'</small></span></div>'),
-   ...bday.map(x=>'<div class="trow"><span class="ticon">'+icon('heart',16)+'</span><span class="tmain"><b>'+esc(x.name)+'</b><small>'+when(x.at)+' · em '+days(d,x.at)+' dias</small></span></div>'),
-   ...bills.map(b=>'<div class="trow"><span class="ticon">'+icon('credit',16)+'</span><span class="tmain"><b>'+esc(b.name)+'</b><small>Vence '+when(billDue(b,m)).toLowerCase()+' · '+a.who(b.paidBy).toLowerCase()+' paga</small></span><em class="tval">'+money(b.amount)+'</em></div>'),
-   ...owe.map(x=>'<div class="trow"><span class="ticon">'+icon('credit',16)+'</span><span class="tmain"><b>'+(x.from===g.me?'Você deve a '+a.who(x.to):a.who(x.from)+' te deve')+'</b><small>Acerto da casa</small></span><em class="tval">'+money(x.amount)+'</em></div>')]
-  return '<div class="famday"><div><b>'+tasks.length+'</b><span>'+(tasks.length===1?'tarefa sua hoje':'tarefas suas hoje')+'</span></div><div><b>'+hab.filter(x=>(x.log?.[d]||[]).includes(g.me)).length+'/'+hab.length+'</b><span>hábitos seus</span></div><div><b>'+shop+'</b><span>'+(shop===1?'item a comprar':'itens a comprar')+'</span></div></div>'+
-   (tasks.length?head('Suas tarefas de hoje')+tasks.slice(0,5).map(t=>taskRow(a,t)).join(''):'')+
-   (hab.length?head('Hábitos de hoje')+'<div class="habchips">'+hab.map(x=>{const on=(x.log?.[d]||[]).includes(g.me);return btn('fam-hmark',x.id,icon('check',14)+esc(x.name),'hchip'+(on?' on':''),(on?'Desmarcar ':'Marcar ')+esc(x.name))}).join('')+'</div>':'')+
-   (lines.length?head('Na agenda e nas contas')+lines.join(''):'')+
-   head('Divisão da casa nesta semana')+(F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+(r.pts===1?' ponto':' pontos')+'</span>').join('')+'</div>'+tip:'<p class="empty">Cada tarefa feita soma pontos pelo esforço. Aqui aparece como o trabalho da casa está dividido.</p>')+
-   head('Recados',btn('fam-note',-1,icon('plus',16)+'Recado','soft'))+
-   (notes.length?'<div class="notes">'+notes.slice(0,8).map(n=>'<div class="note'+(n.pin?' pin':'')+'" style="--pc:'+color(a,n.by)+'"><p>'+esc(n.text)+'</p><small>'+a.who(n.by)+' · '+ago(n.at)+'</small><div>'+btn('fam-pin',n.id,n.pin?'Soltar':'Fixar','link')+(n.by===g.me||g.owner?btn('fam-unnote',n.id,'Apagar','link'):'')+'</div></div>').join('')+'</div>':'<p class="empty">Um recado na geladeira: “acabou o gás”, “chego tarde hoje”.</p>')
+ // ---------- Início da Family: um app à parte, com equipe e widgets ----------
+ function inicio(a){
+  const g=a.g(),d=today(),m=d.slice(0,7),me=g.me
+  const mine=a.list('tasks').filter(t=>!t.done&&t.owner===me&&t.date&&t.date<=d)
+  const hab=a.list('habits').filter(x=>hWho(a,x).includes(me)),hon=hab.filter(x=>(x.log?.[d]||[]).includes(me)).length
+  const shop=a.list('shop').filter(x=>!x.done),ev=upcoming(a,60)[0],goal=a.list('goals').filter(x=>(x.current||0)<x.target)[0]
+  const owe=balances(a).filter(x=>x.from===me||x.to===me),monthTot=a.list('expenses').filter(x=>!x.settle&&x.date.slice(0,7)===m).reduce((s,x)=>s+x.amount,0)
+  const bills=a.list('bills').filter(b=>!b.paid?.[m]&&days(d,billDue(b,m))<=5),note_=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))[0]
+  const F=fair(a),sub=mine.length?(mine.length===1?'Você tem 1 tarefa da casa hoje.':'Você tem '+mine.length+' tarefas da casa hoje.'):'Nada da casa com você hoje.'
+  const owing=owe.find(x=>x.from===me),getting=owe.filter(x=>x.to===me).reduce((s,x)=>s+x.amount,0)
+  return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
+   a.crew([[2,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[4,'goals','Metas'],[6,'notes','Recados']])+
+   '<div class="gwgrid">'+
+   a.widget('house',icon('check',17),'Hoje na casa',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' tarefa sua':' tarefas suas')+'</small></strong><span class="hint">'+(mine.some(t=>t.date<d)?mine.filter(t=>t.date<d).length+' atrasada · ':'')+'toque para concluir</span>':'<strong>Tudo em dia</strong><span class="hint">'+a.list('tasks').filter(t=>!t.done).length+' tarefas na casa</span>',
+    mine.slice(0,4).map(t=>btn('fam-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip',(t.date<d?'Atrasada: ':'Concluir ')+esc(t.name))).join('')+btn('fam-task',-1,icon('plus',16),'round mini','Nova tarefa da casa'),true)+
+   a.widget('shop',icon('cart',17),'Compras','<strong>'+shop.length+'</strong><span class="hint">'+(shop.length?shop.slice(0,3).map(x=>esc(x.name)).join(', '):'Lista vazia')+'</span>',
+    '<form class="shopadd mini" data-fam="shop"><input name="item" maxlength="50" placeholder="Adicionar" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',16)+'</button></form>')+
+   a.widget('habits',icon('heart',17),'Hábitos','<strong>'+hon+'<small> de '+hab.length+'</small></strong><span class="hint">'+(hab.length?hab.map(x=>{const s=streak(a,x);return s>1?s+' dias: '+esc(x.name):''}).filter(Boolean)[0]||'feitos hoje':'Crie o primeiro')+'</span>',
+    hab.slice(0,2).map(x=>{const on=(x.log?.[d]||[]).includes(me);return btn('fam-hmark',x.id,icon('check',13)+esc(x.name.length>12?x.name.slice(0,11)+'…':x.name),'hchip'+(on?' on':''))}).join(''))+
+   a.widget('money',icon('wallet',17),'Dinheiro','<strong>'+(owing?money(owing.amount):getting?money(getting):money(monthTot))+'</strong><span class="hint">'+(owing?'você deve a '+a.who(owing.to):getting?'você tem a receber':'gastos da casa no mês')+(bills.length?' · '+bills.length+(bills.length>1?' contas vencendo':' conta vencendo'):'')+'</span>',
+    btn('fam-exp',-1,icon('plus',15)+'Gasto','chip'))+
+   a.widget('goals',icon('chart',17),'Metas',goal?'<strong>'+Math.round((goal.current||0)*100/goal.target)+'%</strong><span class="hint">'+esc(goal.name)+'</span>'+bar((goal.current||0)/goal.target):'<strong>Sonhar junto</strong><span class="hint">Viagem, reserva, reforma</span>',
+    goal?btn('fam-give',goal.id,goal.type==='count'?'+1':'Guardei','chip'):'')+
+   a.widget('agenda',icon('date',17),'Agenda',ev?'<strong class="gwsmall">'+esc(ev.name)+'</strong><span class="hint">'+when(ev.at)+(ev.time?' · '+ev.time:'')+'</span>':'<strong class="gwsmall">Nada marcado</strong><span class="hint">Aniversários e compromissos</span>',btn('fam-event',-1,icon('plus',15)+'Marcar','chip'))+
+   a.widget('notes',icon('chat',17),'Recados',note_?'<span class="gwnote" style="--pc:'+color(a,note_.by)+'">“'+esc(note_.text)+'”<small>'+a.who(note_.by)+' · '+ago(note_.at)+'</small></span>':'<span class="hint">Um recado na geladeira para todos.</span>','',true)+
+   a.widget('house',icon('team',17),'Divisão da casa',F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+'</span>').join('')+'</div>':'<span class="hint">Cada tarefa feita soma pontos. Aqui aparece como o trabalho está dividido na semana.</span>','',true)+
+   '</div>'
+ }
+ function recados(a){
+  const g=a.g(),notes=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))
+  return head('Recados da casa',btn('fam-note',-1,icon('plus',16)+'Recado','soft'))+
+   (notes.length?'<div class="notes">'+notes.map(n=>'<div class="note'+(n.pin?' pin':'')+'" style="--pc:'+color(a,n.by)+'"><p>'+esc(n.text)+'</p><small>'+a.who(n.by)+' · '+ago(n.at)+'</small><div>'+btn('fam-pin',n.id,n.pin?'Soltar':'Fixar','link')+(n.by===g.me||g.owner?btn('fam-unnote',n.id,'Apagar','link'):'')+'</div></div>').join('')+'</div>':'<p class="empty">Um recado na geladeira: “acabou o gás”, “chego tarde hoje”.</p>')
+ }
+ // Resumo da casa para a equipe de assistentes quando a pessoa conversa a partir da Family.
+ function context(){
+  if(!G?.data)return []
+  const a=G.api,g=a.g(),d=today(),m=d.slice(0,7),out=['Família no Unyo: '+g.name+' · '+g.members.length+' pessoas ('+g.members.map(x=>x.id===g.me?'a pessoa':a.first(x.name)).join(', ')+')']
+  const open=a.list('tasks').filter(t=>!t.done);if(open.length)out.push('Tarefas da casa abertas: '+open.slice(0,8).map(t=>t.name+' ('+(t.owner===g.me?'com a pessoa':a.who(t.owner))+(t.date?', '+t.date:'')+')').join('; '))
+  const F=fair(a);if(F.tot)out.push('Pontos da casa na semana: '+F.rows.map(r=>(r.id===g.me?'a pessoa':a.who(r.id))+' '+r.pts).join(', '))
+  const shop=a.list('shop').filter(x=>!x.done);if(shop.length)out.push('Lista de compras: '+shop.slice(0,12).map(x=>x.name).join(', '))
+  const H=a.list('habits');if(H.length)out.push('Hábitos da família: '+H.map(x=>x.name+' ('+streak(a,x)+' dias seguidos)').join('; '))
+  const goals=a.list('goals');if(goals.length)out.push('Metas da família: '+goals.map(x=>x.name+' '+Math.round((x.current||0)*100/x.target)+'%'+(x.deadline?' até '+x.deadline:'')).join('; '))
+  const tot=a.list('expenses').filter(x=>!x.settle&&x.date.slice(0,7)===m).reduce((s,x)=>s+x.amount,0);out.push('Gastos da casa no mês: R$'+(tot/100).toFixed(2)+(a.P().budget?' de um orçamento de R$'+(a.P().budget/100).toFixed(2):''))
+  const ev=upcoming(a,14);if(ev.length)out.push('Agenda da família (14 dias): '+ev.slice(0,6).map(x=>x.name+' '+x.at+(x.time?' '+x.time:'')).join('; '))
+  return out.slice(0,10)
  }
  // ---------- Casa: tarefas por quando, com esforço, rodízio e quem fez por último ----------
  function taskRow(a,t){
   const late=t.date&&t.date<today()&&!t.done
   return '<div class="trow'+(t.done?' done':'')+'">'+btn('fam-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
    btn('fam-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?'<span class="'+(late?'lateTag':'')+'">'+when(t.date)+'</span> · ':'')+a.dot(t.owner)+a.who(t.owner)+(t.rotate?.length>1?' · rodízio':'')+(t.repeat?' · '+({day:'todo dia',week:'toda semana',month:'todo mês'})[t.repeat]:'')+(t.last?' · feita '+ago(t.last.at)+' por '+a.who(t.last.by).toLowerCase():'')+'</small>','tmain')+
-   '<em class="effort" aria-label="Esforço '+(t.effort||1)+'">'+'●'.repeat(t.effort||1)+'</em></div>'
+   Comments.badge('family','tasks',t)+'<em class="effort" aria-label="Esforço '+(t.effort||1)+'">'+'●'.repeat(t.effort||1)+'</em></div>'
  }
  function casa(a){
-  const g=a.g(),d=today(),L=a.list('tasks'),open=L.filter(t=>!t.done)
+  const g=a.g(),d=today(),L=a.list('tasks'),open=L.filter(t=>!t.done),F=fair(a)
   const groups=[['Atrasadas',open.filter(t=>t.date&&t.date<d)],['Hoje',open.filter(t=>t.date===d)],['Próximos dias',open.filter(t=>t.date>d).sort((x,y)=>x.date.localeCompare(y.date))],['Sem data',open.filter(t=>!t.date)],['Feitas',L.filter(t=>t.done).slice(-5)]]
   const rw=a.list('rewards'),mine=wallet(a,g.me)
-  return head(open.filter(t=>t.owner===g.me).length+' com você · '+open.length+' na casa',btn('fam-task',-1,icon('plus',16)+'Tarefa','soft'))+
+  return (F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+(r.pts===1?' ponto':' pontos')+' na semana</span>').join('')+'</div>':'')+
+   head(open.filter(t=>t.owner===g.me).length+' com você · '+open.length+' na casa',btn('fam-task',-1,icon('plus',16)+'Tarefa','soft'))+
    (L.length?groups.filter(([,x])=>x.length).map(([h,x])=>'<h3 class="famsub">'+h+'</h3>'+x.map(t=>taskRow(a,t)).join('')).join('')
     :'<p class="empty">Cadastre as tarefas da casa, o esforço de cada uma e quem faz. Com rodízio, a vez passa sozinha.</p>'+btn('fam-starter',0,'Começar com tarefas comuns','wide soft'))+
    head('Pontos e prêmios',btn('fam-reward',-1,icon('plus',16)+'Prêmio','soft'))+
@@ -112,7 +133,7 @@ const Family=(()=>{
   return head('Hábitos da família',btn('fam-habit',-1,icon('plus',16)+'Hábito','soft'))+
    (H.length?H.map(x=>{const who=hWho(a,x),on=(x.log?.[d]||[]).includes(g.me),s=streak(a,x),wc=weekCount(a,x),goal=x.freq&&x.freq<7?x.freq:0
     return '<div class="habcard">'+'<div class="between">'+btn('fam-habit',x.id,'<b>'+esc(x.name)+'</b><small>'+(x.mode==='together'?'Juntos: conta quando todos marcam':'Cada um no seu ritmo')+(goal?' · '+goal+'x por semana':' · todo dia')+'</small>','tmain')+
-     (who.includes(g.me)?btn('fam-hmark',x.id,icon('check',16)+(on?'Feito':'Marcar'),'hchip'+(on?' on':''),(on?'Desmarcar ':'Marcar ')+esc(x.name)):'')+'</div>'+
+     Comments.badge('family','habits',x)+(who.includes(g.me)?btn('fam-hmark',x.id,icon('check',16)+(on?'Feito':'Marcar'),'hchip'+(on?' on':''),(on?'Desmarcar ':'Marcar ')+esc(x.name)):'')+'</div>'+
      '<div class="hgrid"><span></span>'+wk.map(w=>'<span class="hday'+(w===d?' now':'')+'">'+'STQQSSD'[days(monday(d),w)]+'</span>').join('')+
      who.map(id=>'<span class="hname">'+a.who(id)+'</span>'+wk.map(w=>'<i class="hdot'+((x.log?.[w]||[]).includes(id)?' on':'')+(w>d?' fut':'')+'" style="--pc:'+color(a,id)+'"></i>').join('')).join('')+'</div>'+
      '<p class="hstat">'+(goal?wc+' de '+goal+' nesta semana'+(wc>=goal?' · meta da semana batida':''):s?s+(s===1?' dia seguido':' dias seguidos')+(x.mode==='together'?' juntos':''):'Comece hoje')+(x.best&&x.best>s?' · recorde '+x.best:'')+'</p></div>'}).join('')
@@ -190,6 +211,7 @@ const Family=(()=>{
     if(!two(b,'Trocar '+r.cost+' pts?'))break
     await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
     if(typeof celebrate==='function')celebrate();break}
+   case 'fam-ask':window.chatScope='family';chat(+v);break
    case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),d=>a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado'));break
    case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
    case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
@@ -279,6 +301,7 @@ const Family=(()=>{
    const keys=Object.keys(h);if(keys.length>60)for(const k2 of keys.sort((x,y)=>h[x]-h[y]).slice(0,keys.length-60))delete h[k2]},null)
  }
  document.addEventListener('click',forms)
+ dlg.addEventListener('close',()=>{window.chatScope=null})
  document.addEventListener('submit',e=>{
   const f=e.target.closest('form[data-fam="shop"]');if(!f)return
   e.preventDefault();const v=f.item.value.trim();if(!v||!G?.data)return
@@ -287,8 +310,9 @@ const Family=(()=>{
  G=Group('family',{
   feature:'family',label:'Family',create:'Criar a Family',nameLabel:'Nome da família',namePh:'Ex.: Família Correa',ownerLabel:'criou a Family',
   wall:'Só o que está aqui é da família. Sua saúde, suas finanças pessoais e seu diário continuam só seus.',
-  pitch:{title:'Unyo Family',faces:[6,0,5],lead:'Chame quem mora com você e cuidem da casa juntos, cada um com a própria equipe de assistentes.',items:['O dia da casa numa tela, com recados','Tarefas com rodízio, pontos e divisão justa','Lista de compras por corredor que vira gasto','Hábitos juntos e metas da família','Contas da casa, divisão igual ou proporcional e acertos']},
-  tabs:[['today','Hoje',hoje],['home','Casa',casa],['shop','Compras',compras],['habits','Hábitos',habitos],['goals','Metas',metas],['money','Dinheiro',dinheiro],['agenda','Agenda',agenda]]
+  pitch:{title:'Unyo Family',faces:[6,0,5],lead:'Um app à parte para a casa: chame quem mora com você e cuidem de tudo juntos, com a equipe de assistentes.',items:['Início da família com widgets e recados','Tarefas com rodízio, pontos e divisão justa','Lista de compras por corredor que vira gasto','Hábitos juntos e metas da família','Contas da casa, divisão igual ou proporcional e acertos']},
+  home:inicio,
+  tabs:[['house','Casa',casa],['shop','Compras',compras],['habits','Hábitos',habitos],['goals','Metas',metas],['money','Dinheiro',dinheiro],['agenda','Agenda',agenda],['notes','Recados',recados]]
  })
- return {page:()=>G.page(),group:G,balances,shareOf}
+ return {page:()=>G.page(),group:G,balances,shareOf,context}
 })()

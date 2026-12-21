@@ -31,6 +31,8 @@ function aiContext(agent){
   lines.push(...dayContext())
  }
  // A Zuri conversa com os números da empresa (Business): vendas, custos, produtos, funil e divisão das tarefas.
+ // Conversa aberta pelo início da Family: a equipe recebe o resumo da casa.
+ if(window.chatScope==='family'&&typeof Family!=='undefined'&&dlg.open)return [...lines.slice(0,8),...Family.context()].slice(0,20)
  if(agent===3&&typeof Zuri!=='undefined'&&Plans.has('zuri'))return [...lines.slice(0,6),...Zuri.context()].slice(0,34)
  return lines.slice(0,20)
 }

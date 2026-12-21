@@ -113,7 +113,7 @@ with sync_playwright() as p:
     t.wait_for_function("Family.group.data&&Family.group.data.name==='Casa Correa'")
     A = "Family.group.api"
     assert ev("[...document.querySelectorAll('nav button')].map(b=>b.textContent.trim())")[2] == 'Family'
-    click('[data-act="grp-tab"][data-v="family:home"]')
+    ev("Family.group.api.open('house')")
     click('[data-act="fam-starter"]'); t.wait_for_function(A+".list('tasks').length===5")
     tid = ev(A+".list('tasks')[0].id"); owner = ev(A+".list('tasks')[0].owner")
     click(f'[data-act="fam-done"][data-v="{tid}"]')
@@ -129,12 +129,12 @@ with sync_playwright() as p:
     click(f'[data-act="fam-redeem"][data-v="{rid}"]'); click(f'[data-act="fam-redeem"][data-v="{rid}"]')
     t.wait_for_function(A+".list('redeemed').length===1")
     # Hoje: divisão justa e recados
-    click('[data-act="grp-tab"][data-v="family:today"]')
+    ev("Family.group.api.open('home')")
     assert t.locator('.fairbar').count()==1
     click('[data-act="fam-note"]'); fill(text='Acabou o gás')
     t.wait_for_function(A+".list('notes').length===1")
     # Compras: corredor, quantidade, comprar de novo, fechar compra vira gasto e vai pro Nico
-    click('[data-act="grp-tab"][data-v="family:shop"]')
+    ev("Family.group.api.open('shop')")
     for item in ['2 leite', 'Banana', 'detergente']:
         t.fill('form[data-fam="shop"] [name="item"]', item); ev("document.querySelector('form[data-fam=\"shop\"]').requestSubmit()")
         t.wait_for_function(A+f".list('shop').some(x=>x.name.toLowerCase()==='{item.split(' ')[-1].lower()}')")
@@ -146,23 +146,30 @@ with sync_playwright() as p:
     t.wait_for_function("state.money.some(x=>x.ref&&x.ref.startsWith('family:')&&x.amount===-4500)")  # minha parte no Nico
     assert t.locator('[data-act="fam-again"]').count()>=1, 'comprar de novo'
     # Hábitos juntos
-    click('[data-act="grp-tab"][data-v="family:habits"]')
+    ev("Family.group.api.open('habits')")
     click('[data-act="fam-hstarter"]'); t.wait_for_function(A+".list('habits').length===3")
     hid = ev(A+".list('habits')[1].id"); click(f'[data-act="fam-hmark"][data-v="{hid}"]')
     t.wait_for_function(A+f".list('habits')[1].log[day()]?.length===1")
     assert t.locator('.hgrid').count()==3
+    # Conversa do grupo num hábito e numa tarefa
+    hid = ev(A+".list('habits')[0].id")
+    click(f'[data-act="cmt-open"][data-v="family:habits:{hid}"]')
+    t.fill('dialog form[data-cmt] [name="text"]', 'Hoje às 20h?'); ev("document.querySelector('dialog form[data-cmt]').requestSubmit()")
+    t.wait_for_function(A+".list('habits')[0].chat?.length===1")
+    t.wait_for_selector('dialog .cmt.mine')
+    close()
     # Metas
-    click('[data-act="grp-tab"][data-v="family:goals"]')
+    ev("Family.group.api.open('goals')")
     click('[data-act="fam-goal"][data-v="-1"]'); fill(name='Viagem', type='money', target='1.000,00', deadline=ev('shift(day(),90)'))
     t.wait_for_function(A+".list('goals').length===1")
     gid = ev(A+".list('goals')[0].id"); click(f'[data-act="fam-give"][data-v="{gid}"]'); fill(amount='500,00')
-    t.wait_for_function(A+".list('goals')[0].current===50000")
+    t.wait_for_function(A+".list('goals')[0].current===50000 && !dlg.open")
     click('[data-act="fam-goal"][data-v="-1"]'); fill(name='Passeios', type='count', target='12', unit='passeios')
     t.wait_for_function(A+".list('goals').length===2")
     gid = ev(A+".list('goals')[1].id"); click(f'[data-act="fam-give"][data-v="{gid}"]')
     t.wait_for_function(A+".list('goals')[1].current===1")
     # Dinheiro: proporcional, conta da casa, acertos
-    click('[data-act="grp-tab"][data-v="family:money"]')
+    ev("Family.group.api.open('money')")
     me = ev(A+".g().me")
     click('[data-act="fam-split"]'); fill(mode='share', **{f'sh_{me}': '60', 'sh_outra': '40'}, budget='2.000,00')
     t.wait_for_function(A+".P().splitMode==='share'")
@@ -173,15 +180,22 @@ with sync_playwright() as p:
     t.wait_for_function(A+".list('expenses').length===2")
     assert t.locator('[data-act="fam-settle"]').count()>=1
     # Agenda: aniversário todo ano
-    click('[data-act="grp-tab"][data-v="family:agenda"]')
+    ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])
     t.wait_for_function(A+".list('events').length===1 && "+A+".list('events')[0].yearly")
     t.wait_for_function("document.querySelectorAll('.grpbody .trow').length===1")
-    click('[data-act="grp-tab"][data-v="family:today"]')
+    ev("Family.group.api.open('home')")
     if os.getenv('SHOT'):
         t.wait_for_timeout(200); t.screenshot(path='/tmp/famtoday.png', full_page=True)
-        for tab in ['home', 'habits', 'goals', 'money']:
-            click(f'[data-act="grp-tab"][data-v="family:{tab}"]'); t.wait_for_timeout(200); t.screenshot(path=f'/tmp/fam_{tab}.png', full_page=True)
+        for tab in ['home', 'house', 'habits', 'goals', 'money']:
+            ev(f"Family.group.api.open('{tab}')"); t.wait_for_timeout(200); t.screenshot(path=f'/tmp/fam_{tab}.png', full_page=True)
+    # Comentário pessoal: só no meu estado, nunca no grupo
+    ev("state.tasks.push({name:'Ligar pro banco',date:day(),time:'',agent:1,done:false});save()")
+    ev("edit('tasks',state.tasks.length-1)")
+    t.fill('dialog form[data-cmt] [name="text"]', 'Protocolo 123'); ev("document.querySelector('dialog form[data-cmt]').requestSubmit()")
+    t.wait_for_function("state.tasks.at(-1).comments?.length===1")
+    assert 'Protocolo' not in json.dumps([o['payload'] for o in orgs.values()])
+    close()
     print('família criada OK', flush=True)
 
     # Business: empresa, produto, vendas, custos, tarefas → Zuri calcula
@@ -192,8 +206,8 @@ with sync_playwright() as p:
       p.cash=[{id:'c1',name:'Venda',amount:120000,kind:'sale',date:d},{id:'c2',name:'Aluguel',amount:-150000,kind:'fixed',date:d},{id:'c3',name:'Insumos',amount:-60000,kind:'var',date:d}];
       p.tasks=[1,2,3,4,5,6].map(i=>({id:'t'+i,name:'T'+i,owner:Team.group.data.me,done:false}));p.deals=[]},null)""")
     t.wait_for_function("Team.group.data.rev>=1")
-    ev('render()')
-    t.wait_for_selector('.zcard')
+    ev("Team.group.api.open('home')"); t.wait_for_selector('.gwnums')
+    ev("Team.group.api.open('numbers')"); t.wait_for_selector('.zcard')
     n = ev("Zuri.numbers(Team.group.api.P(),day().slice(0,7))")
     assert n['rev'] == 120000 and n['profit'] == -90000 and n['breakeven'] == 300000, n
     tips = ev("Zuri.tips(Team.group.api).tips.map(x=>x[0])")
@@ -205,13 +219,13 @@ with sync_playwright() as p:
     assert not any('Doces' in x for x in ev("aiContext(2)")), 'contexto da empresa só para a Zuri'
     # abas
     for tab in ['tasks', 'deals', 'cash', 'products']:
-        click(f'[data-act="grp-tab"][data-v="business:{tab}"]')
+        ev(f"Team.group.api.open('{tab}')")
     click('[data-act="biz-prod"][data-v="-1"]'); fill(name='Brigadeiro', price='4,00', cost='1,20')
     t.wait_for_function("Team.group.api.list('products').length===2")
-    click('[data-act="zuri-goal"]'); fill(goal='5.000,00')
+    ev("Team.group.api.open('numbers')"); click('[data-act="zuri-goal"]'); fill(goal='5.000,00')
     t.wait_for_function("Team.group.api.P().goal===500000&&!dlg.open")
     # Zuri na área Negócios
-    if os.getenv('SHOT'): ev('go(5);window.scrollTo(0,0)'); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True)
+    if os.getenv('SHOT'): ev("Team.group.api.open('home')"); t.wait_for_timeout(300); t.screenshot(path='/tmp/biz.png', full_page=True)
     ev('Desk.open(3)'); t.wait_for_selector('.workspace .zcard')
     print('business e zuri OK', flush=True)
 
