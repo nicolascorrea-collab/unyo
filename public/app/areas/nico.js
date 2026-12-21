@@ -144,10 +144,10 @@
   const f=finances(day().slice(0,7))
   if(/quanto (eu )?(gastei|gasto)|gastos (do mes|deste mes)|minhas despesas/.test(q)){
    const i=categories.findIndex(c=>q.includes(plain(c))||category(q)===c&&c!=='Outros')
-   return response(1,(i>=0?categories[i]:'Despesas')+' neste mês · '+money(i>=0?f.spent[i]:f.out))
+   return response(1,'Neste mês você gastou '+money(i>=0?f.spent[i]:f.out)+(i>=0?' com '+categories[i].toLowerCase():' no total')+'.')
   }
-  if(/contas (a pagar|pendentes)|quanto (eu )?(vou pagar|falta pagar)|vencimentos/.test(q))return response(1,money(f.pending)+' em aberto neste mês.'+(f.bills.length?' Primeiro vencimento em '+short(f.bills[0].when)+'.':''))
-  if(/orcamento|saldo previsto|conta fixa|parcelar/.test(q))return response(1,'Previsão de fechamento deste mês · '+money(f.free)+'. Confira contas e limites.')
+  if(/contas (a pagar|pendentes)|quanto (eu )?(vou pagar|falta pagar)|vencimentos/.test(q))return response(1,f.pending?'Faltam pagar '+money(f.pending)+' neste mês.'+(f.bills.length?' A próxima conta vence '+(f.bills[0].when===day()?'hoje':f.bills[0].when===shift(day(),1)?'amanhã':'em '+short(f.bills[0].when).replace(/\.$/,''))+'.':''):'Nenhuma conta em aberto neste mês. Tudo em dia!')
+  if(/orcamento|saldo previsto|conta fixa|parcelar/.test(q))return response(1,'Se tudo correr como previsto, você fecha o mês com '+money(f.free)+'.'+(f.free<0?' Vale rever os limites e as contas fixas.':''))
  }
  Desk.register(1,{tabs:['Visão geral','Extrato','Contas','Orçamento'],page,finances,alerts,shares,query,
   summary:()=>{const n=finances((view===1&&Desk.index===1?date:day()).slice(0,7)).bills.length;return n?n+(n===1?' conta em aberto':' contas em aberto'):'Nenhuma conta em aberto no mês'},

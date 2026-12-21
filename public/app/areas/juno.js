@@ -120,7 +120,7 @@ Desk.unlink=t=>{
     },'Rotina organizada')
    })
  })
- Desk.register(6,{tabs:['Hoje','Semana','Planos'],summary,page,schedule,query:q=>/organizar (o |meu )?dia|planejar meu dia|o que tenho essa semana/.test(q)?response(6,summary()+'. Posso sugerir horários com o Lume.'):null})
+ Desk.register(6,{tabs:['Hoje','Semana','Planos'],summary,page,schedule,query:q=>/organizar (o |meu )?dia|planejar meu dia|o que tenho essa semana/.test(q)?(n=>response(6,n?'Hoje você tem '+n+(n>1?' tarefas':' tarefa')+' em aberto. Quer que o Lume encontre horários para '+(n>1?'elas':'ela')+'?':'Seu dia está livre por enquanto. Quer que eu monte um plano com a equipe?'))(modules[2].pendingTasks().length):null})
 })()
 
 // Read-only rollup. Each destination owns the records it contributes.

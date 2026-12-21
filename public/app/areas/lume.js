@@ -107,7 +107,7 @@
  on('lumeDate',v=>{date=+v?shift(date,+v):day();render(false)})
  Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,
   before:tab=>tab===0?'<div class="period">'+link('lumeDate',-1,icon('left'),'')+link('lumeDate',0,date===day()?'Hoje':short(date),'')+link('lumeDate',1,icon('right'),'')+'</div>':'',
-  query:q=>/horario livre|tempo livre|preciso de foco|prioridades|pendencias/.test(q)?response(2,summary()+'. '+(suggest(day())?'Bloco livre às '+suggest(day())+'.':'Nenhuma janela livre até 20h.')):null})
+  query:q=>/horario livre|tempo livre|preciso de foco|prioridades|pendencias/.test(q)?(n=>response(2,(n?'Você tem '+n+(n>1?' pendências':' pendência')+' até hoje. ':'Agenda em dia! ')+(suggest(day())?'Tem um horário livre às '+suggest(day())+' para focar no mais importante.':'Hoje não sobrou janela livre até as 20h. Amanhã cedo é uma boa hora para começar.')))(pendingTasks().length):null})
 })()
 
 // Projects and training plans use the same tasks as the main agenda.

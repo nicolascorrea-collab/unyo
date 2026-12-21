@@ -72,8 +72,8 @@
  })
  on('forgetDay',d=>Desk.remove('Excluir registro?',fmt(d,{dateStyle:'long'}),()=>delete state.diary[d]))
  Desk.register(0,{tabs:['Hoje','Diário','Evolução','Consultas'],summary,page,visits,query:q=>{
-  if(/sono|dormi|dormindo/.test(q))return response(0,average('sleep')===null?'Anote seu sono no diário para acompanhar a evolução.':'Média de sono nesta semana de registros · '+localNum(average('sleep'))+' h.')
-  if(/diario|meus habitos|minhas consultas|meu humor|hidratacao/.test(q))return response(0,summary()+'. Veja seu histórico em Saúde.')
+  if(/sono|dormi|dormindo/.test(q))return response(0,average('sleep')===null?'Ainda não tenho seu sono desta semana. Me conta, por exemplo, “dormi 23h e acordei 7h”, que eu anoto.':'Nesta semana você dormiu em média '+localNum(average('sleep'))+' h por noite.'+(average('sleep')<7?' Deitar meia hora mais cedo pode ajudar.':' Está num bom ritmo!'))
+  if(/diario|meus habitos|minhas consultas|meu humor|hidratacao/.test(q))return (e=>response(0,e?'Hoje você registrou '+[e.mood!=null&&moods[e.mood]?'humor '+moods[e.mood].toLowerCase():'',e.water?Setup.liters(e.water)+' de água':'',e.sleep!=null?Tracker.dur(e.sleep)+' de sono':'',habits(day())?habits(day())+(habits(day())>1?' hábitos':' hábito'):''].filter(Boolean).join(', ')+'. O histórico completo fica em Saúde.':'Ainda não registrou nada hoje. Quer me contar como foi o dia?'))(entry(day()))
  }})
 })()
 

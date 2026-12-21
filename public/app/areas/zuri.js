@@ -58,7 +58,7 @@
   state.deals.splice(+v,1)
  }))
  Desk.register(3,{tabs:['Funil','Contatos','Resultados'],summary,page,active,
-  query:q=>/funil|oportunidades|minhas vendas|meus clientes|quero vender/.test(q)?response(3,active().length+' oportunidades abertas, no total de '+money(total(active()))+'.'):null})
+  query:q=>/funil|oportunidades|minhas vendas|meus clientes|quero vender/.test(q)?response(3,active().length?'Você tem '+active().length+' oportunidade'+(active().length>1?'s abertas':' aberta')+', somando '+money(total(active()))+'. Vale ver quem está esperando retorno.':'Ainda não tem nenhuma oportunidade anotada. Me conta quem é o primeiro cliente e eu registro no funil.'):null})
 })()
 
 // Only recorded receipts affect company cash, regardless of the sales stage.

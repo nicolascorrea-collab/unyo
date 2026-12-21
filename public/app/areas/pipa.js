@@ -71,7 +71,7 @@
  })
  Desk.register(4,{tabs:['Hoje','Biblioteca','Cartões','Provas'],summary,page,due,query:q=>{
   if(/^(pesquis|buscar artigos|procurar artigos)/.test(q))return [{agent:4,text:'Revise o tema antes de consultar o Crossref. Você pode salvar as fontes na sua biblioteca.',search:q.replace(/^(?:pesquis\w*|buscar artigos|procurar artigos)\s*(?:sobre |por )?/,'').slice(0,140),local:true,ts:Date.now()}]
-  if(/cartoes|revisoes|biblioteca|arquivos|tenho prova|plano de estudo/.test(q))return response(4,summary()+'. Abra Estudos para organizar seu material e planejar uma prova.')
+  if(/cartoes|revisoes|biblioteca|arquivos|tenho prova|plano de estudo/.test(q))return (n=>response(4,n?'Você tem '+n+(n>1?' cartões':' cartão')+' para revisar hoje. Quer começar agora? Tudo fica em Estudos.':'Nada para revisar hoje. Quer planejar a próxima prova ou guardar um material novo?'))(due().length)
  }})
 })()
 

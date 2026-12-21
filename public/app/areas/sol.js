@@ -83,7 +83,7 @@
   })
  })
  Desk.register(5,{tabs:['Passeios','Roteiro'],page,summary,plans,totals,
-  query:q=>/quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Monte as paradas do roteiro. Lume verifica os horários e Nico pode prever sua parte.'):null})
+  query:q=>/quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Bora planejar! Comece pelas paradas do roteiro: o Lume confere os horários e o Nico calcula quanto fica para cada um.'):null})
 })()
 
 // The settlement uses actual expenses and transfers, independent from planned stops.
