@@ -33,6 +33,7 @@ function aiContext(agent){
  // A Zuri conversa com os números da empresa (Business): vendas, custos, produtos, funil e divisão das tarefas.
  // Conversa aberta pelo início da Family: a equipe recebe o resumo da casa.
  if(window.chatScope==='family'&&typeof Family!=='undefined'&&dlg.open)return [...lines.slice(0,8),...Family.context()].slice(0,20)
+ if(window.chatScope==='business'&&typeof Zuri!=='undefined'&&agent!==3)return [...lines.slice(0,6),...Zuri.context()].slice(0,20)
  if(agent===3&&typeof Zuri!=='undefined'&&Plans.has('zuri'))return [...lines.slice(0,6),...Zuri.context()].slice(0,34)
  return lines.slice(0,20)
 }
@@ -125,7 +126,7 @@ const Records=(()=>{
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="record-"]')
   if(!b||talk<0)return
-  const m=state.logs[talk]?.[b.dataset.v]
+  const m=LOG()[talk]?.[b.dataset.v]
   if(!m)return
   if(b.dataset.act==='record-edit'&&m.draft)return editRecord(m)
   if(b.dataset.act==='record-ok')record(m)

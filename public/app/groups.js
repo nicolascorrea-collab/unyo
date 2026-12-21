@@ -51,7 +51,7 @@ function Group(kind,cfg){
   const prim=t[5]?(typeof t[5]==='function'?t[5](api):t[5]):'',pa=prim.match(/data-act="([^"]+)" data-v="([^"]*)"/)
   const body_=pa?cards.replace(new RegExp('<button type="button" data-act="'+pa[1]+'" data-v="'+pa[2].replace(/[-]/g,'\\-')+'" class="soft"[^>]*>.*?</button>','g'),''):cards
   return '<div class="workspace grpsec" style="--tone:'+TONES[ag]+';--tint:'+colors[ag]+'"><div class="workNav">'+btn('grp-tab',kind+':home',icon('left',16)+'Voltar','back')+'<span class="grpname">'+esc(g.name)+'</span></div>'+
-   '<section class="workHero"><div><b>'+names[ag]+' · '+cfg.label+'</b><h1>'+t[1]+'</h1><p>'+(t[4]?t[4](api):'')+'</p>'+prim+'</div><aside>'+face(ag,92)+'</aside></section>'+
+   '<section class="workHero"><div><b>'+names[ag]+' · '+cfg.label+'</b><h1>'+t[1]+'</h1><p>'+(t[4]?t[4](api):'')+'</p>'+'<div class="heroActions">'+prim+btn('grp-ask',kind+':'+ag,icon('chat',17)+'Falar com '+names[ag],'briefBtn')+'</div></div><aside>'+face(ag,92)+'</aside></section>'+
    '<div class="workGrid">'+body_+'</div></div>'+wall
  }
  // Topo do início do grupo: data, nome, pessoas e as ações principais.
@@ -98,6 +98,7 @@ function Group(kind,cfg){
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
   if(k!==kind)return
   switch(b.dataset.act){
+   case 'grp-ask':chatIn(kind,+v);break
    case 'grp-tab':tab=v;redraw();window.scrollTo(0,0);break
    case 'grp-invite':invite();break
    case 'grp-copy':break

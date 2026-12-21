@@ -196,6 +196,13 @@ with sync_playwright() as p:
     t.wait_for_function("state.tasks.at(-1).comments?.length===1")
     assert 'Protocolo' not in json.dumps([o['payload'] for o in orgs.values()])
     close()
+    # Conversas separadas: Juno no Family não abre o histórico pessoal
+    ev("Family.group.api.open('money')"); click('[data-act="grp-ask"]')
+    t.wait_for_function("dlg.open && window.chatScope==='family' && talk===1")
+    ev("LOG()[1]=[{agent:1,text:'conversa da casa',ts:1}];messages()")
+    close(); t.wait_for_function("!window.chatScope")
+    ev("chat(1)"); assert not ev("(LOG()[1]||[]).some(m=>m.text==='conversa da casa')"), 'pessoal separado'
+    close(); assert ev("state.scopedLogs.family[1][0].text")=='conversa da casa'
     print('família criada OK', flush=True)
 
     # Business: empresa, produto, vendas, custos, tarefas → Zuri calcula

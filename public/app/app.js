@@ -383,7 +383,7 @@ function payments(goal,first){
  })
 }
 function previewGoal(){
- const origin=talk,last=state.logs[origin].at(-1),goal=last.goal
+ const origin=talk,last=LOG()[origin].at(-1),goal=last.goal
  if(!goal)return
  const label=goal.months===1?'Adicionar 1 tarefa':'Adicionar '+goal.months+' tarefas'
  modal('Plano de economia','<div class="goalBanner"><div><small>Meta em '+goal.months+(goal.months===1?' mês':' meses')+'</small><strong>'+money(goal.amount)+'</strong></div>'+face(1,79)+'</div>'+
@@ -562,20 +562,24 @@ function markInSummary(button){
  render(false)
 }
 
+// Conversas separadas por lugar: as suas, as do Family e as do Business não se misturam.
+function LOG(){if(!window.chatScope)return state.logs;const s=state.scopedLogs??={};return s[window.chatScope]??={}}
+dlg.addEventListener('close',()=>setTimeout(()=>{if(!dlg.open)window.chatScope=null}))
+function chatIn(scope,i){window.chatScope=scope;chat(i)}
 function chat(i,briefDate=null){
  if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return Desk.open(3)
- modal(face(i,34)+names[i]+' · '+(i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(face(i,34)+names[i]+' · '+(window.chatScope==='family'?'Family':window.chatScope==='business'?'Business':i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
 function scrollReplies(area){
- const log=state.logs[talk]||[]
+ const log=LOG()[talk]||[]
  const last=log.at(-1)
  const first=last?.visit?area.children[log.length-2]:null
  area.scrollTop=first?first.offsetTop:area.scrollHeight
 }
 function messages(){
- const log=state.logs[talk]||[],area=$('.history')
+ const log=LOG()[talk]||[],area=$('.history')
  area.innerHTML='<div class="bubble">'+greetings[talk]+' '+['Experimente “dormi 7h15”.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan">'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
  const last=log.at(-1)
  const chips=$('.chips')
@@ -590,7 +594,7 @@ function send(s){
  let text=s.trim();if(!text)return
  if(crisis(text)){
   if(summaryDay)showMode(null)
-  const log=state.logs[talk]??=[]
+  const log=LOG()[talk]??=[]
   log.push({agent:-1,text,ts:Date.now(),private:true},{agent:talk,local:true,private:true,crisis:true,text:crisisText,ts:Date.now()})
   messages();$('.compose input').value='';save();return
  }
@@ -603,7 +607,7 @@ function send(s){
   return
  }
  if(summaryDay)showMode(null)
- let log=state.logs[talk]??=[]
+ let log=LOG()[talk]??=[]
  // Frase longa ou com vários pedidos, com conta: a IA entende tudo de uma vez e devolve os registros para confirmar.
  if(user&&typeof askAI==='function'&&text.split(/\s+/).length>=10&&!/^planejar consulta/i.test(text))return aiReply(text,log,Voice.spoken)
  const known=(!user||/^planejar consulta|dor forte|dor intensa|falta de ar|mão fria|não consigo mexer/i.test(text)?careRequest(text):null)||Tracker.read(text)||savingsRequest(text)||interpret(text)||
@@ -644,7 +648,7 @@ async function aiReply(text,log,voice=false){
   // Aviso quando restam poucas conversas com a IA hoje.
   if(r.left!=null&&r.left<=5)replies[0].text+=r.left?' (Restam '+r.left+' conversa'+(r.left>1?'s':'')+' com a IA hoje.)':' (Essa foi a última conversa com a IA por hoje.)'
  }catch(e){replies=[{agent,local:true,ts:Date.now(),text:({429:'Por hoje chegamos ao limite de conversas com a IA. Amanhã eu volto com tudo!',503:'A IA está muito ocupada agora. Tente de novo em um minuto (essa não contou no seu limite).',403:'Ative sua conta com o convite para conversar com a IA.'})[e]||'Não consegui responder agora. Tente de novo em instantes.'}]}
- if(state.logs[agent]!==log||!log.includes(question))return
+ if(LOG()[agent]!==log||!log.includes(question))return
  log.splice(log.indexOf(question)+1,0,...replies);save()
  if(voice)Voice.say(replies)
  if(talk===agent&&dlg.open){messages();[...document.querySelectorAll('.history .bubble')].slice(-replies.length).forEach((b,j)=>{b.style.animationDelay=(.18+j*.35)+'s';b.classList.add('reply')})}
@@ -682,8 +686,8 @@ const Voice=(()=>{
 // Plano em etapas: cada assistente chega na sua vez, pergunta, sugere e combina o dia com a pessoa.
 const Flow=(()=>{
  const WD=['dom','seg','ter','qua','qui','sex','sáb']
- const say=(agent,text,flow)=>{const m={agent,text,ts:Date.now(),local:true};if(flow)m.flow=flow;state.logs[talk].push(m);return m}
- const me=text=>state.logs[talk].push({agent:-1,text,ts:Date.now()})
+ const say=(agent,text,flow)=>{const m={agent,text,ts:Date.now(),local:true};if(flow)m.flow=flow;LOG()[talk].push(m);return m}
+ const me=text=>LOG()[talk].push({agent:-1,text,ts:Date.now()})
  function ask(plan,idx,added){
   const p=plan[idx]
   if(!p){
@@ -693,7 +697,7 @@ const Flow=(()=>{
   say(p.agent,p.ask||(p.kind==='habit'?'Que tal virar hábito: '+p.name+'?':'Posso colocar “'+p.name+'” na sua rotina?'),{plan,idx,step:'ask',added})
  }
  function start(){
-  const log=state.logs[talk],last=log.at(-1)
+  const log=LOG()[talk],last=log.at(-1)
   if(!last?.plan)return
   const plan=last.plan;delete last.plan
   ask(plan,0,0);save();messages();$('.history .bubble:last-child')?.classList.add('reply')
@@ -708,7 +712,7 @@ const Flow=(()=>{
   return ''
  }
  function answer(v,label){
-  const log=state.logs[talk],last=log.at(-1),f=last?.flow;if(!f)return
+  const log=LOG()[talk],last=log.at(-1),f=last?.flow;if(!f)return
   delete last.flow
   const p=f.plan[f.idx],next=added=>ask(f.plan,f.idx+1,added)
   if(label)me(label)
@@ -971,11 +975,11 @@ document.addEventListener('click',e=>{
  case 'sound':sound(i);break
  case 'reviewGoal':previewGoal();break
  case 'review':{
- const message=state.logs[talk].at(-1)
+ const message=LOG()[talk].at(-1)
  if(message.draft)edit(message.draft.kind,-1,message)
  break}
  case 'accept':{
- let log=state.logs[talk],last=log.slice(log.map(m=>m.agent).lastIndexOf(-1)+1),k=0
+ let log=LOG()[talk],last=log.slice(log.map(m=>m.agent).lastIndexOf(-1)+1),k=0
  const items=last.flatMap(m=>m.plan||[])
  if(items.length){
   // Plano da IA: tarefas na data (hoje ou amanhã) e hábitos diários, cada um com seu assistente.

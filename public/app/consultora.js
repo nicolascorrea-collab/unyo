@@ -85,7 +85,7 @@ const Zuri=(()=>{
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="zuri-"]');if(!b)return
-  if(b.dataset.act==='zuri-ask'){if(dlg.open)dlg.close();chat(3)}
+  if(b.dataset.act==='zuri-ask'){chatIn(document.querySelector('#grp-business')?'business':null,3)}
   if(b.dataset.act==='zuri-goal'){
    const a=Team.group.api,P=a.P(),m=day().slice(0,7),n=numbers(P,m),o=numbers(P,prevMonth(m))
    const hint=Math.max(isFinite(n.breakeven)?n.breakeven*1.2:0,o.rev*1.1)
