@@ -159,7 +159,8 @@ function newPassword(){
  })
 }
 async function signOut(){
- if(pending)return syncNow()
+ // Sincroniza o que falta antes de sair; só não sai se não conseguir salvar.
+ if(pending){if(conflict)return syncNow();syncNow();for(let i=0;i<40&&pending;i++)await new Promise(r=>setTimeout(r,100));if(pending)return note('Ainda salvando suas mudanças. Tente sair de novo em instantes.')}
  try{await call('/auth/v1/logout').catch(e=>{if(e!==401)throw e});keep(null);try{for(const k of Object.keys(localStorage))if(k.startsWith('unyo.grp.'))localStorage.removeItem(k)}catch{};Desk.leave();location.reload()}catch{note('Reconecte para sair com segurança.')}
 }
 async function boot(){
