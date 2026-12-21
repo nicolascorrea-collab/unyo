@@ -52,3 +52,25 @@ Implementados em `f57532d`, com ajustes em `4efc4ef`.
 - Plano em etapas no chat (`.flowchips`): a entrada de cada assistente na sua vez.
 - Central de notificações (inbox.js) e tela de perfil: entrada dos cartões.
 - Tour de cada assistente (setup.js, `.tour`).
+
+## Para o ChatGPT fazer: Revisão da semana com o Juno
+
+O Claude tirou a versão dele. A ideia é o ChatGPT construir do jeito dele, no visual do app.
+
+**Quando aparece:** no domingo e na segunda, enquanto a pessoa não fez a revisão da semana que vai começar. Também fica disponível a qualquer hora pelo perfil. No domingo, planeja a semana seguinte; nos outros dias, a semana atual. A semana revisada são os 7 dias antes dela.
+
+**O que mostra (números da semana revisada):**
+- Tarefas feitas de quantas tinham data na semana (`state.tasks`, campo `done`).
+- Hábitos: porcentagem dos dias marcados (`dueOn(h, dia)` diz se o hábito vale no dia; `h.days` guarda os dias feitos).
+- Gastos da semana (`state.money` com `amount < 0`) e a diferença em % para a semana anterior.
+- Se houve prioridades na semana passada: quantas das 3 foram feitas.
+- Uma frase curta do Juno, sem cobrança, conforme os números (ex.: semana forte, semana pesada, hábitos para trás).
+
+**O que a pessoa faz:**
+- Tarefas atrasadas (abertas com data antes de hoje): passar todas para o primeiro dia da semana, espalhar uma por dia ou deixar como estão.
+- Escolher até 3 prioridades da semana (vêm preenchidas com as tarefas mais importantes da semana, se houver).
+- Botão "Fechar a semana": salva `state.weekFocus = {week: segunda-feira da semana, items: [{name, done}]}`, marca `state.reviewed = segunda-feira` e guarda um histórico curto em `state.weekHistory` (últimas 26 semanas).
+
+**Depois de fechar:** o Início mostra um cartão "Prioridades da semana" com as 3 para marcar como feitas. Quando as 3 estiverem feitas, uma comemoração leve.
+
+**Cuidados:** o cartão do convite precisa de espaço (texto em cima, botão inteiro embaixo, nada espremido) e não pode deixar widget sozinho na grade.

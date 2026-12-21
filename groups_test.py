@@ -110,14 +110,6 @@ with sync_playwright() as p:
     assert ev("state.money.filter(x=>x.ref==='unyo-plan:'+day().slice(0,7)).length")==1, 'cobrança no financeiro'
     print('assinatura no financeiro OK', flush=True)
 
-    # Revisão da semana
-    ev("state.tasks.push({name:'Atrasada',date:shift(day(),-3),agent:2,done:false});save()")
-    ev("Weekly.open()"); t.wait_for_selector('dialog [name="f0"]')
-    fill(f0='Entregar o relatório', f1='Academia 3 vezes', late='monday')
-    t.wait_for_function("state.weekFocus && state.weekFocus.items.length===2 && state.tasks.find(x=>x.name==='Atrasada').date>=day()")
-    ev("go(0)"); t.wait_for_selector('.weekly.focus'); click('[data-act="wk-check"][data-v="0"]')
-    t.wait_for_function("state.weekFocus.items[0].done")
-    print('revisão da semana OK', flush=True)
     # Família
     ev('go(4)'); t.wait_for_selector('#grp-family')
     click('[data-act="grp-create"]'); fill(org='Casa Correa', display='Bia')
