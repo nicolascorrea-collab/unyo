@@ -349,9 +349,8 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .grpcrew button.crewbtn{flex:0 0 84px;width:84px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:22px;background:var(--surface);border:1px solid var(--line);font:inherit;font-size:13px;font-weight:600;color:var(--ink)}
 .grpcrew button.crewbtn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gw{position:relative;overflow:hidden;background:color-mix(in srgb,var(--tint) 70%,var(--surface));border:1px solid color-mix(in srgb,var(--tone) 14%,transparent);border-radius:26px;padding:4px 4px 12px;min-height:150px}
-.gwmain{padding:12px 64px 4px 12px}
-.gw.wide .gwmain{padding-right:72px}
-.gwt{color:var(--tone);font-size:13px;font-weight:700;letter-spacing:.01em}
+.gwmain{padding:12px 12px 4px}
+.gwt{color:var(--tone);font-size:14px;font-weight:700;letter-spacing:.01em}
 .gwmain strong{color:var(--ink);font-size:26px}
 .gwart{position:absolute;top:10px;right:10px;transform:rotate(-8deg);pointer-events:none}
 .gw .hchip,.gw .chip{background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--tone) 18%,transparent)}
@@ -381,3 +380,6 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .panels{gap:12px;margin-top:16px}
 .tile{justify-content:flex-start}.tile .tmain{flex:1;justify-content:flex-start}
 .grpsec .trow .tmain small{display:block}.grpsec .trow .tmain small .tdot{vertical-align:middle;margin-right:3px}
+.gw{min-height:0}
+.gwt{justify-content:flex-start}.gwt .ic:last-child{margin-left:0;opacity:1}
+.gwmain{justify-content:flex-start}

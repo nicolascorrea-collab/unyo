@@ -63,9 +63,10 @@ function Group(kind,cfg){
  // Fileira da equipe: cada assistente abre a seção que cuida no grupo.
  const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
- // Cada widget leva a cor e o rosto do assistente que cuida daquilo, como os cartões do Início.
+ // Cada widget leva a cor do assistente que cuida daquilo, como os cartões do Início.
+ const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team'}
  const widget=(t,ag,title,body,foot='',wide=false)=>'<section class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
-  btn('grp-tab',kind+':'+t,'<span class="gwt">'+title+'</span>'+body,'gwmain')+'<span class="gwart" aria-hidden="true">'+face(ag,54)+'</span>'+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
+  btn('grp-tab',kind+':'+t,'<span class="gwt">'+icon(WICON[t]||'spark',16)+title+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){
   const p=cfg.pitch
   return '<section class="showcase"><div class="planfaces">'+p.faces.map(i=>face(i,56)).join('')+'</div><h1>'+p.title+'</h1><p>'+p.lead+'</p><ul class="subitems">'+p.items.map(x=>'<li>'+icon('check',15)+x+'</li>').join('')+'</ul>'+

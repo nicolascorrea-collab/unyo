@@ -155,7 +155,8 @@ function stats(){
   const add=['editT','editH','editM'][i],id=[2,0,1][i]
   const title='<span class="metricLabel">'+icon(['circle','heart','wallet'][i],21)+s+'</span>'
   const scene='<span class="artwork" aria-hidden="true">'+face(id,87)+icon(['clock','heart','wallet'][i],25)+icon('spark',24)+'</span>'
-  const visual=empty[i]?scene:plots[i]
+  // No saldo, o Nico no lugar do gráfico.
+  const visual=empty[i]||i===2?scene:plots[i]
   const body=empty[i]?'<strong>'+['Organize seu dia','Crie uma rotina','Cuide das contas'][i]+'</strong>':
     '<strong class="'+(i===2&&cash.length>10?'longSum':'')+'">'+values[i]+'</strong><span class="hint">'+esc(info[i])+'</span>'
   const primary=btn(empty[i]?add:'stat',empty[i]?-1:i,'<span class="measure">'+title+body+'</span>'+visual,'overview')
