@@ -67,6 +67,35 @@ Deno.serve(async (req) => {
       "RRULE:FREQ=WEEKLY;BYDAY=" + freq.map((d: number) => DAYS[d]).join(","),
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(h.name), "TRIGGER:-PT5M", "END:VALARM", "END:VEVENT");
   }
+  // Family e Business: tarefas que estão com você e compromissos da família (aniversários repetem todo ano).
+  for (const g of (Array.isArray(data.groups) ? data.groups : []).slice(0, 4)) {
+    const label = g.kind === "family" ? "Family" : "Business";
+    for (const t of (Array.isArray(g.tasks) ? g.tasks : []).slice(-200)) {
+      if (!t?.name || !/^\d{4}-\d{2}-\d{2}$/.test(t.date ?? "") || t.date < from) continue;
+      lines.push("BEGIN:VEVENT", "UID:" + await uid("grp|" + (t.id ?? t.name) + "|" + t.date), "DTSTAMP:" + stamp,
+        "SUMMARY:" + txt((t.done ? "✓ " : "") + t.name), "DESCRIPTION:" + txt((t.notes ? t.notes + "\n\n" : "") + label + " · " + (g.name ?? "") + " · Unyo"));
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time ?? "")) {
+        const [h, m] = t.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, h, m + 30));
+        const endDay = end.getUTCDate() > 1 ? ymd(next(t.date)) : ymd(t.date);
+        lines.push("DTSTART;TZID=America/Sao_Paulo:" + ymd(t.date) + "T" + t.time.replace(":", "") + "00", "DTEND;TZID=America/Sao_Paulo:" + endDay + "T" + end.toISOString().slice(11, 16).replace(":", "") + "00");
+      } else lines.push("DTSTART;VALUE=DATE:" + ymd(t.date), "DTEND;VALUE=DATE:" + ymd(next(t.date)), "TRANSP:TRANSPARENT");
+      lines.push("END:VEVENT");
+    }
+    for (const e of (Array.isArray(g.events) ? g.events : []).slice(0, 200)) {
+      if (!e?.name || !/^\d{4}-\d{2}-\d{2}$/.test(e.date ?? "") || (!e.yearly && e.date < from)) continue;
+      lines.push("BEGIN:VEVENT", "UID:" + await uid("fam|" + (e.id ?? e.name)), "DTSTAMP:" + stamp, "SUMMARY:" + txt(e.name),
+        "DESCRIPTION:" + txt(label + " · " + (g.name ?? "") + " · Unyo"));
+      if (e.yearly) lines.push("RRULE:FREQ=YEARLY");
+      if (e.place) lines.push("LOCATION:" + txt(e.place));
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time ?? "")) {
+        const [h, m] = e.time.split(":").map(Number), end = new Date(Date.UTC(2000, 0, 1, h, m + 60));
+        const endDay = end.getUTCDate() > 1 ? ymd(next(e.date)) : ymd(e.date);
+        lines.push("DTSTART;TZID=America/Sao_Paulo:" + ymd(e.date) + "T" + e.time.replace(":", "") + "00", "DTEND;TZID=America/Sao_Paulo:" + endDay + "T" + end.toISOString().slice(11, 16).replace(":", "") + "00",
+          "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + txt(e.name), "TRIGGER:-PT30M", "END:VALARM");
+      } else lines.push("DTSTART;VALUE=DATE:" + ymd(e.date), "DTEND;VALUE=DATE:" + ymd(next(e.date)), "TRANSP:TRANSPARENT");
+      lines.push("END:VEVENT");
+    }
+  }
   lines.push("END:VCALENDAR");
   return new Response(lines.map(fold).join("\r\n") + "\r\n", {
     headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300", "Content-Disposition": 'inline; filename="unyo.ics"' },

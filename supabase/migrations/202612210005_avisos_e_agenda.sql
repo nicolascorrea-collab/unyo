@@ -1,0 +1,5 @@
+-- Aplicado em 21/12/2026 pelo Claude (migrações "group_push" e "cal_feed_groups").
+-- group_push_log(user_id, at): limite de 60 avisos de grupo por hora por pessoa (usado pela função "lembretes", ação "group").
+-- group_peers(p_kind): ids das outras pessoas do seu Family ou Business (security definer, só para logados).
+-- cal_feed(p_token) agora devolve também "groups": para cada grupo da pessoa, as tarefas que estão com ela
+-- e, no Family, os compromissos em que ela está (ou de todos). A função "agenda" põe tudo no calendário do celular.
