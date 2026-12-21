@@ -20,7 +20,13 @@ with sync_playwright() as p:
         loops=ev("""main.getAnimations({subtree:true}).filter(a=>a.startTime===0).map(a=>a.animationName)""")
         assert gestures[tab] in loops,(tab,loops)
         if tab in (4,5):
-            assert ev("main.getAnimations({subtree:true}).filter(a=>a.animationName==='traceScene').length===2")
+            # Um redesenho com novos dados deve continuar o traço da casa ou da seta.
+            trace="main.getAnimations({subtree:true}).filter(a=>a.animationName==='traceScene').map(a=>a.startTime)"
+            started=ev(trace)
+            assert len(started)==2 and all(v is not None for v in started)
+            t.wait_for_timeout(85)
+            ev("render(false)")
+            assert all(abs(a-b)<0.01 for a,b in zip(started,ev(trace),strict=True))
             assert ('liftRoof' if tab==4 else 'risePoint') in loops
         gesture={0:'winkHome',1:'partnerNod',4:'familyBeat',5:'growColumn',3:'tickDay'}[tab]
         assert ev("name=>[...document.querySelectorAll('nav .selected .tabArt *')].some(e=>getComputedStyle(e).animationName===name)",gesture)
