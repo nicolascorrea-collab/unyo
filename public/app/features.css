@@ -410,3 +410,7 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 /* Hoje na equipe */
 .sdrow{border-top:1px solid var(--line);padding:10px 0}.sdrow b{display:flex;align-items:center;gap:6px}.sdrow p{margin:4px 0 0;font-size:15px}.sdrow p span{display:inline-block;min-width:64px;font-size:12px;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:.03em}.sdrow p.block span{color:#c2362f}.sdrow .empty{font-size:14px}
 .wkjuno .face,.wkjuno svg{vertical-align:middle}
+
+/* Cardápio da semana */
+.menuday{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:stretch;padding:6px 0;border-top:1px solid var(--line)}.menuday>b{font-size:13px;text-transform:capitalize;align-self:center}.menuday.now>b{color:var(--tone)}
+.meal{display:grid;justify-items:start;text-align:left;gap:0;background:var(--pale);border:0;border-radius:14px;padding:8px 10px;font:inherit;color:var(--sub);min-height:48px;min-width:0}.meal small{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}.meal span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.meal.set{background:color-mix(in srgb,var(--tint) 80%,var(--surface));color:var(--ink)}.meal.set span{font-weight:600}

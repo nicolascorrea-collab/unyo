@@ -235,6 +235,11 @@ with sync_playwright() as p:
     click(f'[data-act="fam-take"][data-v="{gid}"]'); fill(amount='100,00', what='Presentes')
     t.wait_for_function(f"Family.saldo()==={s1}-10000 && Family.group.api.list('goals').find(x=>x.id==='{gid}').current===20000")
     assert ev("Family.balances(Family.group.api).length")==moves_before
+    # Cardápio: prato com ingredientes vai para a lista e fica salvo para reusar
+    ev("Family.group.api.open('menu')"); click(f'[data-act="fam-meal"][data-v="{ev("day()")}|dinner"]')
+    fill(name='Lasanha', ing='massa, carne moída, queijo')
+    t.wait_for_function("Family.group.api.list('shop').some(x=>x.name==='carne moída') && Family.group.api.P().dishes.Lasanha.length===3")
+    t.wait_for_selector('.meal.set')
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])

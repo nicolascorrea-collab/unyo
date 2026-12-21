@@ -78,7 +78,7 @@ function Group(kind,cfg){
  const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
  // Cada widget leva a cor do assistente que cuida daquilo, como os cartões do Início.
- const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team',standup:'chat'}
+ const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team',standup:'chat',menu:'heart'}
  const widget=(t,ag,title,body,foot='',wide=false)=>'<section data-area="'+t+'" class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
   btn('grp-tab',kind+':'+t,'<span class="gwt">'+icon(WICON[t]||'spark',16)+title+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){

@@ -88,11 +88,13 @@ const Family=(()=>{
   const agendaCard=a.widget('agenda',5,'Agenda',ev?'<strong class="gwsmall">'+esc(ev.name)+'</strong><span class="hint">'+when(ev.at)+(ev.time?' · '+esc(ev.time):'')+'</span>':'<strong class="gwsmall">Nada marcado</strong><span class="hint">Aniversários e compromissos</span>',btn('fam-event',-1,icon('plus',15)+'Marcar','chip'))
   const notesCard=a.widget('notes',6,'Recados',note_?'<span class="gwnote" style="--pc:'+color(a,note_.by)+'">“'+esc(note_.text)+'”<small>'+a.who(note_.by)+' · '+ago(note_.at)+'</small></span>':'<span class="hint">Um recado na geladeira para todos.</span>','',true)
   const fairCard=a.widget('house',6,'Divisão da casa',F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+'</span>').join('')+'</div>':'<span class="hint">Concluam tarefas para acompanhar os pontos da semana.</span>','',true)
+  const tm=(a.P().menu||{})[d]||{}
+  const menuCard=a.widget('menu',0,'Cardápio de hoje',tm.lunch||tm.dinner?MEALS.filter(([k])=>tm[k]).map(([k,l])=>'<span class="gwrow">'+esc(tm[k].name)+'<small>'+l.toLowerCase()+'</small></span>').join(''):'<strong class="gwsmall">Nada planejado</strong><span class="hint">Monte a semana e mande os ingredientes para a lista</span>',btn('fam-meal',d+'|'+(new Date().getHours()<15?'lunch':'dinner'),icon('plus',15)+'Escolher','chip'))
   // O que vence hoje vem antes dos atalhos de uso diário, inclusive na ordem de leitura.
   const dashboard=[
    [billAlert?0:5,moneyCard],[mine.some(t=>t.date<d)?1:4,houseCard],
    [ev?.at===d?2:9,agendaCard],[note_?.pin?3:10,notesCard],
-   [6,shopCard],[7,habitsCard],[8,goalsCard],[11,fairCard]
+   [6,shopCard],[7,menuCard],[7,habitsCard],[8,goalsCard],[11,fairCard]
   ].sort(([a],[b])=>a-b).map(([,card])=>card).join('')
   return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
    a.crew([[6,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[2,'goals','Metas']])+
@@ -258,6 +260,18 @@ const Family=(()=>{
     await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
     if(typeof celebrate==='function')celebrate();break}
    case 'fam-ask':chatIn('family',+v);break
+   case 'fam-meal':{const [d,k]=v.split('|'),x=(a.P().menu||{})[d]?.[k],dishes=a.P().dishes||{}
+    a.form((k==='lunch'?'Almoço':'Jantar')+' de '+fmt(d,{weekday:'long'}),field('Prato','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Lasanha" list="famdishes"')+'<datalist id="famdishes">'+Object.keys(dishes).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
+     '<label>Ingredientes (separados por vírgula)<textarea name="ing" maxlength="400" rows="2" placeholder="Ex.: massa, carne moída, queijo, molho">'+esc((x?.ing||[]).join(', '))+'</textarea></label>'+
+     '<label class="toggle"><input type="checkbox" name="toshop" checked> Colocar na lista o que faltar</label>'+(x?btn('fam-mealdel',v,'Tirar do cardápio','link'):''),
+     async q=>{const name=q.name.trim(),ing=splitIng(q.ing).length?splitIng(q.ing):(dishes[name]||[])
+      const ok=await a.change(p=>{((p.menu??={})[d]??={})[k]={name,ing};const D=p.dishes??={};D[name]=ing;const ks=Object.keys(D);if(ks.length>40)delete D[ks[0]]
+       for(const day_ of Object.keys(p.menu))if(day_<shift(today(),-21))delete p.menu[day_]},'Cardápio salvo')
+      if(ok&&q.toshop){const L=menuIngredients(a,[d]);if(L.length)await addItem(a,L)}return ok});
+    setTimeout(()=>{const n=document.querySelector('dialog [name=name]'),t=document.querySelector('dialog [name=ing]');if(n&&t)n.addEventListener('change',()=>{if(!t.value.trim()&&dishes[n.value.trim()])t.value=dishes[n.value.trim()].join(', ')})});break}
+   case 'fam-mealdel':{const [d,k]=v.split('|');if(dlg.open)dlg.close();a.change(p=>{if(p.menu?.[d])delete p.menu[d][k]},'Tirado do cardápio');break}
+   case 'fam-menushop':{const L=menuIngredients(a,[...Array(7)].map((_,i)=>shift(monday(today()),i)));addItem(a,L);note(L.length+(L.length>1?' ingredientes foram':' ingrediente foi')+' para a lista');break}
+   case 'fam-menuprev':{const s=monday(today());a.change(p=>{const M=p.menu??={};for(let i=0;i<7;i++){const from=M[shift(s,i-7)];if(from&&!M[shift(s,i)])M[shift(s,i)]=JSON.parse(JSON.stringify(from))}},'Semana anterior repetida onde estava vazio');break}
    case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),async d=>{const ok=await a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado');if(ok)a.notify(a.everyone(),'deixou um recado na Family.','note');return ok});break
    case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
    case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
@@ -381,11 +395,30 @@ const Family=(()=>{
  let preloaded=false
  function preload(){if(preloaded||!user||!Plans.has('family'))return;preloaded=true;G.load().then(()=>{if(view===0||view===3)render(false)}).catch(()=>{preloaded=false})}
  const scopeField=()=>{preload();return G?.data?'<label>Para quem<select name="scope"><option value="me">Só pra mim</option><option value="family">Pra família</option><option value="both">Pros dois</option></select></label>':''}
+ // ---------- Cardápio da semana: o que a família vai comer e os ingredientes direto na lista ----------
+ const MEALS=[['lunch','Almoço'],['dinner','Jantar']]
+ const splitIng=s=>String(s||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,20)
+ function cardapio(a){
+  const P=a.P(),M=P.menu||{},start=monday(today()),wk=[...Array(7)].map((_,i)=>shift(start,i))
+  const dishes=Object.keys(P.dishes||{}).slice(-10).reverse()
+  const missing=menuIngredients(a,wk).length
+  return head('Semana de '+fmt(start,{day:'numeric',month:'short'}),btn('fam-menuprev',0,'Repetir a anterior','link'))+
+   wk.map(d=>'<div class="menuday'+(d===today()?' now':'')+'"><b>'+fmt(d,{weekday:'short',day:'numeric'})+'</b>'+MEALS.map(([k,l])=>{const x=M[d]?.[k];return btn('fam-meal',d+'|'+k,'<small>'+l+'</small><span>'+(x?esc(x.name):'+ escolher')+'</span>','meal'+(x?' set':''))}).join('')+'</div>').join('')+
+   (missing?'<div class="twobtn">'+btn('fam-menushop',0,icon('cart',16)+'Mandar '+missing+(missing>1?' ingredientes':' ingrediente')+' para a lista','primary')+'</div>':'')+
+   (dishes.length?head('Pratos da família')+'<div class="habchips">'+dishes.map(n=>'<span class="hchip">'+esc(n)+'</span>').join('')+'</div>':'')
+ }
+ // Ingredientes da semana que ainda não estão na lista de compras.
+ function menuIngredients(a,wk){const M=a.P().menu||{},open=new Set(a.list('shop').filter(x=>!x.done).map(x=>x.name.toLowerCase())),out=[]
+  for(const d of wk)for(const [k] of MEALS)for(const i of M[d]?.[k]?.ing||[])if(!open.has(i.toLowerCase())&&!out.some(o=>o.toLowerCase()===i.toLowerCase()))out.push(i)
+  return out}
+ // Um ou vários itens numa gravação só ("2 leite" vira 2 × leite).
  function addItem(a,raw){
-  const m=String(raw).trim().match(/^(\d+)\s*x?\s+(.+)$/i),qty=m?Math.min(99,+m[1]):1,name=(m?m[2]:String(raw)).trim().slice(0,50);if(!name)return
-  a.change(p=>{const L=p.shop??=[],same=L.find(q=>!q.done&&q.name.toLowerCase()===name.toLowerCase())
-   if(same)same.qty=(same.qty||1)+qty;else L.push({id:a.uid(),name,qty,aisle:aisle(name),done:false,by:a.g().me})
-   const h=p.shopHist??={},k=name.toLowerCase();h[k]=(h[k]||0)+1
+  const items=(Array.isArray(raw)?raw:[raw]).map(r=>{const m=String(r).trim().match(/^(\d+)\s*x?\s+(.+)$/i);return {qty:m?Math.min(99,+m[1]):1,name:(m?m[2]:String(r)).trim().slice(0,50)}}).filter(x=>x.name)
+  if(!items.length)return Promise.resolve(false)
+  return a.change(p=>{const L=p.shop??=[],h=p.shopHist??={}
+   for(const {qty,name} of items){const same=L.find(q=>!q.done&&q.name.toLowerCase()===name.toLowerCase())
+    if(same)same.qty=(same.qty||1)+qty;else L.push({id:a.uid(),name,qty,aisle:aisle(name),done:false,by:a.g().me})
+    const k=name.toLowerCase();h[k]=(h[k]||0)+1}
    const keys=Object.keys(h);if(keys.length>60)for(const k2 of keys.sort((x,y)=>h[x]-h[y]).slice(0,keys.length-60))delete h[k2]},null)
  }
  document.addEventListener('click',forms)
@@ -402,6 +435,7 @@ const Family=(()=>{
   tabs:[
    ['house','Casa',casa,6,a=>{const o=a.list('tasks').filter(t=>!t.done);return o.length?o.filter(t=>t.owner===a.g().me).length+' com você e '+o.length+' na casa. Cada tarefa feita soma pontos.':'Divida as tarefas da casa, com rodízio e pontos para quem ajuda.'},btn('fam-task',-1,icon('plus',17)+'Nova tarefa','primary')],
    ['shop','Compras',compras,1,a=>{const n=a.list('shop').filter(x=>!x.done).length;return n?n+(n===1?' item na lista, separado por corredor.':' itens na lista, separados por corredor.'):'Quem lembrar, anota. Quem for ao mercado, marca o que pegou.'},''],
+   ['menu','Cardápio',cardapio,0,a=>{const t=(a.P().menu||{})[today()]||{};return t.lunch||t.dinner?'Hoje: '+[t.lunch?.name,t.dinner?.name].filter(Boolean).map(esc).join(' e ')+'.':'Planeje as refeições da semana; os ingredientes vão para a lista de compras.'},''],
    ['habits','Hábitos',habitos,0,a=>'Hábitos que a família faz junto, cada um no seu ritmo ou todos juntos.',btn('fam-habit',-1,icon('plus',17)+'Novo hábito','primary')],
    ['goals','Metas',metas,2,a=>'Sonhos da família, em dinheiro ou em vezes, com prazo e a parte de cada um.',btn('fam-goal',-1,icon('plus',17)+'Nova meta','primary')],
    ['money','Dinheiro',dinheiro,1,a=>{const b=balances(a).find(x=>x.from===a.g().me||x.to===a.g().me);return b?(b.from===a.g().me?'Você deve '+money(b.amount)+' a '+a.who(b.to)+'.':a.who(b.from)+' te deve '+money(b.amount)+'.'):'Gastos, contas e acertos da casa, separados das suas finanças pessoais.'},btn('fam-exp',-1,icon('plus',17)+'Anotar gasto','primary')],
