@@ -183,7 +183,7 @@ with sync_playwright() as p:
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])
     t.wait_for_function(A+".list('events').length===1 && "+A+".list('events')[0].yearly")
-    t.wait_for_function("document.querySelectorAll('.grpbody .trow').length===1")
+    t.wait_for_function("document.querySelectorAll('.grpsec .trow').length===1")
     ev("Family.group.api.open('home')")
     if os.getenv('SHOT'):
         t.wait_for_timeout(200); t.screenshot(path='/tmp/famtoday.png', full_page=True)

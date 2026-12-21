@@ -13,6 +13,7 @@ function Group(kind,cfg){
  const uid=()=>crypto.randomUUID().slice(0,12)
  const family=(m,size=22)=>'<span class="tfamily" style="--pc:'+COLORS[m.color%8]+'">'+[6,0,1,2,3,4,5].map(i=>face(i,size)).join('')+'</span>'
  const host=()=>document.getElementById('grp-'+kind)
+ const TONES=['#036853','#204eb8','#a13a11','#6535be','#af225a','#875100','#5634b5']
  async function load(force){
   if(!user)return null
   if(!force&&g!==null&&Date.now()-loaded<20000)return g
@@ -42,9 +43,16 @@ function Group(kind,cfg){
   if(!g)return start()
   const wall='<div class="teamwall">'+icon('team',16)+'<span>'+cfg.wall+'</span></div>'
   if(tab==='home'&&cfg.home)return cfg.home(api)+wall
-  const t=cfg.tabs.find(x=>x[0]===tab)||['people','Pessoas']
-  return '<div class="grpbar">'+btn('grp-tab',kind+':home',icon('left',16)+esc(g.name),'back')+'<h1>'+t[1]+'</h1></div>'+
-   '<section class="grpbody">'+(tab==='people'?people():t[2](api))+'</section>'+wall
+  const t=cfg.tabs.find(x=>x[0]===tab)||['people','Pessoas',null,kind==='family'?6:0,()=>g.members.length+(g.members.length>1?' pessoas, cada uma com a própria equipe de assistentes.':' pessoa por enquanto. Convide quem faz parte.'),(kind==='family'||g.owner)?btn('grp-invite',kind,icon('plus',17)+'Convidar','primary'):'']
+  const ag=t[3]??6,html=tab==='people'?people():t[2](api)
+  // Mesmo padrão das áreas: topo na cor do assistente e o conteúdo em cartões; cada título abre um cartão novo.
+  const cards=('<section class="workPanel">'+html.replace(/<div class="teamhead"><span>(.*?)<\/span>(.*?)<\/div>/g,'</section><section class="workPanel"><div class="workTitle"><h2>$1</h2>$2</div>')+'</section>').replace(/<section class="workPanel"><\/section>/g,'')
+  // O botão principal fica no topo; o mesmo botão não se repete no título do cartão.
+  const prim=t[5]?(typeof t[5]==='function'?t[5](api):t[5]):'',pa=prim.match(/data-act="([^"]+)" data-v="([^"]*)"/)
+  const body_=pa?cards.replace(new RegExp('<button type="button" data-act="'+pa[1]+'" data-v="'+pa[2].replace(/[-]/g,'\\-')+'" class="soft"[^>]*>.*?</button>','g'),''):cards
+  return '<div class="workspace grpsec" style="--tone:'+TONES[ag]+';--tint:'+colors[ag]+'"><div class="workNav">'+btn('grp-tab',kind+':home',icon('left',16)+'Voltar','back')+'<span class="grpname">'+esc(g.name)+'</span></div>'+
+   '<section class="workHero"><div><b>'+names[ag]+' · '+cfg.label+'</b><h1>'+t[1]+'</h1><p>'+(t[4]?t[4](api):'')+'</p>'+prim+'</div><aside>'+face(ag,92)+'</aside></section>'+
+   '<div class="workGrid">'+body_+'</div></div>'+wall
  }
  // Topo do início do grupo: data, nome, pessoas e as ações principais.
  function hero(sub,actions){
@@ -53,9 +61,11 @@ function Group(kind,cfg){
    '<div class="heroActions">'+actions+'</div></section>'
  }
  // Fileira da equipe: cada assistente abre a seção que cuida no grupo.
- const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+label)).join('')+'</div>'
+ const crew=L=>'<div class="toolbox grpcrew">'+L.map(([i,t,label])=>btn('grp-tab',kind+':'+t,face(i,32)+'<span>'+label+'</span>','crewbtn','Abrir '+label)).join('')+'</div>'
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
- const widget=(t,ic,title,body,foot='',wide=false)=>'<section class="gw'+(wide?' wide':'')+'">'+btn('grp-tab',kind+':'+t,'<span class="gwt">'+ic+title+icon('right',15)+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
+ // Cada widget leva a cor e o rosto do assistente que cuida daquilo, como os cartões do Início.
+ const widget=(t,ag,title,body,foot='',wide=false)=>'<section class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
+  btn('grp-tab',kind+':'+t,'<span class="gwt">'+title+'</span>'+body,'gwmain')+'<span class="gwart" aria-hidden="true">'+face(ag,54)+'</span>'+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){
   const p=cfg.pitch
   return '<section class="showcase"><div class="planfaces">'+p.faces.map(i=>face(i,56)).join('')+'</div><h1>'+p.title+'</h1><p>'+p.lead+'</p><ul class="subitems">'+p.items.map(x=>'<li>'+icon('check',15)+x+'</li>').join('')+'</ul>'+

@@ -344,3 +344,40 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .gwload div span{display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
 .grp{overflow-x:hidden}
 .grphero .date{justify-content:flex-start}
+
+/* Widgets do Family e do Business no padrão dos cartões do Início: cor e rosto do assistente */
+.grpcrew button.crewbtn{flex:0 0 84px;width:84px;height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px 4px;border-radius:22px;background:var(--surface);border:1px solid var(--line);font:inherit;font-size:13px;font-weight:600;color:var(--ink)}
+.grpcrew button.crewbtn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gw{position:relative;overflow:hidden;background:color-mix(in srgb,var(--tint) 70%,var(--surface));border:1px solid color-mix(in srgb,var(--tone) 14%,transparent);border-radius:26px;padding:4px 4px 12px;min-height:150px}
+.gwmain{padding:12px 64px 4px 12px}
+.gw.wide .gwmain{padding-right:72px}
+.gwt{color:var(--tone);font-size:13px;font-weight:700;letter-spacing:.01em}
+.gwmain strong{color:var(--ink);font-size:26px}
+.gwart{position:absolute;top:10px;right:10px;transform:rotate(-8deg);pointer-events:none}
+.gw .hchip,.gw .chip{background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--tone) 18%,transparent)}
+.gw .hchip.on{background:var(--tone);color:#fff;border-color:var(--tone)}
+.gw .round.mini{background:var(--surface)}
+.gw .gbar{background:color-mix(in srgb,var(--tone) 14%,var(--surface))}.gw .gbar i{background:var(--tone)}
+.gw .gwnums div{background:var(--surface)}
+.gw .shopadd.mini input{background:var(--surface)}
+.gw .gwrow{border-color:color-mix(in srgb,var(--tone) 14%,transparent)}
+.dark .gw{background:color-mix(in srgb,var(--tone) 22%,var(--surface))}.dark .gwt{color:color-mix(in srgb,var(--tone) 35%,#fff)}.dark .gw .hchip.on{background:color-mix(in srgb,var(--tone) 35%,#fff);color:#111;border-color:transparent}.dark .gw .gbar i{background:color-mix(in srgb,var(--tone) 35%,#fff)}
+
+/* Seções do Family e do Business no padrão das áreas */
+.grpsec{margin-top:14px}.grpsec .workNav{margin-bottom:12px}.grpname{color:var(--sub);font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grpsec .workGrid{grid-template-columns:1fr;gap:12px}
+.grpsec .workPanel{padding:18px 18px 10px}.grpsec .workTitle{margin-bottom:6px}.grpsec .workTitle h2{font-size:19px;margin:0;letter-spacing:-.03em}
+.grpsec .empty{text-align:left;font-size:15px;color:var(--sub);padding:2px 0 8px;margin:0}
+.grpsec .trow{border-bottom:0;border-top:1px solid var(--line)}
+.grpsec .famsub{margin:12px 0 2px}
+.grpstats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 8px}.grpstats div{background:color-mix(in srgb,var(--tint) 80%,var(--surface));border-radius:18px;padding:12px 14px}.grpstats span{display:block;font-size:13px;color:var(--tone);font-weight:600}.grpstats b{display:block;font-size:24px;letter-spacing:-.03em;margin-top:2px}
+.dark .grpstats div{background:color-mix(in srgb,var(--tone) 25%,var(--surface))}.dark .grpstats span{color:color-mix(in srgb,var(--tone) 35%,#fff)}
+.grpsec .workHero .primary{margin-top:2px}
+.grpsec .zcard{border:0;padding:0;margin:0}
+/* Espaçamento único: 16 entre blocos, 12 entre cartões */
+.grphero{margin:16px 0 0}.grpcrew{margin:16px 0}.gwgrid{gap:12px}
+.toolbox{margin:16px 0 0}
+.day{margin:24px 0 12px}
+.panels{gap:12px;margin-top:16px}
+.tile{justify-content:flex-start}.tile .tmain{flex:1;justify-content:flex-start}
+.grpsec .trow .tmain small{display:block}.grpsec .trow .tmain small .tdot{vertical-align:middle;margin-right:3px}

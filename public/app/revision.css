@@ -54,7 +54,7 @@ dialog.chat .sim{flex:none;line-height:1.35}
 .rowTitle{display:block;text-align:left}
 .tile .tmain{min-width:0}
 .tile.t-spend{container-type:inline-size}
-.tile.t-spend .tmain strong{font-size:clamp(16px,9.5cqw,29px);overflow:visible;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.tile.t-spend .tmain strong{font-size:clamp(18px,15cqw,30px);overflow:visible;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .workspace[data-id="1"] .overviewPie{order:0}
 .lateTasks{margin:16px 0}
 .lateTasks h2{color:#b63320}.dark .lateTasks h2{color:#ff9e88}
