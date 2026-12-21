@@ -205,6 +205,7 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
+ if(typeof Family!=='undefined')Family.preload()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
 function modal(title,html,submit){
@@ -294,7 +295,7 @@ function edit(kind,id,message,fromDay){
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64"'+(h?' placeholder="Ex.: Caminhar, ler, beber água"':''))+
  (h?habitFields(initial):'')+
  (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="20"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ (f?(!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():'')+'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="20"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
  if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')
@@ -315,6 +316,8 @@ function edit(kind,id,message,fromDay){
   }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false},kind==='tasks'?{place:(d.place||'').trim()||undefined,notes:(d.notes||'').trim()||undefined,...taskExtras(d,obj)}:{})
   x.date=d.date
  }
+ // Lançamento para a família ou para os dois (só em lançamentos novos).
+ if(f&&!obj&&!draft&&d.scope&&d.scope!=='me'&&typeof Family!=='undefined'){Family.fromPersonal(x,d.scope);if(d.scope==='family'){if(dlg.open)dlg.close();render();return}}
  if(kind==='tasks'){
   if(x.project&&x.date>state.projects.find(p=>p.id===x.project)?.date)return note('Confira a data de entrega do projeto.')
   if(x.time&&x.duration&&+x.time.slice(0,2)*60+ +x.time.slice(3)+x.duration>1440)return note('O bloco precisa terminar no mesmo dia.')

@@ -383,3 +383,5 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .gw{min-height:0}
 .gwt{justify-content:flex-start}.gwt .ic:last-child{margin-left:0;opacity:1}
 .gwmain{justify-content:flex-start}
+.grpstats .wide{grid-column:1/-1}.grpstats b.neg,.gwmain strong.neg{color:#c2362f}
+.grpsec .twobtn{margin:4px 0 10px}

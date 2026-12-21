@@ -179,6 +179,25 @@ with sync_playwright() as p:
     bid = ev(A+".list('bills')[0].id"); click(f'[data-act="fam-billpay"][data-v="{bid}"]'); fill(amount='2.000,00')
     t.wait_for_function(A+".list('expenses').length===2")
     assert t.locator('[data-act="fam-settle"]').count()>=1
+    # Saldo da família: entrada, gasto do saldo (fora dos acertos)
+    moves_before = ev("Family.balances(Family.group.api).length")
+    ev("Family.group.api.open('money')"); click('[data-act="fam-in"][data-v="-1"]'); fill(name='Minha parte', amount='1.000,00')
+    t.wait_for_function("Family.saldo()===100000")
+    click('[data-act="fam-exp"][data-v="-1"]') if t.locator('[data-act="fam-exp"][data-v="-1"]').count() else ev("document.querySelector('[data-act=fam-exp]').click()")
+    fill(name='Gás', amount='100,00', paidBy='fund')
+    t.wait_for_function("Family.saldo()===90000")
+    assert ev("Family.balances(Family.group.api).length")==moves_before, 'gasto do saldo não mexe nos acertos'
+    # Nas minhas finanças: "Pra família" e "Pros dois"
+    n0 = ev("state.money.length")
+    ev("edit('money',-1)"); t.wait_for_selector('dialog [name="scope"]')
+    fill(name='Farmácia', type='-1', amount='50,00', scope='family')
+    t.wait_for_function("Family.saldo()===85000")
+    assert ev("state.money.length")==n0, 'só da família não entra no pessoal'
+    ev("edit('money',-1)"); t.wait_for_selector('dialog [name="scope"]')
+    fill(name='Pizza', type='-1', amount='80,00', scope='both')
+    t.wait_for_function("Family.group.api.list('expenses').some(x=>x.name==='Pizza'&&x.paidBy===Family.group.data.me)")
+    t.wait_for_function(f"state.money.length=={n0+1}")
+    close(); ev('go(4)'); t.wait_for_selector('#grp-family')
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])
