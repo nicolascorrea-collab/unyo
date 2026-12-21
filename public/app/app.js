@@ -923,7 +923,7 @@ document.addEventListener('click',e=>{
  case 'plans':Checkout.plans();break
  case 'mic':Voice.listen(b);break
  case 'forget':Motion.forget(i);break
- case 'opening':Motion.opening();break
+ case 'opening':dlg.close();go(0);Motion.opening();break
  case 'theme':state.dark=!state.dark;save();render(false);break
  case 'pending':Inbox.open();break
  case 'jump':date=v;if(dlg.open)dlg.close();if(view===3)render(false);else go(3);break

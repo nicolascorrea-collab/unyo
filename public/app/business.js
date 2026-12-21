@@ -7,7 +7,7 @@ const Team=(()=>{
  function tasks(a){
   const g=a.g(),L=a.list('tasks').slice().sort((x,y)=>(x.done-y.done)||(x.date||'9').localeCompare(y.date||'9'))
   const mine=L.filter(t=>t.owner===g.me&&!t.done),late=mine.filter(t=>t.date&&t.date<today()).length
-  return '<div class="teamhead"><span>'+(mine.length?mine.length+(mine.length>1?' tarefas suas':' tarefa sua')+(late?' · '+late+' atrasada'+(late>1?'s':''):''):'Nenhuma tarefa sua em aberto')+'</span>'+btn('biz-task',-1,icon('plus',16)+'Tarefa','soft')+'</div>'+
+  return '<div class="teamhead"><span>'+(mine.length?mine.length+(mine.length>1?' tarefas suas':' tarefa sua')+(late?' · '+late+' atrasada'+(late>1?'s':''):''):'Suas tarefas estão em dia.')+'</span>'+btn('biz-task',-1,icon('plus',16)+'Tarefa','soft')+'</div>'+
    (L.length?L.map(t=>'<div class="trow'+(t.done?' done':'')+'">'+btn('biz-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
     btn('biz-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?'<span class="'+(!t.done&&t.date<today()?'lateTag':'')+'">'+(t.date===today()?'Hoje':'até '+fmt(t.date,{weekday:'short',day:'numeric'}))+'</span> · ':'')+a.dot(t.owner)+a.who(t.owner)+(t.by&&t.by!==t.owner?' · pedido por '+a.who(t.by).toLowerCase():'')+'</small>','tmain')+Comments.badge('business','tasks',t)+'</div>').join('')
    :'<p class="empty">Crie a primeira tarefa e escolha quem cuida dela.</p>')
@@ -65,11 +65,11 @@ const Team=(()=>{
   const deals=a.list('deals'),open_=deals.filter(x=>x.stage<3),won=deals.filter(x=>x.stage===3),sum=L=>L.reduce((s,x)=>s+(x.amount||0),0)
   const prods=a.list('products'),low=prods.filter(p=>p.price).map(p=>({...p,mg:(p.price-(p.cost||0))/p.price})).sort((x,y)=>x.mg-y.mg)[0]
   const load=g.members.map(p=>({id:p.id,n:a.list('tasks').filter(t=>!t.done&&t.owner===p.id).length})),maxL=Math.max(1,...load.map(x=>x.n))
-  const sub=mine.length?(mine.length===1?'1 tarefa sua':mine.length+' tarefas suas')+(late?', '+late+(late>1?' atrasadas':' atrasada'):'')+'.':'Nenhuma tarefa sua em aberto.'
-  return a.hero(sub,btn('zuri-ask',0,icon('chat',18)+'Falar com a Zuri','primary')+btn('biz-task',-1,icon('plus',17)+'Tarefa','briefBtn'))+
+  const sub=mine.length?(mine.length===1?'1 tarefa sua':mine.length+' tarefas suas')+(late?', '+late+(late>1?' atrasadas':' atrasada'):'')+'.':'Suas tarefas estão em dia.'
+  return a.hero(sub,btn('zuri-ask',0,icon('chat',18)+'Falar com Zuri','primary')+btn('biz-task',-1,icon('plus',17)+'Tarefa','briefBtn'))+
    a.crew([[3,'numbers','Números'],[2,'tasks','Tarefas'],[1,'cash','Caixa'],[6,'deals','Funil'],[4,'products','Produtos']])+
    '<div class="gwgrid">'+
-   (n?a.widget('numbers',3,'Zuri · '+fmt(d,{month:'long'}),'<div class="gwnums"><div><span>Faturamento</span><b>'+money(n.rev)+'</b></div><div><span>Lucro</span><b class="'+(n.profit<0?'neg':'')+'">'+(n.profit<0?'−':'')+money(Math.abs(n.profit))+'</b></div></div>'+(tip?'<span class="gwtip">'+tip[0]+'</span>':'')+(P.goal?bar(Math.min(1,n.rev/P.goal))+'<span class="hint">Meta: '+money(P.goal)+'</span>':''),btn('zuri-ask',0,icon('chat',15)+'Pedir um plano','chip')+btn('biz-cash',-1,icon('plus',15)+'Venda','chip'),true):'')+
+   (n?a.widget('numbers',3,'Zuri · '+fmt(d,{month:'long'}),'<div class="gwnums"><div><span>Faturamento</span><b>'+money(n.rev)+'</b></div><div><span>Lucro</span><b class="'+(n.profit<0?'neg':'')+'">'+(n.profit<0?'−':'')+money(Math.abs(n.profit))+'</b></div></div>'+(tip?'<span class="gwtip">'+tip[0]+'</span>':'')+(P.goal?bar(Math.min(1,n.rev/P.goal))+'<span class="hint">Meta: '+money(P.goal)+'</span>':''),btn('grp-tab','business:numbers',icon('chart',15)+'Análise','chip')+btn('biz-cash',-1,icon('plus',15)+'Venda','chip'),true):'')+
    a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?'próxima '+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip','Concluir '+esc(t.name))).join(''),true)+
    a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Cliente','chip'))+
    a.widget('cash',1,'Caixa do mês',n?'<strong>'+money(n.rev)+'</strong><span class="hint">entradas · saídas '+money(n.vari+n.fixed+n.other)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
@@ -83,10 +83,10 @@ const Team=(()=>{
  G=Group('business',{
   feature:'business',label:'Empresa',create:'Criar minha empresa',nameLabel:'Nome da empresa',namePh:'Ex.: Doces da Ana',ownerLabel:'responsável pela empresa',
   wall:'Só o que está aqui é da empresa. Sua saúde, suas finanças pessoais e seu diário continuam só seus.',
-  pitch:{title:'Unyo Business',faces:[3,6,1],lead:'Você e sua equipe, cada pessoa com a própria equipe de assistentes, e a Zuri cuidando dos números do negócio.',items:['Tarefas com responsável e prazo, na rotina de cada um','Funil de vendas e caixa da empresa','Zuri calcula faturamento e lucro e dá dicas para vender mais','Até 20 pessoas por empresa']},
+  pitch:{title:'Unyo Business',faces:[3,6,1],lead:'Cada pessoa com seus assistentes. A Zuri acompanha os números da empresa com vocês.',items:['Tarefas com responsável e prazo, na rotina de cada um','Funil de vendas e caixa da empresa','Zuri calcula faturamento e lucro e dá dicas para vender mais','Até 20 pessoas por empresa']},
   home:inicio,
   tabs:[
-   ['numbers','Números',numbers,3,a=>'Faturamento, lucro, margem e dicas da Zuri com o que está no Caixa.',btn('zuri-ask',0,icon('chat',17)+'Falar com a Zuri','primary')],
+   ['numbers','Números',numbers,3,a=>'Faturamento, lucro, margem e dicas da Zuri com o que está no Caixa.',btn('zuri-ask',0,icon('chat',17)+'Falar com Zuri','primary')],
    ['tasks','Tarefas',tasks,2,a=>'Tarefas da empresa com responsável e prazo.',btn('biz-task',-1,icon('plus',17)+'Nova tarefa','primary')],
    ['deals','Funil',deals,6,a=>'Clientes e oportunidades, de contato a venda ganha.',btn('biz-deal',-1,icon('plus',17)+'Nova oportunidade','primary')],
    ['cash','Caixa',cash,1,a=>'Vendas e custos da empresa. É daqui que a Zuri tira os números.',btn('biz-cash',-1,icon('plus',17)+'Lançar','primary')],

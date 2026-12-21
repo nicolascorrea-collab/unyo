@@ -31,16 +31,23 @@ function Group(kind,cfg){
   }
   note('Não foi possível salvar. Confira a conexão.',null,'error');redraw()
  }
- // A página da aba (Família ou Business).
+ function art(){
+  const family=kind==='family'
+  const line=family?'M8 54 L62 12 Q67 8 72 12 L128 54 M21 45 V99 Q21 106 28 106 H110 Q116 106 116 99 V45':'M5 100 L38 67 L64 83 L125 18 M96 18 H125 V47'
+  return '<div class="groupArt" aria-hidden="true"><svg viewBox="0 0 136 120" fill="none"><path pathLength="1" class="inkline" d="'+line+'" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path class="glint" fill="currentColor" d="M20 6Q20 18 30 19Q20 20 20 32Q19 20 9 19Q19 18 20 6Z"/></svg>'+face(family?6:3,78)+'</div>'
+ }
+ function cover(html){
+  return '<div class="groupCover '+kind+'">'+html.replace(/<div class="planfaces">.*?<\/div>/,'').replace('<h1>',art()+'<h1>')+'</div>'
+ }
  function page(){
-  if(!Plans.has(cfg.feature))return Plans.showcase(cfg.feature,cfg.pitch)
-  if(!user)return '<section class="showcase">'+cfg.pitch.faces.map(i=>face(i,56)).join('')+'<h1>'+cfg.pitch.title+'</h1><p>Entre na sua conta para usar.</p>'+btn('access','login','Entrar','primary wide')+'</section>'
+  if(!Plans.has(cfg.feature))return cover(Plans.showcase(cfg.feature,cfg.pitch))
+  if(!user)return cover('<section class="showcase"><h1>'+cfg.pitch.title+'</h1><p>Entre na sua conta para usar.</p>'+btn('access','login','Entrar','primary wide')+'</section>')
   if(g===null||Date.now()-loaded>20000)load().then(redraw).catch(e=>{const h=host();if(h)h.innerHTML='<p class="empty">'+(e===403?'Ative sua conta com o convite.':'Não foi possível carregar agora. Confira a conexão.')+'</p>'})
   return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty">Carregando…</p>':body())+'</div>'
  }
  // Cada grupo é um app à parte: um início próprio (com equipe e widgets) e as seções abrem por cima, com Voltar.
  function body(){
-  if(!g)return start()
+  if(!g)return cover(start())
   const wall='<div class="teamwall">'+icon('team',16)+'<span>'+cfg.wall+'</span></div>'
   if(tab==='home'&&cfg.home)return cfg.home(api)+wall
   const t=cfg.tabs.find(x=>x[0]===tab)||['people','Pessoas',null,kind==='family'?6:0,()=>g.members.length+(g.members.length>1?' pessoas, cada uma com a própria equipe de assistentes.':' pessoa por enquanto. Convide quem faz parte.'),(kind==='family'||g.owner)?btn('grp-invite',kind,icon('plus',17)+'Convidar','primary'):'']
@@ -51,13 +58,13 @@ function Group(kind,cfg){
   const prim=t[5]?(typeof t[5]==='function'?t[5](api):t[5]):'',pa=prim.match(/data-act="([^"]+)" data-v="([^"]*)"/)
   const body_=pa?cards.replace(new RegExp('<button type="button" data-act="'+pa[1]+'" data-v="'+pa[2].replace(/[-]/g,'\\-')+'" class="soft"[^>]*>.*?</button>','g'),''):cards
   return '<div class="workspace grpsec" style="--tone:'+TONES[ag]+';--tint:'+colors[ag]+'"><div class="workNav">'+btn('grp-tab',kind+':home',icon('left',16)+'Voltar','back')+'<span class="grpname">'+esc(g.name)+'</span></div>'+
-   '<section class="workHero"><div><b>'+names[ag]+' · '+cfg.label+'</b><h1>'+t[1]+'</h1><p>'+(t[4]?t[4](api):'')+'</p>'+'<div class="heroActions">'+prim+btn('grp-ask',kind+':'+ag,icon('chat',17)+'Falar com '+names[ag],'briefBtn')+'</div></div><aside>'+face(ag,92)+'</aside></section>'+
+   '<section class="workHero"><div><b>'+names[ag]+' · '+cfg.label+'</b><h1>'+t[1]+'</h1><p>'+(t[4]?t[4](api):'')+'</p>'+'<div class="heroActions">'+prim+(pa?.[1]==='zuri-ask'?'':btn('grp-ask',kind+':'+ag,icon('chat',17)+'Falar com '+names[ag],'briefBtn'))+'</div></div><aside>'+face(ag,92)+'</aside></section>'+
    '<div class="workGrid">'+body_+'</div></div>'+wall
  }
  // Topo do início do grupo: data, nome, pessoas e as ações principais.
  function hero(sub,actions){
-  return '<section class="grphero"><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><small>'+cfg.label+'</small><h1>'+esc(g.name)+'</h1><p>'+sub+'</p>'+
-   '<div class="grpfaces">'+g.members.slice(0,8).map(m=>'<span class="gp" style="--pc:'+COLORS[m.color%8]+'" title="'+esc(m.name)+'">'+esc((m.name||'?')[0].toUpperCase())+'</span>').join('')+btn('grp-tab',kind+':people',icon('plus',15),'gp add','Pessoas e convites')+'</div>'+
+  return '<section class="grphero">'+art()+'<div class="date">'+icon('date',15)+fmt(day(),{weekday:'short',day:'numeric',month:'short'})+'</div><small>'+(kind==='family'?'Family':'Business')+'</small><h1>'+esc(g.name)+'</h1><p>'+sub+'</p>'+
+   btn('grp-tab',kind+':people',g.members.slice(0,4).map(m=>'<span class="gp" style="--pc:'+COLORS[m.color%8]+'" title="'+esc(m.name)+'">'+esc((m.name||'?')[0].toUpperCase())+'</span>').join('')+'<span class="gp add">'+(g.members.length>4?'+'+(g.members.length-4):icon('plus',15))+'</span><span class="memberLabel">'+(g.members.length===1?'Convidar':g.members.length+' pessoas')+'</span>','grpfaces','Pessoas e convites')+
    '<div class="heroActions">'+actions+'</div></section>'
  }
  // Fileira da equipe: cada assistente abre a seção que cuida no grupo.
@@ -65,7 +72,7 @@ function Group(kind,cfg){
  // Widget do início: abre a seção ao tocar; ações rápidas no rodapé.
  // Cada widget leva a cor do assistente que cuida daquilo, como os cartões do Início.
  const WICON={house:'check',shop:'cart',habits:'heart',money:'wallet',goals:'chart',agenda:'date',notes:'chat',numbers:'spark',tasks:'check',deals:'chart',cash:'wallet',products:'spark',people:'team'}
- const widget=(t,ag,title,body,foot='',wide=false)=>'<section class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
+ const widget=(t,ag,title,body,foot='',wide=false)=>'<section data-area="'+t+'" class="gw'+(wide?' wide':'')+'" style="--tint:'+colors[ag]+';--tone:'+TONES[ag]+'">'+
   btn('grp-tab',kind+':'+t,'<span class="gwt">'+icon(WICON[t]||'spark',16)+title+'</span>'+body,'gwmain')+(foot?'<div class="gwfoot">'+foot+'</div>':'')+'</section>'
  function start(){
   const p=cfg.pitch
@@ -93,14 +100,31 @@ function Group(kind,cfg){
    modal('Convite','<p>Mande este código. Ele vale por 7 dias e funciona uma vez.</p><div class="invcode">'+code+'</div><a class="primary wide btnlink" href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>'+btn('grp-copy',code,'Copiar código','wide soft')+'<p class="fine">A pessoa também precisa ter acesso ao beta da Unyo.</p>')
   }catch(e){note('Não foi possível criar o convite agora.',null,'error')}
  }
- const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:t=>{tab=t;redraw();window.scrollTo(0,0)}}
+ let homeY=0
+ function openTab(next){
+  const h=host(),back=next==='home'
+  if(tab==='home')homeY=window.scrollY
+  tab=next
+  redraw()
+  window.scrollTo({top:back?homeY:0,behavior:'instant'})
+  if(!h||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const cards=h.querySelectorAll('.workHero,.workPanel,.grphero,.grpcrew,.gw')
+  let order=0
+  for(const card of cards){
+   const box=card.getBoundingClientRect()
+   if(box.bottom<0||box.top>innerHeight)continue
+   card.animate([{opacity:0,translate:back?'-10px 0':'0 14px'},{opacity:1,translate:'0 0'}],
+    {duration:340,delay:Math.min(order++,5)*34,easing:'cubic-bezier(.22,.8,.24,1)',fill:'backwards'})
+  }
+ }
+ const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
   if(k!==kind)return
   switch(b.dataset.act){
    case 'grp-ask':chatIn(kind,+v);break
-   case 'grp-tab':tab=v;redraw();window.scrollTo(0,0);break
+   case 'grp-tab':openTab(v);break
    case 'grp-invite':invite();break
    case 'grp-copy':break
    case 'grp-del':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}const [col,id]=v.split('|');await change(p=>{p[col]=(p[col]||[]).filter(x=>x.id!==id)},'Excluído');if(dlg.open)dlg.close();break}

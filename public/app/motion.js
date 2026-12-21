@@ -20,17 +20,15 @@ const Motion=(()=>{
   skip.setAttribute('aria-label','Pular abertura')
   layer.append(skip)
   const music=new Audio('abertura.m4a')
-  const enable=document.createElement('button')
-  enable.className='introSound'
-  enable.innerHTML=icon('sound',17)+'Ativar som'
-  enable.hidden=true
-  layer.append(enable)
-  let frame,closed=false
+  let frame,closed=false,anchor=null
+  const shell=document.body
   function end(){
    if(closed)return
    closed=true;cancelAnimationFrame(frame)
    music.pause()
    music.removeAttribute('src');music.load()
+   shell.classList.remove('introActive')
+   for(const prop of ['--introHome','--introHead','--introRest','--introLift','--introZoom'])shell.style.removeProperty(prop)
    layer.close();layer.remove()
   }
   const paths=[],palette=[],centers=[]
@@ -47,21 +45,24 @@ const pi=Math.PI, sin=Math.sin,cos=Math.cos
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),mix=(a,b,x)=>a+(b-a)*x
 function draw(t){
  const u=(a,b)=>clamp((t-a)/(b-a)), e=(a,b)=>ease(u(a,b)),out=(a,b)=>1-(1-u(a,b))**4
- const ink=palette[6],paper=state.dark?'#252334':'#faf9f6'
+ const ink=palette[6],paper=state.dark?'#151519':'#faf9f6'
  const c=ctx
  const w=canvas.width,h=canvas.height,k=Math.min(w/1080,h/1100);c.setTransform(k,0,0,k,w/2,h/2)
+ c.clearRect(-w/k,-h/k,2*w/k,2*h/k)
+ c.globalAlpha=1-e(5.08,5.76)
  c.fillStyle=paper;c.fillRect(-w/k,-h/k,2*w/k,2*h/k)
+ c.globalAlpha=1
  function pill(x,y,w,h,r,col){
   c.fillStyle=col;c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,r);c.fill()
  }
  function actor(i,x,y,size,angle,gazeX,gazeY,blink,stretch=1){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(size/100*stretch,size/100/stretch);c.translate(-50,-50)
-  if(i===6&&state.dark){c.strokeStyle='#ada2dc';c.lineWidth=1.5;c.stroke(paths[i])}
-  c.fillStyle=palette[i];c.fill(paths[i])
+  const inverse=i===6&&state.dark
+  c.fillStyle=inverse?'#f3efff':palette[i];c.fill(paths[i])
   const [a,b]=centers[i]
   c.translate(a+gazeX,b+gazeY)
-  pill(0,0,48,26,14,'white')
-  for(const side of [-1,1])pill(side*8.5+gazeX*.42,gazeY*.4,7,14*(1-blink*.89),4,ink)
+  pill(0,0,48,26,14,inverse?'#19191e':'white')
+  for(const side of [-1,1])pill(side*8.5+gazeX*.42,gazeY*.4,7,14*(1-blink*.89),4,inverse?'white':ink)
   c.restore()
  }
  const pulse=(at,w)=>Math.exp(-(((t-at)/w)**2))
@@ -84,52 +85,42 @@ function draw(t){
   const z=(219+9*sin(t*4+k))*(1-.62*collapse)
   actor(i,x,y,z, (1-v)*2+.18*sin(t*3+k*2)+collapse*.8,-cos(theta)*5,-sin(theta)*5,pulse(1.89+.098*k,.046),1+.08*sin(6*t+k)*(1-v))
  }
- // Depois de reunir a equipe, a viseira de Juno se abre sobre a tela já renderizada.
- const size=mix(1160,285,focus)+24*pulse(.74,.15)+36*pulse(3.55,.13)+lock*112-25*pulse(4.81,.15)
- const glance=sin(e(.43,1.65)*pi*2)*6+5*pulse(4.26,.21)
- const blink=pulse(.33,.052)+pulse(2.47,.055)+pulse(3.55,.06)+pulse(4.84,.055)
- const angle=(-.14+.1*sin(t*4))*(1-lock)
- const y=-15*pulse(4.02,.29)+10*pulse(4.79,.13)
- actor(6,0,y,size,angle,glance,-4*pulse(.79,.17),blink,1+.09*pulse(.73,.1)-.12*pulse(3.49,.13))
- if(t>4.88){
-  const open=e(4.88,6.36),iris=e(4.88,5.34)
-  const x0=(centers[6][0]-50)*size/100,y0=(centers[6][1]-50)*size/100+y
-  const rw=mix(size*.48,w/k+12,open),rh=mix(size*.26,h/k+12,open)
-  const cx=x0*(1-open),cy=y0*(1-open),radius=Math.min(rw/2,rh/2,65+open*170)*(1-e(5.76,6.36))
-  c.save()
-  c.fillStyle=ink
-  const rim=24*(1-e(5.28,6.27))
-  pill(cx,cy,rw+rim*2,rh+rim*2,radius+rim,ink)
-  pill(cx,cy,rw,rh,radius,'#fff')
-  const eyes=1-e(4.88,5.14)
-  if(eyes>0)for(const side of [-1,1])pill(cx+side*size*.085,cy,size*.07*eyes,size*.14*eyes*(1-blink*.89),size*.035*eyes,ink)
-  c.globalCompositeOperation='destination-out'
-  c.globalAlpha=iris
-  pill(cx,cy,rw,rh,radius,'#fff')
-  c.restore()
+ // Juno olha para o destino, ganha impulso e pousa sobre o SVG real do cabeçalho.
+ const look=e(4,4.41)*(1-e(5.2,5.65)),wind=pulse(4.61,.155)
+ const flight=e(4.62,5.86),arc=4*flight*(1-flight)
+ const base=mix(1160,285,focus)+24*pulse(.74,.15)+36*pulse(3.55,.13)+lock*89
+ const logo=anchor||{x:0,y:0,size:100}
+ const x=logo.x*flight+wind*28+arc*82
+ const y=logo.y*flight+wind*36-arc*102-12*pulse(3.98,.24)
+ const size=mix(base,logo.size,e(4.63,5.85))*(1+.085*pulse(5.87,.06))
+ const angle=(-.14+.1*sin(t*4))*(1-lock)-look*.1+wind*.14-arc*.14
+ const glance=sin(e(.43,1.65)*pi*2)*6-4.5*look
+ const blink=pulse(.33,.052)+pulse(2.47,.055)+pulse(3.55,.06)+pulse(4.63,.051)
+ const stretch=1+.09*pulse(.73,.1)-.12*pulse(3.49,.13)+.09*wind-.055*arc+.08*pulse(5.88,.065)
+ actor(6,x,y,size,angle,glance,-4*pulse(.79,.17)-4.2*look,blink,stretch)
+ if(t>5&&!still){
+  const home=out(5.33,6.33)
+  shell.style.setProperty('--introHome',e(5.35,6.04))
+  shell.style.setProperty('--introHead',e(5.68,6.14))
+  shell.style.setProperty('--introRest',e(5.67,6.32))
+  shell.style.setProperty('--introLift',((1-home)*34)+'px')
+  shell.style.setProperty('--introZoom',.978+home*.022)
  }
 }
   if(!ctx||!ctx.roundRect)return
   skip.append(canvas)
-  layer.addEventListener('click',event=>{if(!enable.contains(event.target))end()})
+  layer.addEventListener('click',end)
   layer.oncancel=e=>{e.preventDefault();end()}
   document.body.append(layer)
   layer.showModal()
+  if(!still)shell.classList.add('introActive')
   const start=performance.now()
-  // Safari pode exigir interação direta para o áudio. Mantemos o gesto de pular no restante da tela.
-  function soundtrack(){
-   if(closed)return
-   enable.hidden=true
-   music.play().then(()=>{
-    if(closed){music.pause();return}
-    const elapsed=(performance.now()-start)/1000
-    if(Math.abs(music.currentTime-elapsed)>.08)music.currentTime=Math.min(elapsed,6.39)
-   }).catch(e=>{
-    if(!closed&&e.name==='NotAllowedError')enable.hidden=false
-   })
-  }
-  enable.onclick=soundtrack
-  soundtrack()
+  // Se o navegador não permitir autoplay, a animação permanece silenciosa.
+  music.play().then(()=>{
+   if(closed){music.pause();return}
+   const elapsed=(performance.now()-start)/1000
+   if(Math.abs(music.currentTime-elapsed)>.08)music.currentTime=Math.min(elapsed,6.39)
+  }).catch(()=>{})
   function tick(now){
    const scale=Math.min(window.devicePixelRatio||1,2.5)
    const w=Math.round(layer.clientWidth*scale),h=Math.round(layer.clientHeight*scale)
@@ -137,9 +128,13 @@ function draw(t){
    const resized=canvas.width!==w||canvas.height!==h
    if(resized){canvas.width=w;canvas.height=h}
    const t=(now-start)/1000
-   if(!still||t===0||resized)draw(still?4.53:t)
+   if(resized||!anchor||t>=4.45&&t<4.65){
+    const rect=$('#logo .face svg')?.getBoundingClientRect(),bounds=canvas.getBoundingClientRect()
+    const ratio=(w/bounds.width)/Math.min(w/1080,h/1100)
+    if(rect?.width)anchor={x:(rect.left+rect.width/2-bounds.left-bounds.width/2)*ratio,y:(rect.top+rect.height/2-bounds.top-bounds.height/2)*ratio,size:rect.width*ratio}
+   }
+   if(!still||t===0||resized)draw(still?3.87:t)
    if(still)layer.style.opacity=clamp((6.4-t)/.32)
-   if(t>=5.7)enable.hidden=true
    if(t<6.4)frame=requestAnimationFrame(tick)
    else end()
   }

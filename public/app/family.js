@@ -61,13 +61,13 @@ const Family=(()=>{
   const shop=a.list('shop').filter(x=>!x.done),ev=upcoming(a,60)[0],goal=a.list('goals').filter(x=>(x.current||0)<x.target)[0]
   const owe=balances(a).filter(x=>x.from===me||x.to===me),monthTot=a.list('expenses').filter(x=>!x.settle&&x.date.slice(0,7)===m).reduce((s,x)=>s+x.amount,0)
   const bills=a.list('bills').filter(b=>!b.paid?.[m]&&days(d,billDue(b,m))<=5),note_=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))[0]
-  const F=fair(a),sub=mine.length?(mine.length===1?'Você tem 1 tarefa da casa hoje.':'Você tem '+mine.length+' tarefas da casa hoje.'):'Nada da casa com você hoje.'
+  const F=fair(a),sub=mine.length?(mine.length===1?'Você tem 1 tarefa da casa hoje.':'Você tem '+mine.length+' tarefas da casa hoje.'):'Você está livre hoje.'
   const owing=owe.find(x=>x.from===me),getting=owe.filter(x=>x.to===me).reduce((s,x)=>s+x.amount,0)
   return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
    a.crew([[6,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[2,'goals','Metas']])+
    '<div class="gwgrid">'+
-   a.widget('house',6,'Hoje na casa',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' tarefa sua':' tarefas suas')+'</small></strong><span class="hint">'+(mine.some(t=>t.date<d)?mine.filter(t=>t.date<d).length+' atrasada · ':'')+'toque para concluir</span>':'<strong>Tudo em dia</strong><span class="hint">'+a.list('tasks').filter(t=>!t.done).length+' tarefas na casa</span>',
-    mine.slice(0,4).map(t=>btn('fam-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip',(t.date<d?'Atrasada: ':'Concluir ')+esc(t.name))).join('')+btn('fam-task',-1,icon('plus',16),'round mini','Nova tarefa da casa'),true)+
+   a.widget('house',6,'Hoje na casa',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' tarefa sua':' tarefas suas')+'</small></strong><span class="hint">'+(mine.some(t=>t.date<d)?mine.filter(t=>t.date<d).length+' em atraso · ':'')+'toque para concluir</span>':'<strong class="gwsmall">'+(a.list('tasks').some(t=>!t.done)?'Ver tarefas da casa':'Que tal dividir as tarefas?')+'</strong>',
+    mine.slice(0,4).map(t=>btn('fam-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip',(t.date<d?'Atrasada: ':'Concluir ')+esc(t.name))).join('')+btn('fam-task',-1,icon('plus',16)+'Nova tarefa','chip','Nova tarefa da casa'),true)+
    a.widget('shop',1,'Compras','<strong>'+shop.length+'</strong><span class="hint">'+(shop.length?shop.slice(0,3).map(x=>esc(x.name)).join(', '):'Lista vazia')+'</span>',
     '<form class="shopadd mini" data-fam="shop"><input name="item" maxlength="50" placeholder="Adicionar" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',16)+'</button></form>')+
    a.widget('habits',0,'Hábitos','<strong>'+hon+'<small> de '+hab.length+'</small></strong><span class="hint">'+(hab.length?hab.map(x=>{const s=streak(a,x);return s>1?s+' dias: '+esc(x.name):''}).filter(Boolean)[0]||'feitos hoje':'Crie o primeiro')+'</span>',
@@ -339,7 +339,7 @@ const Family=(()=>{
  G=Group('family',{
   feature:'family',label:'Family',create:'Criar a Family',nameLabel:'Nome da família',namePh:'Ex.: Família Correa',ownerLabel:'criou a Family',
   wall:'Só o que está aqui é da família. Sua saúde, suas finanças pessoais e seu diário continuam só seus.',
-  pitch:{title:'Unyo Family',faces:[6,0,5],lead:'Um app à parte para a casa: chame quem mora com você e cuidem de tudo juntos, com a equipe de assistentes.',items:['Início da família com widgets e recados','Tarefas com rodízio, pontos e divisão justa','Lista de compras por corredor que vira gasto','Hábitos juntos e metas da família','Contas da casa, divisão igual ou proporcional e acertos']},
+  pitch:{title:'Unyo Family',faces:[6,0,5],lead:'Uma rotina compartilhada, da lista de compras à divisão das tarefas.',items:['Painel da casa e mural de recados','Tarefas com rodízio, pontos e divisão justa','Lista de compras por corredor que vira gasto','Hábitos juntos e metas da família','Contas da casa, divisão igual ou proporcional e acertos']},
   home:inicio,
   tabs:[
    ['house','Casa',casa,6,a=>{const o=a.list('tasks').filter(t=>!t.done);return o.length?o.filter(t=>t.owner===a.g().me).length+' com você e '+o.length+' na casa. Cada tarefa feita soma pontos.':'Divida as tarefas da casa, com rodízio e pontos para quem ajuda.'},btn('fam-task',-1,icon('plus',17)+'Nova tarefa','primary')],

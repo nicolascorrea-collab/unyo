@@ -11,7 +11,7 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 
 ## Para o ChatGPT (Codex): movimento e animação
 
-- [x] **Abertura do app.** Animação em código baseada na referência de 6,4 s (`f57532d`). Conforme pedido mais recente, toca a cada abertura com a trilha original. A viseira de Juno revela a Home, sem nome ou bordão. Um toque pula e para o som. Onde o navegador bloquear o áudio aparece “Ativar som”. Movimento reduzido mantém Juno estático e transição por opacidade. (`4efc4ef`)
+- [x] **Abertura do app.** Animação em código baseada na referência de 6,4 s (`f57532d`). Conforme pedido mais recente, toca a cada abertura com a trilha original. Juno se encaixa na marca do cabeçalho enquanto a Home aparece, sem nome ou bordão. Um toque pula e para o som. Onde o navegador bloquear o áudio, a animação segue em silêncio, sem botão. Movimento reduzido mantém Juno estático e transição por opacidade. (`4efc4ef`)
 - [x] **Site.** O site original do ChatGPT (`index.html`, `site.css`, `site.js`) voltou para `public/`, com o nome Unyo e os caminhos do repositório. Os movimentos são os originais.
 - [ ] **Arquivos do site que faltam no repositório.** `junto-leve.mp4` (filme do topo, hoje usa `unyo/Equipe.mp4`), `business-mobile.mp4` (filme "Ver o conceito", hoje o botão leva aos planos), `capa-completo.jpg` e `capa-empresa.jpg`. Subir com a marca Unyo e religar em `public/site.js`.
 - [x] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business). (`f57532d`)
