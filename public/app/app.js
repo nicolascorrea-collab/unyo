@@ -645,7 +645,6 @@ function messages(){
  for(const b of chips.querySelectorAll('[data-act="ask"]'))b.remove()
  const seen=new Set(log.slice(-8).filter(m=>m.agent===-1).map(m=>m.text))
  const choices=prompts[talk].map((s,j)=>({s,j})).filter(o=>!seen.has(o.s))
- for(const o of choices.slice(0,4-chips.children.length))chips.insertAdjacentHTML('beforeend',btn('ask',o.j,esc(o.s)))
  $('#suggest').innerHTML=last?.flow?Flow.chips(last.flow):last?.login?btn('access','login',icon('team')+'Entrar para conversar com a IA','primary wide'):last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?'':last?.plan?btn('flow-start',0,icon('team',17)+'Montar o plano com a equipe','primary wide'):last?.suggestTask?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }

@@ -125,7 +125,8 @@ with sync_playwright() as p:
     A = "Family.group.api"
     assert ev("[...document.querySelectorAll('nav button')].map(b=>b.textContent.trim())")[2] == 'Family'
     ev("Family.group.api.open('house')")
-    click('[data-act="fam-starter"]'); t.wait_for_function(A+".list('tasks').length===5")
+    ev("Family.group.api.change(p=>{const ids=Family.group.data.members.map(m=>m.id);p.tasks=['Lavar a louça','Tirar o lixo','Lavar roupa','Limpar o banheiro','Fazer o mercado'].map((name,i)=>({id:'t'+i,name,room:'Limpeza',effort:1+(i%3),repeat:i<2?'day':'week',date:day(),owner:Family.group.data.me,rotate:ids,done:false,by:Family.group.data.me,hist:[]}))},null)")
+    t.wait_for_function(A+".list('tasks').length===5")
     tid = ev(A+".list('tasks')[0].id"); owner = ev(A+".list('tasks')[0].owner")
     click(f'[data-act="fam-done"][data-v="{tid}"]')
     t.wait_for_function(A+f".list('tasks')[0].date>day() && {A}.list('tasks')[0].owner!=='{owner}'")
@@ -155,10 +156,12 @@ with sync_playwright() as p:
     click('[data-act="fam-checkout"]'); fill(amount='90,00')
     t.wait_for_function(A+".list('expenses').length===1 && "+A+".list('shop').length===0")
     t.wait_for_function("state.money.some(x=>x.ref&&x.ref.startsWith('family:')&&x.amount===-4500)")  # minha parte no Nico
-    assert t.locator('[data-act="fam-again"]').count()>=1, 'comprar de novo'
+    assert t.locator('[data-act="fam-again"]').count()==0, 'sem atalhos de ideias'
     # Hábitos juntos
     ev("Family.group.api.open('habits')")
-    click('[data-act="fam-hstarter"]'); t.wait_for_function(A+".list('habits').length===3")
+    for name, mode in [('Jantar juntos sem celular','together'),('Ler 10 minutos','each'),('Caminhar juntos','together')]:
+        click('[data-act="fam-habit"][data-v="-1"]'); fill(name=name, mode=mode); t.wait_for_function("!dlg.open")
+    t.wait_for_function(A+".list('habits').length===3")
     hid = ev(A+".list('habits')[1].id"); click(f'[data-act="fam-hmark"][data-v="{hid}"]')
     t.wait_for_function(A+f".list('habits')[1].log[day()]?.length===1")
     assert t.locator('.hgrid').count()==3
@@ -224,9 +227,8 @@ with sync_playwright() as p:
     t.wait_for_function(f"state.money.length=={n0+1}")
     close(); ev('go(4)'); t.wait_for_selector('#grp-family')
     # Caixinha do Natal: guardar do saldo livre e usar para pagar presentes
-    ev("Family.group.api.open('goals')"); click('[data-act="fam-goal"][data-v="tpl:Natal"]')
-    assert ev("document.querySelector('dialog [name=target]').value")=='1.000,00'
-    fill(monthly='200,00')
+    ev("Family.group.api.open('goals')"); click('[data-act="fam-goal"][data-v="-1"]')
+    fill(name='Natal', target='1.000,00', monthly='200,00')
     t.wait_for_function("Family.group.api.list('goals').some(x=>x.name==='Natal')")
     gid = ev("Family.group.api.list('goals').find(x=>x.name==='Natal').id"); s1 = ev("Family.saldo()"); l1 = ev("Family.livre()")
     click(f'[data-act="fam-give"][data-v="{gid}"]'); fill(amount='300,00', src='free')

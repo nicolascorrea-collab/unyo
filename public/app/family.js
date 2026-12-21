@@ -132,7 +132,7 @@ const Family=(()=>{
   return (F.tot?head('Divisão da casa na semana')+'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+(r.pts===1?' ponto':' pontos')+' na semana</span>').join('')+'</div>':'')+
    head('Tarefas da casa',btn('fam-task',-1,icon('plus',16)+'Tarefa','soft'))+
    (L.length?groups.filter(([,x])=>x.length).map(([h,x])=>'<h3 class="famsub">'+h+'</h3>'+x.map(t=>taskRow(a,t)).join('')).join('')
-    :'<p class="empty">Cadastre as tarefas da casa, o esforço de cada uma e quem faz. Com rodízio, a vez passa sozinha.</p>'+btn('fam-starter',0,'Começar com tarefas comuns','wide soft'))+
+    :'<p class="empty">Cadastre as tarefas da casa, o esforço de cada uma e quem faz. Com rodízio, a vez passa sozinha.</p>')+
    head('Pontos e prêmios',btn('fam-reward',-1,icon('plus',16)+'Prêmio','soft'))+
    '<div class="fairkey">'+g.members.map(m=>'<span>'+a.dot(m.id)+a.who(m.id)+' · '+wallet(a,m.id)+' pts</span>').join('')+'</div>'+
    (rw.length?rw.map(r=>'<div class="trow">'+btn('fam-reward',r.id,'<b>'+esc(r.name)+'</b><small>'+r.cost+' pontos</small>','tmain')+btn('fam-redeem',r.id,mine>=r.cost?'Trocar':'Faltam '+(r.cost-mine),'chip'+(mine>=r.cost?'':' off'))+'</div>').join('')
@@ -141,11 +141,9 @@ const Family=(()=>{
  // ---------- Compras: por corredor, comprar de novo e fechar a compra como gasto da casa ----------
  function compras(a){
   const L=a.list('shop'),open=L.filter(x=>!x.done),got=L.filter(x=>x.done),hist=a.P().shopHist||{}
-  const again=Object.entries(hist).filter(([n])=>!open.some(x=>x.name.toLowerCase()===n)).sort((x,y)=>y[1]-x[1]).slice(0,8)
   const by={};for(const x of open)(by[x.aisle||aisle(x.name)]??=[]).push(x)
   const row=x=>'<div class="trow'+(x.done?' done':'')+'">'+btn('fam-shop',x.id,icon('check',15),'check',(x.done?'Desmarcar ':'Peguei: ')+esc(x.name))+'<span class="tmain"><b>'+(x.qty>1?x.qty+' × ':'')+esc(x.name)+'</b><small>'+a.who(x.by)+'</small></span>'+btn('fam-shopdel',x.id,icon('x',14),'round mini','Tirar '+esc(x.name))+'</div>'
   return '<form class="shopadd" data-fam="shop"><input name="item" maxlength="50" placeholder="Ex.: 2 leite" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',18)+'</button></form>'+
-   (again.length?'<div class="habchips">'+again.map(([n])=>btn('fam-again',n,icon('plus',13)+esc(n),'hchip')).join('')+'</div>':'')+
    (open.length?Object.keys(by).sort((x,y)=>AISLES.findIndex(q=>q[0]===x)-AISLES.findIndex(q=>q[0]===y)).map(k=>'<h3 class="famsub">'+k+'</h3>'+by[k].map(row).join('')).join(''):'<p class="empty">Lista vazia. Quem lembrar, anota; quem for ao mercado, marca o que pegou.</p>')+
    (got.length?'<h3 class="famsub">No carrinho · '+got.length+'</h3>'+got.map(row).join('')+'<div class="twobtn">'+btn('fam-shopclear',0,'Só limpar','soft')+btn('fam-checkout',0,icon('credit',16)+'Fechar compra','primary')+'</div>':'')
  }
@@ -159,16 +157,15 @@ const Family=(()=>{
      '<div class="hgrid"><span></span>'+wk.map(w=>'<span class="hday'+(w===d?' now':'')+'">'+'STQQSSD'[days(monday(d),w)]+'</span>').join('')+
      who.map(id=>'<span class="hname">'+a.who(id)+'</span>'+wk.map(w=>'<i class="hdot'+((x.log?.[w]||[]).includes(id)?' on':'')+(w>d?' fut':'')+'" style="--pc:'+color(a,id)+'"></i>').join('')).join('')+'</div>'+
      '<p class="hstat">'+(goal?wc+' de '+goal+' nesta semana'+(wc>=goal?' · meta da semana batida':''):s?s+(s===1?' dia seguido':' dias seguidos')+(x.mode==='together'?' juntos':''):'Comece hoje')+(x.best&&x.best>s?' · recorde '+x.best:'')+'</p></div>'}).join('')
-   :'<p class="empty">Hábitos que a família faz junto: jantar sem celular, ler antes de dormir, caminhar no domingo.</p>'+btn('fam-hstarter',0,'Sugestões para começar','wide soft'))
+   :'<p class="empty">Hábitos que a família faz junto: jantar sem celular, ler antes de dormir, caminhar no domingo.</p>')
  }
  // ---------- Metas juntos: dinheiro ou vezes, com prazo e quanto falta por mês ----------
  function metas(a){
   const list=a.list('goals')
   const gd=guardado(a),lv=livre(a)
-  const ideas='<div class="habchips">'+GOALIDEAS.filter(([n])=>!list.some(x=>x.name===n)).slice(0,4).map(([n])=>btn('fam-goal','tpl:'+n,icon('plus',13)+esc(n),'hchip')).join('')+'</div>'
   const title='<div class="familyFunds goalsFunds"><div><span>Guardado nas metas</span><b>'+money(gd)+'</b></div><div><span>Livre no saldo</span><b class="'+(lv<0?'neg':'')+'">'+(lv<0?'−':'')+money(Math.abs(lv))+'</b></div></div>'+head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))
-  if(!list.length)return title+'<p class="empty">Juntem dinheiro para o Natal, a casa própria ou uma viagem. O que vocês guardam fica separado no saldo da família.</p>'+ideas
-  return title+ideas+'<div class="goalCards">'+list.map(x=>{
+  if(!list.length)return title+'<p class="empty">Juntem dinheiro para o Natal, a casa própria ou uma viagem. O que vocês guardam fica separado no saldo da família.</p>'
+  return title+'<div class="goalCards">'+list.map(x=>{
    const cash=x.type!=='count',current=x.current||0,left=Math.max(0,x.target-current),done=left===0
    const value=v=>cash?money(v):v.toLocaleString('pt-BR')
    const withUnit=v=>value(v)+(!cash&&x.unit?' '+esc(x.unit):'')

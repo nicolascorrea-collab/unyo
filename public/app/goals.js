@@ -59,7 +59,7 @@ const Goals=(()=>{
    '<p class="wq">Registros</p><div class="wlog">'+log.map((r,k)=>[r,k]).reverse().slice(0,12).map(([[d,n],k])=>'<div><span>'+fmt(d,{day:'numeric',month:'short'})+'</span><b>'+(n>0?'+':'')+fmtVal(g,n)+'</b>'+btn('goal-undo',g.id+'|'+k,icon('x',16),'round mini','Apagar registro')+'</div>').join('')+'</div>'
  }
  function form(i,g){
-  const presets=g?'':'<div class="flowchips">'+(PRESETS[i]||[]).map(([n,t,u,s],k)=>btn('goal-preset',i+':'+k,esc(n),'chip')).join('')+'</div>'
+  const presets=''
   modal(g?'Editar meta':'Nova meta',presets+'<form data-entry="'+i+'">'+field('Meta','name',g?.name||'','text','required maxlength="50"')+
    '<div class="two">'+field('Objetivo','target',g?.target??'','number','required min="0.1" step="any" inputmode="decimal"')+
    '<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((g?.unit||(i===1?'money':'x'))===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
