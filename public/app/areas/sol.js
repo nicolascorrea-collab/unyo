@@ -27,7 +27,7 @@
   ['Um dia de cultura','Exposição ou museu','Café e leitura','10:00','11:30'],
   ['Pausa em casa','Preparar um lanche','Sessão de cinema','18:00','19:00']
  ]
- const scene=()=>'<div class="tripScene"><small>Com Sol</small><strong>Tempo pra você.</strong>'+face(5,84)+'<svg class="sea" viewBox="0 0 350 47" preserveAspectRatio="none"><path fill="#62cfff" d="M0 10 Q45 -7 90 10T180 10T270 10T360 10V50H0Z"/><path fill="#3269e9" d="M0 25 Q45 9 90 25T180 25T270 25T360 25V50H0Z"/></svg></div>'
+ const scene=()=>'<div class="tripScene"><small>Com Sol</small><strong>Tempo pra você.</strong>'+face(5,84)+Desk.sea()+'</div>'
  function page(tab){
   const prefs=state.profile?.leisure||{}
   const intro=tab===0?panel('Planejar com Sol',scene()+line([prefs.likes?.join(' · '),prefs.budget?'Orçamento mensal '+money(prefs.budget*100):''].filter(Boolean).join(' · '))+buttons(link('splitQuick','','Dividir conta','soft'),link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):

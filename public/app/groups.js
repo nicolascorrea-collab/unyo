@@ -20,7 +20,14 @@ function Group(kind,cfg){
   loading??=rpc('org_load').then(r=>{g=r;loaded=Date.now();return g}).finally(()=>{loading=null})
   return loading
  }
- function redraw(){const h=host();if(h){h.innerHTML=body();syncTabs()}}
+ function redraw(){
+  const h=host()
+  if(!h)return
+  const waiting=h.querySelector(':scope > .loadingGroup')
+  h.innerHTML=body()
+  syncTabs()
+  if(waiting&&tab==='home')Motion.arrive(kind==='family'?4:5)
+ }
  // Salvar com segurança: pega a versão mais nova, aplica a mudança e grava; se outra pessoa salvou no meio, tenta de novo.
  async function change(fn,msg){
   for(let k=0;k<3;k++){
@@ -43,7 +50,7 @@ function Group(kind,cfg){
   if(!Plans.has(cfg.feature))return cover(Plans.showcase(cfg.feature,cfg.pitch))
   if(!user)return cover('<section class="showcase"><h1>'+cfg.pitch.title+'</h1><p>Entre na sua conta para usar.</p>'+btn('access','login','Entrar','primary wide')+'</section>')
   if(g===null||Date.now()-loaded>20000)load().then(redraw).catch(e=>{const h=host();if(h)h.innerHTML='<p class="empty">'+(e===403?'Ative sua conta com o convite.':'Não foi possível carregar agora. Confira a conexão.')+'</p>'})
-  return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty">Carregando…</p>':body())+'</div>'
+  return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty loadingGroup">Carregando…</p>':body())+'</div>'
  }
  // Cada grupo é um app à parte: um início próprio (com equipe e widgets) e as seções abrem por cima, com Voltar.
  function body(){
@@ -91,7 +98,9 @@ function Group(kind,cfg){
  const picked=(d,name)=>g.members.filter(m=>d[name+'_'+m.id]).map(m=>m.id)
  // Formulário por cima da página; ao salvar, volta para a aba.
  function form(title,html,onSave,del){
-  modal(title,'<form>'+html+submit('Salvar')+'</form>'+(del?btn('grp-del',kind+':'+del,'Excluir','danger wide'):''),async d=>{const ok=await onSave(d);if(ok!==false&&dlg.open)dlg.close()})
+  const area=cfg.tabs.find(t=>t[0]===tab)
+  const agent=area?.[3]??(html.includes('name="amount"')?1:kind==='business'?3:6)
+  modal(title,'<form data-entry="'+agent+'">'+html+submit('Salvar')+'</form>'+(del?btn('grp-del',kind+':'+del,'Excluir','danger wide'):''),async d=>{const ok=await onSave(d);if(ok!==false&&dlg.open)dlg.close()})
  }
  async function invite(){
   try{

@@ -12,15 +12,18 @@ with sync_playwright() as p:
     t.locator('.skipIntro').tap()
     t.locator('[data-act="guest"]').last.tap()
     ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")
+    animations = set()
     for tab in [1,4,5,3,0]:
         t.locator(f'nav button[data-v="{tab}"]').tap()
         assert ev("view")==tab
+        animations.add(ev("getComputedStyle(document.querySelector('nav .selected .ic')).animationName"))
         assert ev("""() => {
           const old=main.firstElementChild, current=document.querySelector('nav [aria-current=page]')
           if (!current?.disabled || !firstTab.isConnected) return false
           for(let i=0;i<20;i++) current.dispatchEvent(new MouseEvent('click',{bubbles:true}))
           return old===main.firstElementChild
         }""")
+    assert len(animations)==5 and 'none' not in animations, animations
     ev("state.goals=Array.from({length:7},(_,agent)=>({agent,id:'g'+agent,name:'Uma viagem de férias em família',unit:agent===1?'money':'x',current:1200,target:2200,step:100,until:shift(day(),20)}))")
     for width in [390,320]:
         t.set_viewport_size({'width':width,'height':760})
@@ -30,6 +33,8 @@ with sync_playwright() as p:
             assert t.locator('nav button.selected').is_enabled()
             assert t.locator('.goalCard').count()==1,agent
             assert ev("""[...document.querySelectorAll('.goalCard,.workScale,.workBanner,.workNumber,.goalFoot')].every(el=>el.scrollWidth<=el.clientWidth+1)"""), (agent,width)
+            if agent==5:
+                assert t.locator('.workHero .tide').count()==2
             if os.getenv('SHOT') and agent in [0,1]:
                 for sel in ['.goals','.workBanner' if agent==1 else '.workNumber']:
                     t.locator(sel).first.evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -37,6 +42,25 @@ with sync_playwright() as p:
                     t.screenshot(path=f'/tmp/screen{agent}{sel}{width}.png')
         t.locator('nav button.selected').tap()
         assert ev('Desk.index===-1 && view===1')
+    for kind in ['habits','tasks','money']:
+        ev("kind=>edit(kind,-1)",kind)
+        assert ev("dlg.scrollWidth<=dlg.clientWidth && dlg.querySelectorAll('.entryIcon').length===1"), kind
+    t.fill('dialog [name=amount]', 'R$ 10,50')
+    t.fill('dialog [name=name]', 'Mercado teste')
+    t.locator('.entrySave button').tap()
+    assert ev("state.money.some(x=>x.name==='Mercado teste'&&x.amount===-1050)")
+    before=ev("state.diary[day()]?.water||0")
+    ev("Tracker.waterSheet()")
+    t.locator('[data-ml="300"]').tap()
+    assert t.locator('dialog [name=ml]').input_value()=='300'
+    t.fill('dialog [name=ml]', '275')
+    assert not t.locator('.wchips .on').count()
+    t.get_by_text('Registrar 275 ml', exact=True).tap()
+    assert ev("state.diary[day()].water")==before+275
+    t.route('https://**/*', lambda route: route.abort())
+    ev("user={id:'teste'};chat(6);showMode(day());showMode(null)")
+    assert t.locator('.sim').inner_text()=='Não envie dados sensíveis'
+    ev("user=null;dlg.close()")
     t.emulate_media(reduced_motion='reduce')
     assert ev("getComputedStyle(document.querySelector('#logo .face')).animationName==='none'")
     assert not errors, errors

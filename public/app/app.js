@@ -227,13 +227,39 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  if(typeof Family!=='undefined')Family.preload()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
-function modal(title,html,submit){
+// Um mesmo cabeçalho para os registros, sem alterar login, chat ou checkout.
+function prepareEntry(agent){
+ const form=$('#inside form')
+ if(!form||!names[agent])return
+ const inside=$('#inside')
+ inside.classList.add('entrySheet')
+ inside.style.setProperty('--entryTint',colors[agent])
+ inside.style.setProperty('--entryInk',['#06654f','#214fb2','#9b3811','#6132b4','#a62455','#835100','#5335a6'][agent])
+ $('#title').insertAdjacentHTML('beforebegin','<span class="entryIcon">'+face(agent,38)+'</span>')
+ const saveButton=form.querySelector(':scope > button.primary.wide:not([type="button"])')
+ if(saveButton){
+  const footer=document.createElement('div')
+  footer.className='entrySave'
+  saveButton.before(footer)
+  footer.append(saveButton)
+ }
+}
+function modal(title,html,submit,agent){
  delete dlg.dataset.tour
  const backToProfile=dlg.open&&(dlg.classList.contains('profileSheet')||dlg.hasAttribute('data-from-profile'))&&title!=='Meu perfil'
  dlg.toggleAttribute('data-from-profile',backToProfile)
+ const replacing=dlg.open
+ $('#inside').classList.remove('entrySheet')
  play.pause();talk=-1;summaryDay=null;dlg.className=''
  $('#inside').onchange=null
  $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
+ const form=$('#inside form')
+ const marker=form?.dataset.entry
+ if(marker!==undefined)agent=Number(marker)
+ if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
+ prepareEntry(agent)
+ if(replacing&&!state.quiet&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  $('#inside').animate([{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:220,easing:'cubic-bezier(.2,.75,.24,1)'})
  dlg.setAttribute('aria-labelledby','title')
  if(!dlg.open)dlg.showModal()
  // O teclado só abre quando a pessoa toca num campo.
@@ -311,10 +337,19 @@ function edit(kind,id,message,fromDay){
  let h=kind==='habits',f=kind==='money',list=state[kind],obj=list[id],title=h?'hábito':f?'lançamento':'tarefa'
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
- modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form>'+field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64"'+(h?' placeholder="Ex.: Caminhar, ler, beber água"':''))+
- (h?habitFields(initial):'')+
- (h?'':field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')+
- (f?(!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():'')+'<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'+field('Valor em reais','amount',initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):'','text','inputmode="decimal" placeholder="0,00" required maxlength="20"')+categoryField(initial?.category)+(obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':''):field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')))+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ const description=field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64" placeholder="'+(h?'Ex.: Caminhar, ler, beber água':f?'Ex.: Mercado, aluguel, salário':'Ex.: Buscar a encomenda')+'"')
+ const dateInput=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
+ let fields
+ if(f){
+  const scope=!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():''
+  const amount=initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):''
+  const type='<label>Tipo<select name="type"><option value="-1">Despesa</option><option value="1" '+(initial?.amount>0?'selected':'')+'>Receita</option></select></label>'
+  fields='<label class="entryMoney">Valor<span><b aria-hidden="true">R$</b><input aria-label="Valor em reais" name="amount" value="'+amount+'" type="text" inputmode="decimal" placeholder="0,00" required maxlength="20"></span></label>'+
+   description+'<div class="two entryDate">'+type+dateInput+'</div>'+categoryField(initial?.category)+scope+
+   (obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':'')
+ }else if(h)fields=description+habitFields(initial)
+ else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label>':'')
+ modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form data-entry="'+(f?1:h?0:2)+'">'+fields+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
  if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')
@@ -503,7 +538,7 @@ function summaryControls(){
 function showMode(d){
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
- $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
+ $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
  for(const b of dlg.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String((b.dataset.v==='day')===!!d))
  const box=$('#brief')
  box.hidden=!d
@@ -591,7 +626,7 @@ dlg.addEventListener('close',()=>setTimeout(()=>{if(!dlg.open)window.chatScope=n
 function chatIn(scope,i){window.chatScope=scope;chat(i)}
 function chat(i,briefDate=null){
  if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return Desk.open(3)
- modal(face(i,34)+names[i]+' · '+(window.chatScope==='family'?'Family':window.chatScope==='business'?'Business':i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'IA Gemini · Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
+ modal(face(i,34)+names[i]+' · '+(window.chatScope==='family'?'Family':window.chatScope==='business'?'Business':i===6?'Equipe':roles[i]),'<div class="stage ag'+i+'">'+face(i,104)+btn('sound',i,icon('sound',17)+'Ouvir','listen')+'</div><small class="sim">'+(user?'Não envie dados sensíveis':'Simulação local · '+(i===3?Checkout.current()==='free'?'Premium em demonstração':Checkout.PLANS[Checkout.current()].name+' ativo':'Use exemplos fictícios'))+'</small>'+(i===6?summaryControls():'')+'<div class="history" aria-live="polite"></div><div id="suggest"></div><div class="chips">'+btn('area',i,icon('up',16)+Desk.titles[i],'special')+btn('tool',i,Desk.modules[i].tool.label,'special')+(i===6?'':btn('special',i,icon('spark',16)+shortcuts[i],'special'))+''+'</div><form class="compose"><input name="name" aria-label="Mensagem" placeholder="Escreva uma mensagem…" required maxlength="200">'+(Voice.can?'<button type="button" class="mic" data-act="mic" data-v="0" aria-label="Falar">'+Voice.icon+'</button>':'')+'<button class="primary" aria-label="Enviar">'+icon('send')+'</button></form>',d=>send(d.name))
  talk=i;dlg.className=i===6?'chat juno':'chat';messages()
  if(i===6)showMode(briefDate)
 }
@@ -788,7 +823,12 @@ function celebrate(b){
   dot.animate([{transform:'scale(.3)'},{transform:'translate('+x+'px,'+y+'px) rotate(140deg)',offset:.52},{transform:'translate('+x*1.35+'px,'+(y+60)+'px) rotate(330deg)',opacity:0}],{duration:840,easing:'ease-out'}).onfinish=()=>dot.remove()
  }
 }
-function go(i,back){if(!back&&(view!==i||Desk.index!==-1))Back.push();Desk.leave();view=i;render();window.scrollTo({top:0,behavior:"instant"})}
+function go(i,back){
+ const entering=view!==i||Desk.index!==-1
+ if(!back&&entering)Back.push()
+ Desk.leave();view=i;render(false);window.scrollTo({top:0,behavior:'instant'})
+ if(entering)Motion.arrive(i)
+}
 // Trilha das telas: o botão Voltar no topo leva para a tela anterior.
 const Back={trail:[],
  push(){const s={view,area:Desk.index,tab:Desk.tab,date};const l=this.trail.at(-1);if(!l||l.view!==s.view||l.area!==s.area||l.tab!==s.tab)this.trail.push(s);if(this.trail.length>30)this.trail.shift()},

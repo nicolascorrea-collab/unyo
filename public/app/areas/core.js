@@ -40,7 +40,7 @@ const Desk=(()=>{
  const option=(title,key,options,v)=>'<label>'+title+'<select name="'+key+'">'+options.map((s,j)=>'<option value="'+j+'" '+(j===v?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'
  const check=(key,label,checked=false)=>'<label class="toggle"><input type="checkbox" name="'+key+'" '+(checked?'checked':'')+'>'+esc(label)+'</label>'
  function form(title,fields,label,submitter,extra=''){
-  modal(title,'<form>'+fields+submit(label)+'</form>'+extra,submitter)
+  modal(title,'<form>'+fields+submit(label)+'</form>'+extra,submitter,current>=0?current:undefined)
  }
  function change(fn,message){
   const before=JSON.stringify(state)
@@ -140,14 +140,21 @@ Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(
 Desk.stats=(...pairs)=>'<div class="workScale">'+pairs.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
 Desk.bars=(items,color,maxValue=Math.max(1,...items.map(x=>+x.val||0)))=>'<div class="trendBars" style="--bar:'+color+'">'+items.map(x=>'<div><b>'+(x.val==null?'–':localNum(x.val))+'</b><span><i style="height:'+Math.min(100,100*(x.val||0)/maxValue)+'%"></i></span>'+esc(x.label)+'</div>').join('')+'</div>'
 // Independent line drawings follow the mascot without intercepting touch events.
+// As curvas se repetem a cada 180 unidades. O deslocamento de meio SVG
+// fecha o ciclo sem expor as bordas ou cortar a crista de uma onda.
+Desk.sea=()=>['far','near'].map(layer=>
+ '<svg aria-hidden="true" class="tide '+layer+'" viewBox="0 0 360 60" preserveAspectRatio="none"><path d="M0 18 C30 8 60 8 90 18 S150 28 180 18 S240 8 270 18 S330 28 360 18 V62 H0 Z"/></svg>'
+).join('')
 Desk.art=i=>{
+ if(i===5)return Desk.sea()
+
  const scenes=[
   '<path d="M2 129H52L66 100L87 174L115 44L146 150L159 129H190M321 129H365L387 93L414 162L433 129H493"/><path d="M365 39C344 1 289 45 365 83C438 45 387 1 365 39Z" fill="#ffffff80"/>',
   '<path d="M60 233V192H101V233M120 233V158H161V233M299 233V127H340V233M359 233V81H400V233" fill="#ffffff85"/><path d="M36 168L141 105L178 122L337 22M301 21L339 21L332 60"/><circle cx="77" cy="64" r="35" fill="#fff"/><text x="64" y="79" fill="currentColor" stroke="none" font-size="45">$</text>',
   '<circle cx="232" cy="120" r="129" stroke-dasharray="3 17"/><circle cx="232" cy="120" r="113" fill="#ffffff82"/><path d="M50 97H113M18 120H89M65 143H110M326 52L356 19M307 29L315 39M373 161L388 175L419 138"/>',
   '<path d="M8 207L110 128L160 159L266 94L305 127L404 24M363 29L409 18L403 60"/><path d="M22 219L98 188L124 201L147 167L232 217L345 174L389 186L434 126" stroke-dasharray="4 12"/><circle cx="110" cy="128" r="10" fill="white"/><circle cx="305" cy="127" r="10" fill="white"/>',
   '<g transform="rotate(-14 125 100)"><rect x="66" y="21" width="139" height="174" rx="14" fill="#fff"/><path d="M87 60H174M87 79H158M87 98H126"/></g><g transform="rotate(19 319 119)"><rect x="242" y="51" width="132" height="162" rx="12" fill="#fff"/><path d="M278 87H343M278 107H343M278 127H343M278 147H312"/></g>',
-  '<path d="M237 13V-7M131 39L112 14M62 101L34 85M364 45L385 18M393 103L445 85" stroke-width="9"/><path d="M0 175Q53 140 110 175T220 175T330 175T440 175V260H0" fill="#fff"/><path d="M43 209Q102 174 157 209T267 209T377 209T487 209" />',
+  '', // A Sol usa a cena de mar com duas camadas.
   '<ellipse cx="238" cy="124" rx="195" ry="61" transform="rotate(-24 238 124)"/><ellipse cx="238" cy="124" rx="179" ry="81" transform="rotate(20 238 124)" stroke-dasharray="4 12"/><circle cx="85" cy="184" r="15" fill="#fff"/><circle cx="367" cy="36" r="13" fill="#fff"/>'
  ]
  return '<svg aria-hidden="true" viewBox="0 0 440 235" class="scenery" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+scenes[i]+'</svg>'

@@ -165,7 +165,6 @@
 .tripScene{overflow:hidden;position:relative;background:linear-gradient(#ffe5ae,#ffeeca);padding:21px 16px 54px;border-radius:18px;color:#3a2817}
 .tripScene strong{display:block;font-size:26px;letter-spacing:-.05em}
 .tripScene .face{position:absolute;bottom:5px;right:17px;animation:float 2s infinite alternate}
-.tripScene svg.sea{position:absolute;bottom:-2px;left:0;width:110%;height:47px}
 @media(max-width:800px){
  .subnav{top:calc(69px + env(safe-area-inset-top))}
  .scenery{width:49%;right:-7%;height:auto;top:31%}
@@ -256,4 +255,27 @@
  .weekResults{gap:8px}
  .weekResult{padding:12px}
  .weekResult strong{font-size:19px}
+}
+
+/* Mar contínuo. As ondas fecham na parte de baixo do cartão. */
+.workspace[data-id="5"] .workHero{isolation:isolate;background:linear-gradient(156deg,#fff2d5,#ffe5aa)}
+.workspace[data-id="5"] .workHero>div{position:relative;z-index:3}
+.workspace[data-id="5"] .workHero aside{position:absolute;z-index:1;right:6%;bottom:7%;margin:0;rotate:0deg;line-height:0}
+.workspace[data-id="5"] .workHero aside .ic{left:-8%;top:-6%;width:24px;color:#975000}
+.workspace[data-id="5"] .workHero aside .face{width:clamp(96px,24vw,160px)!important}
+.tripScene{isolation:isolate;padding-bottom:62px}
+.tripScene small{color:#775324}
+.tripScene :is(strong,small){position:relative;z-index:3;max-width:65%}
+.tripScene .face{bottom:10px;right:4%;z-index:1}
+.tide{display:block;position:absolute;pointer-events:none;bottom:-2px;left:0;width:200%;height:100%;max-width:none}
+.tide.far{z-index:0;fill:#62cfff;height:32%}
+.tide.near{z-index:2;fill:#3269e9;height:21%}
+.tripScene .tide.far{height:39%}
+.tripScene .tide.near{height:26%}
+@media(prefers-reduced-motion:no-preference){
+ .tide.far{animation:seaDrift 13s linear infinite}
+ .tide.near{animation:seaDrift 9s linear reverse infinite}
+ .workspace[data-id="5"] .workHero aside .face,.tripScene .face{animation:solSway 4.5s ease-in-out infinite}
+ @keyframes seaDrift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+ @keyframes solSway{0%,100%{transform:translateY(2px) rotate(4deg)}50%{transform:translateY(-5px) rotate(-4deg)}}
 }

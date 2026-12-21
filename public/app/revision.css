@@ -263,6 +263,14 @@ header nav button:disabled:active{transform:none;scale:1}
   header nav::before{transition:left .38s cubic-bezier(.22,.84,.23,1.06)}
   header nav button{transition:color .2s ease}
   header nav button.selected .ic{animation:tabSettle .43s cubic-bezier(.2,.8,.27,1)}
+  header nav button.selected[data-v="1"] .ic{animation-name:teamWave;transform-origin:50% 90%}
+  header nav button.selected[data-v="4"] .ic{animation:familyBeat .55s ease-in-out}
+  header nav button.selected[data-v="5"] .ic{animation-name:barsRise;transform-origin:50% 90%}
+  header nav button.selected[data-v="3"] .ic{animation-name:pageTurn;transform-origin:50% 15%}
+  @keyframes teamWave{0%{transform:rotate(-13deg)}50%{transform:rotate(7deg)}80%{transform:rotate(-2deg)}}
+  @keyframes familyBeat{0%{transform:scale(.9)}32%{transform:scale(1.16)}55%{transform:scale(.98)}75%{transform:scale(1.07)}}
+  @keyframes barsRise{0%{transform:scaleY(.4)}65%{transform:scaleY(1.12)}}
+  @keyframes pageTurn{0%{transform:perspective(70px) rotateX(-58deg)}65%{transform:perspective(70px) rotateX(10deg)}}
   @keyframes tabSettle{0%{transform:scale(.87)}45%{transform:translateY(-3px) scale(1.1)}75%{transform:translateY(1px) scale(.98)}100%{transform:none}}
  }
  body:not(.introActive) #logo .face{transform-origin:48% 78%;animation:junoNod 9s ease-in-out infinite}
@@ -330,3 +338,79 @@ header nav button:disabled:active{transform:none;scale:1}
 .workspace .goalCards .goalAmount>span{min-width:0}
 .workspace .workPanel .workNumber{font-variant-numeric:tabular-nums}
 .quiet nav::before{transition:none}
+
+/* Folhas de registro */
+#inside.entrySheet{--entryWash:color-mix(in srgb,var(--entryTint) 56%,var(--surface));padding-top:18px}
+.dark #inside.entrySheet{--entryWash:color-mix(in srgb,var(--entryInk) 25%,var(--surface))}
+.entrySheet .top{justify-content:flex-start;gap:10px;margin-bottom:16px}
+.entrySheet .top h2{flex:1;min-width:0;letter-spacing:-.045em;font-size:clamp(19px,5.5vw,24px);line-height:1.15}
+.entryIcon{display:grid;place-items:center;width:48px;height:48px;flex:none;background:var(--entryWash);border-radius:17px}
+.entrySheet form>label,.entrySheet form>.two{margin:14px 0}
+.entrySheet .two{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px}
+.entrySheet .two>label{margin:0}
+.entrySheet label{font-size:14px;font-weight:600}
+.entrySheet :is(input:not([type=checkbox],[type=radio]),select,textarea,.nativePicker>span){border-radius:16px}
+.entrySheet :is(input:not([type=checkbox],[type=radio],[type=date],[type=time]),select,textarea):focus{
+ outline:none;border-color:var(--entryInk);box-shadow:0 0 0 3px var(--entryWash);background:var(--surface)
+}
+.entrySheet .nativePicker:focus-within>span{outline-color:var(--entryInk)}
+.entrySheet form .entrySave{padding-top:10px;background:linear-gradient(transparent,var(--surface) 12px);margin-top:6px}
+.entrySheet .entrySave button.primary{background:var(--entryInk);color:#fff;margin:4px 0 0;min-height:50px}
+.entrySheet .entryMoney,.waterSummary{display:block;background:var(--entryWash);color:var(--entryInk);padding:16px 18px;border-radius:21px}
+.dark .entrySheet :is(.entryMoney,.waterSummary){color:var(--entryTint)}
+.entryMoney>span{display:flex;align-items:baseline;gap:9px;margin-top:5px}
+.entryMoney b{font-size:23px}
+#inside .entryMoney input[name=amount]{background:none;color:var(--ink);padding:0;margin:0;box-shadow:none;border:none;min-height:42px;font-size:clamp(25px,7vw,34px);font-weight:660;letter-spacing:-.04em;flex:1;caret-color:var(--entryInk)}
+.entryMoney input::placeholder{color:currentColor;opacity:.55}
+.entryMoney:focus-within{box-shadow:inset 0 0 0 2px currentColor}
+.entrySheet .entryDate{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.entrySheet .entryDate :is(select,.nativePicker>span){padding-inline:10px;min-height:52px}
+.entrySheet .wsum{gap:7px;margin:0;flex-wrap:wrap}
+.entrySheet .wsum span{color:var(--ink);font-size:17px}
+.entrySheet .waterbar{margin:10px 0 0;height:9px;background:color-mix(in srgb,var(--entryInk) 13%,var(--surface))}
+.entrySheet .waterbar i{background:#079978}
+#inside.entrySheet .wq{font-size:16px;margin:18px 0 8px}
+.entrySheet .wchips{padding-bottom:0}
+.entrySheet .wchips .chip{flex:auto;min-height:43px;padding:9px 13px}
+.entrySheet .wchips .chip.on{color:white;background:var(--entryInk);border-color:transparent}
+.entrySheet .wlog{gap:8px}
+.entrySheet .wday{position:relative}
+.entrySheet .wday input{inset:0;width:100%;height:100%;min-height:0;margin:0}
+@media(max-width:365px){
+ .entrySheet form>label,.entrySheet form>.two{margin:10px 0}
+ .entrySheet form .entryMoney{padding:12px}
+ .entrySheet .two.entryDate,.entrySheet .two:has(input[type=date]){grid-template-columns:1fr}
+ .entrySheet .two{gap:12px 8px}
+ .entrySheet .two select{padding-inline:8px}
+}
+@media(min-height:540px){
+ dialog:not(.compact) .entrySheet .entrySave{position:sticky;bottom:-1px;z-index:1;padding-bottom:4px}
+ dialog:has(.entrySheet){scroll-padding-bottom:85px}
+}
+@media(max-width:800px){
+ header nav{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+ header nav button{min-height:54px}
+ header nav:not(.noTab)::before{top:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .entryIcon .face{animation:entryHello .62s cubic-bezier(.2,.74,.25,1)}
+ .entrySheet :is(input,select,textarea,.nativePicker>span,.entryMoney,.chip){transition:background-color .23s,border-color .23s,box-shadow .23s,color .23s,transform .22s}
+ .entrySheet .waterbar i{transform-origin:left;animation:groupMeter .65s cubic-bezier(.22,.8,.23,1) both}
+ @keyframes entryHello{0%{rotate:-10deg;translate:0 3px}60%{rotate:5deg;translate:0 -2px}100%{rotate:0deg;translate:0}}
+ body:not(.quiet) dialog:not(.opening)[open]{animation:sheetIn .34s cubic-bezier(.18,.82,.22,1)}
+ @keyframes sheetIn{from{opacity:0;translate:0 28px}}
+ @supports (transition-behavior: allow-discrete){
+  body:not(.quiet) dialog:not(.opening){
+   opacity:0;translate:0 24px;transition:opacity .17s,translate .22s,overlay .23s allow-discrete,display .23s allow-discrete
+  }
+  body:not(.quiet) dialog:not(.opening)[open]{opacity:1;translate:none;animation:none;transition:opacity .22s,translate .36s cubic-bezier(.18,.82,.22,1)}
+  body:not(.quiet) dialog:not(.opening):not([open]){pointer-events:none}
+  body:not(.quiet) dialog:not(.opening)::backdrop{opacity:0;transition:opacity .22s,overlay .23s allow-discrete,display .23s allow-discrete}
+  body:not(.quiet) dialog:not(.opening)[open]::backdrop{opacity:1}
+  body:not(.quiet) dialog:not(.opening):not([open])::backdrop{pointer-events:none}
+  @starting-style{
+   body:not(.quiet) dialog:not(.opening)[open]{opacity:0;translate:0 32px}
+   body:not(.quiet) dialog:not(.opening)[open]::backdrop{opacity:0}
+  }
+ }
+}

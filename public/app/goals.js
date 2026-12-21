@@ -60,7 +60,7 @@ const Goals=(()=>{
  }
  function form(i,g){
   const presets=g?'':'<div class="flowchips">'+(PRESETS[i]||[]).map(([n,t,u,s],k)=>btn('goal-preset',i+':'+k,esc(n),'chip')).join('')+'</div>'
-  modal(g?'Editar meta':'Nova meta',presets+'<form>'+field('Meta','name',g?.name||'','text','required maxlength="50"')+
+  modal(g?'Editar meta':'Nova meta',presets+'<form data-entry="'+i+'">'+field('Meta','name',g?.name||'','text','required maxlength="50"')+
    '<div class="two">'+field('Objetivo','target',g?.target??'','number','required min="0.1" step="any" inputmode="decimal"')+
    '<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((g?.unit||(i===1?'money':'x'))===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
    '<div class="two">'+field('Cada registro soma','step',g?.step??1,'number','required min="0.1" step="any" inputmode="decimal"')+field('Prazo (opcional)','until',g?.until||'','date',g?'':'min="'+day()+'"')+'</div>'+
