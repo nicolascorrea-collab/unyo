@@ -421,3 +421,4 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 /* Atividade do grupo */
 .actrow{display:flex;gap:8px;align-items:flex-start;padding:6px 0}.actrow .tdot{margin-top:7px;flex:none}.actrow p{margin:0;font-size:15px;overflow-wrap:anywhere}.actrow small{display:block;color:var(--sub);font-size:12px}
 .gw .actrow p{font-size:14px}
+.receiptimg{width:100%;border-radius:16px;display:block}

@@ -92,5 +92,5 @@ const Files=(()=>{
    case 'file-del':{const [i,n]=v.split('|');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir de vez';return}try{await remove(+i,n);dlg.close();note('Arquivo excluído');if(+i===4)Desk.run('library');else list_(+i)}catch{note('Não foi possível excluir agora.')}break}
   }
  })
- return {panel,wipe,list,upload,label,rowHTML}
+ return {panel,wipe,list,upload,label,rowHTML,req,shrink,MAX}
 })()

@@ -92,7 +92,7 @@ const Zuri=(()=>{
    const hint=Math.max(isFinite(n.breakeven)?n.breakeven*1.2:0,o.rev*1.1)
    modal('Meta do mês','<form><p>'+(hint?'A Zuri sugere '+money(Math.round(hint/1000)*1000||hint)+': '+(o.rev?'10% acima de '+label(o.m)+(isFinite(n.breakeven)?' e acima do ponto de equilíbrio':''):'20% acima do ponto de equilíbrio')+'.':'Quanto a empresa quer faturar neste mês?')+'</p>'+
     field('Faturamento desejado','goal',P.goal?(P.goal/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):hint?(Math.round(hint/1000)*10).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','inputmode="decimal" placeholder="0,00"')+submit('Salvar meta')+'</form>',
-    async d=>{await a.change(p=>{p.goal=amountOf(d.goal)||null},'Meta salva');if(dlg.open)dlg.close();render()})
+    async d=>{const f=document.querySelector('#inside form');await a.change(p=>{p.goal=amountOf(d.goal)||null},'Meta salva');if(dlg.open&&document.querySelector('#inside form')===f)dlg.close();render()})
   }
  })
  return {card,context,locked,numbers,tips}

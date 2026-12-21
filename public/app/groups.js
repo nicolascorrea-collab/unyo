@@ -144,7 +144,7 @@ function Group(kind,cfg){
  function form(title,html,onSave,del){
   const area=cfg.tabs.find(t=>t[0]===tab)
   const agent=area?.[3]??(html.includes('name="amount"')?1:kind==='business'?3:6)
-  modal(title,'<form data-entry="'+agent+'">'+html+submit('Salvar')+'</form>'+(del?btn('grp-del',kind+':'+del,'Excluir','danger wide'):''),async d=>{const ok=await onSave(d);if(ok!==false&&dlg.open)dlg.close()})
+  modal(title,'<form data-entry="'+agent+'">'+html+submit('Salvar')+'</form>'+(del?btn('grp-del',kind+':'+del,'Excluir','danger wide'):''),async d=>{const form=document.querySelector('#inside form'),ok=await onSave(d);if(ok!==false&&dlg.open&&document.querySelector('#inside form')===form)dlg.close()})
  }
  async function invite(){
   try{
@@ -186,7 +186,21 @@ function Group(kind,cfg){
   const L=actList().slice(0,3),n=unread()
   return widget('activity',6,'Atividade'+(n?' · '+n+(n>1?' novas':' nova'):''),L.length?L.map(actRow).join(''):'<span class="hint">O que cada pessoa faz aparece aqui.</span>','',true)
  }
- const api={kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ // Comprovantes (foto ou PDF) guardados na pasta do grupo: só quem é do grupo vê.
+ async function attach(file){
+  if(!file?.size||!g)return null
+  file=await Files.shrink(file);if(file.size>Files.MAX)throw 'grande'
+  const ext=(file.type==='application/pdf'?'pdf':file.type.split('/')[1]||'jpg').replace('jpeg','jpg'),path=g.id+'/'+uid()+'.'+ext
+  await Files.req('object/grupos/'+path,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','x-upsert':'false'},body:file,timeout:60000})
+  return {path,type:file.type}
+ }
+ async function viewFile(f){
+  try{const d=await Files.req('object/sign/grupos/'+f.path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:600})});const u=SUPABASE_URL+'/storage/v1'+d.signedURL
+   modal('Comprovante',f.type==='application/pdf'?'<p>Comprovante em PDF.</p><a class="primary wide" href="'+esc(u)+'" target="_blank" rel="noopener">Abrir o PDF</a>':'<img class="receiptimg" src="'+esc(u)+'" alt="Comprovante">')}
+  catch{note('Não foi possível abrir o comprovante agora.',null,'error')}
+ }
+ async function dropFile(f){try{await Files.req('object/grupos',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[f.path]})})}catch{}}
+ const api={attach,viewFile,dropFile,kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')

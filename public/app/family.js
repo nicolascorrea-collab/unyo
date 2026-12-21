@@ -221,7 +221,7 @@ const Family=(()=>{
     :'<p class="empty">Cadastre contas fixas, como aluguel e luz. Ao marcar o pagamento, o gasto entra no mês.</p>')+
    head('Entradas no saldo')+(inc.length?inc.slice(0,15).map(x=>'<div class="trow">'+btn('fam-in',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.by===g.me?'você':a.who(x.by).toLowerCase())+'</small>','tmain')+'<em class="tval pos">+'+money(x.amount)+'</em></div>').join(''):'<p class="empty">O que entra no dinheiro da família: a parte de cada um, um salário na conta conjunta, um presente.</p>')+
    head('Gastos',btn('fam-exp',-1,icon('plus',16)+'Gasto','soft'))+
-   (a.list('expenses').length?a.list('expenses').slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,30).map(x=>'<div class="trow">'+btn('fam-exp',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.settle?'acerto':(x.cat||'Outros')+' · '+(x.paidBy==='fund'?'do saldo da família':x.paidBy===g.me?'você pagou':'pago por '+a.who(x.paidBy).toLowerCase()))+(x.split?.length&&x.split.length<g.members.length&&!x.settle?' · só '+x.split.map(id=>a.who(id).toLowerCase()).join(' e '):'')+'</small>','tmain')+'<em class="tval">'+money(x.amount)+'</em></div>').join('')
+   (a.list('expenses').length?a.list('expenses').slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,30).map(x=>'<div class="trow">'+btn('fam-exp',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.settle?'acerto':(x.cat||'Outros')+' · '+(x.paidBy==='fund'?'do saldo da família':x.paidBy===g.me?'você pagou':'pago por '+a.who(x.paidBy).toLowerCase()))+(x.split?.length&&x.split.length<g.members.length&&!x.settle?' · só '+x.split.map(id=>a.who(id).toLowerCase()).join(' e '):'')+'</small>','tmain')+(x.receipt?btn('fam-receipt',x.id,icon('file',15),'round mini','Ver o comprovante de '+esc(x.name)):'')+'<em class="tval">'+money(x.amount)+'</em></div>').join('')
     :'<p class="empty">Anote o que é da casa e quem pagou: a Unyo calcula a parte de cada um.</p>')+
    '<p class="fine">O dinheiro da casa fica separado das suas finanças pessoais. Ao anotar um gasto, você pode levar a sua parte para o Nico.</p>'
  }
@@ -348,9 +348,10 @@ const Family=(()=>{
    case 'fam-exp':{const x=find('expenses',v)
     a.form(x?'Gasto da casa':'Novo gasto da casa',field('O que foi','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Farmácia"')+
      '<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||today(),'date','required')+'</div>'+
-     sel('Categoria','cat',CATS,x?.cat||'Mercado')+payer(a,x?.paidBy||me)+a.memberChecks('s',x?.split)+(x?'':'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>'),
+     sel('Categoria','cat',CATS,x?.cat||'Mercado')+payer(a,x?.paidBy||me)+a.memberChecks('s',x?.split)+'<label>Comprovante (foto ou PDF, opcional)<input type="file" name="receipt" accept="image/*,application/pdf"></label>'+(x?.receipt?btn('fam-receipt',x.id,icon('file',15)+'Ver o comprovante','link'):'')+(x?'':'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>'),
      async d=>{const n=amountOf(d.amount),ms=a.picked(d,'s');if(!n){note('Confira o valor.',null,'error');return false}if(!ms.length){note('Escolha quem divide.',null,'error');return false}
       const val={name:d.name.trim(),amount:n,date:d.date,paidBy:d.paidBy,cat:d.cat,split:ms.length===g.members.length?null:ms}
+      if(d.receipt?.size){try{val.receipt=await a.attach(d.receipt)}catch(e){note(e==='grande'?'O comprovante passa de 10 MB.':'Não foi possível enviar o comprovante.',null,'error');return false}}
       const nu=x?null:{id:a.uid(),...val,by:me}
       if(!x)a.did('anotou o gasto '+val.name+' ('+money(n)+')');const ok=await a.change(p=>{const L=p.expenses??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,val);else L.push(nu)},'Gasto anotado')
       if(ok&&nu&&d.mine)toNico(a,nu);return ok},x?'expenses|'+v:null);break}
@@ -362,6 +363,7 @@ const Family=(()=>{
       if(!x)a.did('pôs '+money(n)+' no saldo da família');const ok=await a.change(p=>{const L=p.incomes??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,{name:d.name.trim(),amount:n,date:d.date});else L.push(nu)},'Saldo da família atualizado')
       if(ok&&nu&&d.mine){state.money??=[];state.money.push({name:'Para a família · '+nu.name,category:'Outros',amount:-n,date:nu.date,ref:'family-in:'+nu.id});save()}
       return ok},x?'incomes|'+v:null);break}
+   case 'fam-receipt':{const x=find('expenses',v);if(x?.receipt)a.viewFile(x.receipt);break}
    case 'fam-settle':{const [from,to,amt]=v.split('|');if(!two(b,'Confirmar'))break
     a.did('registrou um acerto de '+money(+amt));a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado');break}
    case 'fam-bill':{const x=find('bills',v)
@@ -371,9 +373,9 @@ const Family=(()=>{
      d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
       return a.change(p=>{const L=p.bills??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:n,day:Math.min(31,Math.max(1,+d.day||1)),cat:d.cat,paidBy:d.paidBy};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,paid:{}})},'Conta salva')},x?'bills|'+v:null);break}
    case 'fam-billpay':{const x=find('bills',v);if(!x)break
-    a.form('Pagar '+esc(x.name),field('Valor pago','amount',cents(x.amount),'text','required inputmode="decimal"')+payer(a,x.paidBy||me)+'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
-     async d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}const m=today().slice(0,7)
-      const exp={id:a.uid(),name:x.name,amount:n,date:today(),paidBy:d.paidBy,cat:x.cat||'Contas',split:null,by:me,bill:x.id}
+    a.form('Pagar '+esc(x.name),field('Valor pago','amount',cents(x.amount),'text','required inputmode="decimal"')+payer(a,x.paidBy||me)+'<label>Comprovante (opcional)<input type="file" name="receipt" accept="image/*,application/pdf"></label><label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
+     async d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}const m=today().slice(0,7);let rc=null;if(d.receipt?.size){try{rc=await a.attach(d.receipt)}catch{note('Não foi possível enviar o comprovante.',null,'error');return false}}
+      const exp={id:a.uid(),name:x.name,amount:n,date:today(),paidBy:d.paidBy,cat:x.cat||'Contas',split:null,by:me,bill:x.id,...(rc?{receipt:rc}:{})}
       a.did('pagou '+x.name+' ('+money(n)+')');const ok=await a.change(p=>{const y=(p.bills||[]).find(q=>q.id===v);if(y){(y.paid??={})[m]=true;(p.expenses??=[]).push(exp)}},x.name+' paga')
       if(ok&&d.mine)toNico(a,exp);return ok});break}
    case 'fam-event':{const x=find('events',v)

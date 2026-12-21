@@ -10,12 +10,14 @@ URL = os.getenv('UNYO_TEST_URL', 'http://localhost:3010/app/')
 users, states, tokens, orgs, invites = {}, {}, {}, {}, {}
 pushes = []
 NET = {'off': False}
+uploads = []
 ME = {}
 
 
 def supabase(route):
     req, u = route.request, urlparse(route.request.url)
-    body = json.loads(req.post_data) if req.post_data else {}
+    try: body = json.loads(req.post_data) if req.post_data else {}
+    except Exception: body = {}
     auth = (req.headers.get('authorization') or '').replace('Bearer ', '')
     me = users.get(tokens.get(auth))
 
@@ -25,6 +27,10 @@ def supabase(route):
     path = u.path
     if NET['off'] and path.startswith('/rest/v1/rpc/org_'):
         return route.abort()
+    if path.startswith('/storage/v1/object/sign/grupos/'):
+        return reply({'signedURL': '/object/sign/grupos/x?token=t'})
+    if path.startswith('/storage/v1/object/grupos/'):
+        uploads.append(path); return reply({'Key': path})
     if path == '/functions/v1/assistente':
         return reply({'replies': [{'agent': 6, 'text': 'Deixei pronto para você confirmar.'}], 'plan': [], 'records': [],
                       'group': [{'to': 'family', 'kind': 'compra', 'text': 'leite, pão'}, {'to': 'family', 'kind': 'tarefa', 'text': 'Levar o lixo', 'who': 'Rita', 'when': 1}], 'left': 30})
@@ -281,6 +287,17 @@ with sync_playwright() as p:
     click(f'[data-act="fam-done"][data-v="{tid}"]')
     t.wait_for_function(f"Family.group.api.list('tasks').find(x=>x.id==='{tid}').hist.at(-1)?.[1]==='{kid}'")
     assert ev("Family.balances(Family.group.api).every(x=>x.from!=='"+kid+"'&&x.to!=='"+kid+"')"), 'criança fora do dinheiro'
+    # Comprovante no gasto da casa
+    ev("Family.group.api.open('money')"); click('[data-act="fam-exp"][data-v="-1"]')
+    t.set_input_files('dialog [name="receipt"]', files=[{'name': 'cupom.pdf', 'mimeType': 'application/pdf', 'buffer': b'%PDF-1.4 teste'}])
+    fill(name='Farmácia com nota', amount='42,00')
+    try: t.wait_for_function("Family.group.api.list('expenses').some(x=>x.name==='Farmácia com nota'&&x.receipt&&x.receipt.path.endsWith('.pdf'))")
+    except Exception:
+        print('ERR', errors[-3:], ev("document.querySelector('.toast,.note,#note')?.textContent||''"), ev("dlg.open"), uploads); raise
+    assert any(u.endswith('.pdf') for u in uploads)
+    eid = ev("Family.group.api.list('expenses').find(x=>x.name==='Farmácia com nota').id")
+    t.wait_for_timeout(300); click(f'[data-act="fam-receipt"][data-v="{eid}"]'); t.wait_for_selector('dialog a[href*="sign/grupos"]')
+    close()
     # Agenda: aniversário todo ano
     ev("Family.group.api.open('agenda')")
     click('[data-act="fam-event"][data-v="-1"]'); fill(name='Aniversário da vó', kind='bday', date='1950-'+ev('shift(day(),3)')[5:])

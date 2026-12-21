@@ -1,0 +1,3 @@
+-- Aplicado em 21/12/2026 pelo Claude (migração "group_files_bucket").
+-- Bucket privado "grupos": arquivos em <org_id>/<arquivo>; ler, enviar e apagar só para quem é do grupo (in_group_folder).
+-- Usado nos comprovantes dos gastos e contas pagas do Family.
