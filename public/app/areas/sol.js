@@ -27,10 +27,9 @@
   ['Um dia de cultura','Exposição ou museu','Café e leitura','10:00','11:30'],
   ['Pausa em casa','Preparar um lanche','Sessão de cinema','18:00','19:00']
  ]
- const scene=()=>'<div class="tripScene"><small>Com Sol</small><strong>Tempo pra você.</strong>'+face(5,84)+Desk.sea()+'</div>'
  function page(tab){
   const prefs=state.profile?.leisure||{}
-  const intro=tab===0?panel('Planejar com Sol',scene()+line([prefs.likes?.join(' · '),prefs.budget?'Orçamento mensal '+money(prefs.budget*100):''].filter(Boolean).join(' · '))+buttons(link('splitQuick','','Dividir conta','soft'),link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):
+  const intro=tab===0?panel('Planejar passeio',line([prefs.likes?.join(' · '),prefs.budget?'Orçamento mensal '+money(prefs.budget*100):''].filter(Boolean).join(' · '))+buttons(link('splitQuick','','Dividir conta','soft'),link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):
    tab===1?panel('Itinerário',line('Cada parada aparece na agenda. Toque no nome para editar os horários.')+buttons(link('trip',-1,'Novo roteiro'))):
    panel('Divisão de gastos',line('Os custos das paradas são divididos pelas pessoas do passeio. Simule um orçamento sem salvar ou crie um roteiro.')+buttons(link('quickOuting','','Simular'),link('trip',-1,'Novo roteiro','soft')))
   const ideasPanel=panel('Ideias para começar',ideas.map(([title,a,b],i)=>row('tripIdea',i,title,a+' · '+b)).join(''))

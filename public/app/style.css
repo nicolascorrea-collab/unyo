@@ -22,8 +22,6 @@ nav .selected{background:var(--pale);color:var(--ink)}
 .red:after{content:"";width:8px;height:8px;border:2px solid var(--surface);border-radius:50%;background:#fa6952;position:absolute;top:8px;right:9px}
 .avatar{border-radius:50%;font-weight:600;background:#e7dfff;color:#37265b;margin-left:7px}
 main{padding:32px 0}
-.animate>*{animation:enter .64s cubic-bezier(.2,.8,.2,1) backwards}
-.animate>:nth-child(2){animation-delay:.07s}.animate>:nth-child(3){animation-delay:.14s}.animate>:nth-child(4){animation-delay:.21s}
 .hero{isolation:isolate;background:#e7e1ff;color:#18181c;border-radius:34px;position:relative;overflow:hidden}
 .intro{padding:42px 4.2% 44px;position:relative;z-index:1;width:53%}
 .date{gap:8px;font-weight:500;color:#48435c;font-size:15px}
@@ -40,7 +38,6 @@ p{font-size:18px;letter-spacing:-.025em;color:var(--sub);margin:10px 0 23px}
 .pile button:hover,.pile button:focus-visible{translate:0 -11%;z-index:2}
 .pile button .face{width:100%!important}
 .pile .face,.stage .face,.agent .face{animation:float var(--t) ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.71s)}
-.animate .pile .face svg{animation:jump .93s cubic-bezier(.18,.84,.24,1.32) backwards;animation-delay:calc(.023s * var(--i))}
 .deco{width:100%;position:absolute;animation:glow 3.1s ease-in-out infinite}
 .face svg{width:100%;overflow:visible}
 .face g{translate:var(--gx) var(--gy);transition:translate .24s ease-out}
@@ -75,7 +72,7 @@ small{font-size:14px;color:var(--sub);font-weight:450}
 .list h2{font-size:22px}
 .list .between{margin-bottom:15px}
 .link{color:var(--accent);font-size:15px;font-weight:550;gap:4px;min-height:36px}
-.row{gap:13px;min-height:65px;animation:enter .42s backwards;animation-delay:calc(min(var(--j),6) * .045s)}
+.row{gap:13px;min-height:65px;}
 .row+.row,.transaction+.transaction,.logs .agent+.agent{border-top:1px solid var(--line)}
 .rowTitle{text-align:left;justify-content:flex-start;flex:1;overflow-wrap:anywhere;min-width:0;padding:13px 0}
 .check{border:2px solid #c9c9d0;border-radius:50%;height:24px;width:24px;color:transparent;flex:none}
@@ -127,7 +124,6 @@ input,select{display:block;font-size:16px;width:100%;border:1px solid var(--line
 .confetti{position:fixed;width:8px;height:11px;border-radius:4px;pointer-events:none;z-index:4}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
 @keyframes open{from{opacity:0;transform:translateY(65px) scale(.93)}}
-@keyframes jump{from{transform:translateY(120%) scale(.6)}}
 @keyframes float{from{transform:translateY(2%) rotate(-3deg)}to{transform:translateY(var(--bob,-4%)) rotate(var(--lean,4deg))}}
 @keyframes bounce{to{transform:translateY(-7px) scale(.98,1.05) rotate(5deg)}}
 @keyframes blink{0%,41%,45%,100%{scale:1}43%{scale:1 .1}}
@@ -150,7 +146,7 @@ input,select{display:block;font-size:16px;width:100%;border:1px solid var(--line
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;justify-content:space-evenly;background:var(--surface);border-top:1px solid var(--line);padding:7px 0 calc(7px + env(safe-area-inset-bottom))}
 nav button{flex-direction:column;gap:3px;font-size:12px;min-width:20%;padding:7px 3px;border-radius:17px}
 nav .selected{background:none;color:var(--accent);font-weight:650}
-nav .selected svg{animation:open .36s both}
+
 nav svg{height:23px;width:23px}
 main{padding:18px 0 calc(90px + env(safe-area-inset-bottom))}
 .hero{border-radius:26px}
@@ -289,7 +285,6 @@ dialog #toast.on{display:block}
 .dark .metric{--tint:#412c24;--tone:#ffb18b;--muted:#674331;color:#fff8f3}
 .dark .metric.s1{--tint:#143930;--tone:#71e3be;--muted:#27574a}
 .dark .metric.s2{--tint:#1d304e;--tone:#97bfff;--plot:#649fff;--muted:#384f77}
-.animate .metric{animation:enter .65s calc(.1s + var(--seq)*.095s) backwards}
 .overview{width:100%;text-align:left;justify-content:space-between;gap:10px;position:relative;flex:1}
 .measure{display:flex;flex-direction:column;min-width:0;flex:1;align-self:start}
 .metricLabel,.controls,.newItem{display:flex;align-items:center}

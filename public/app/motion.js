@@ -158,36 +158,13 @@ function draw(t){
    m.notes.splice(i,1);save();memory();note('Lembrança apagada',undo)
   }
  }
- // Cada aba tem uma sequência curta. O conteúdo já responde durante o movimento.
- function arrive(tab){
-  if(reduced())return
-  const stagger=(selector,frames,duration=440,step=34)=>{
-   const items=main.querySelectorAll(selector)
-   items.forEach((el,index)=>{
-    if(index>8)return
-    el.animate(frames,{duration,delay:Math.min(index,6)*step,easing:'cubic-bezier(.19,.8,.22,1)',fill:'backwards'})
-   })
-  }
-  const lift=[{opacity:.35,translate:'0 14px'},{opacity:1,translate:'0 0'}]
-  const settle={translate:'0 0',rotate:'0deg',scale:1,opacity:1}
-  if(tab===0){
-   stagger('.hero',[{opacity:.6,scale:.975,translate:'0 10px'},settle])
-   stagger('.pile .face svg',[{translate:'0 30%',rotate:'-6deg'},{translate:'0 -3%',rotate:'2deg',offset:.72},settle],550,32)
-   stagger('.toolbox button,.tile',lift,390,28)
-  }else if(tab===1){
-   stagger('.areaTile',lift,420,42)
-   stagger('.areaTile .face svg',[{scale:.82,rotate:'-10deg'},{scale:1.04,rotate:'4deg',offset:.66},settle],530,40)
-  }else if(tab===3){
-   stagger('.weekday',[{opacity:.3,translate:'8px 0'},settle],345,27)
-   stagger('.planSummary,.list',lift)
-   stagger('.planSummary .face svg',[{rotate:'-14deg',scale:.9},settle],520)
-  }else if(tab===4||tab===5){
-   const family=tab===4
-   stagger('.grphero,.showcase',lift)
-   stagger('.grpfaces .gp,.crewbtn .face svg',family?[{translate:'0 8px',rotate:'-9deg',scale:.85},settle]:[{opacity:.4,translate:'-8px 0'},settle],420,26)
-   stagger('.gw',family?[{opacity:.35,scale:.965,translate:'0 9px'},settle]:lift,445,38)
-   if(!family)stagger('.gwnums>div,.showcase li',[{opacity:.4,translate:'0 12px'},settle],400,48)
+ // Os ciclos dos personagens e do mar usam o mesmo relógio mesmo após um redesenho.
+ function syncScene(root){
+  if(reduced()||!root.getAnimations)return
+  for(const animation of root.getAnimations({subtree:true})){
+   if(animation.effect?.getTiming().iterations===Infinity && animation.animationName &&
+      animation.effect.target?.closest?.('.face,.tide,.groupArt'))animation.startTime=0
   }
  }
- return {opening,progress,forget,reduced,arrive}
+ return {opening,progress,forget,reduced,syncScene}
 })()

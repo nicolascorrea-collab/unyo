@@ -12,18 +12,21 @@ with sync_playwright() as p:
     t.locator('.skipIntro').tap()
     t.locator('[data-act="guest"]').last.tap()
     ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")
-    animations = set()
+    ev('state.heroCompact=false')
+    gestures={1:'meetEyes',4:'familyLean',5:'followChart',3:'lumeCheck',0:'lookAround'}
     for tab in [1,4,5,3,0]:
         t.locator(f'nav button[data-v="{tab}"]').tap()
         assert ev("view")==tab
-        animations.add(ev("getComputedStyle(document.querySelector('nav .selected .ic')).animationName"))
+        loops=ev("""main.getAnimations({subtree:true}).filter(a=>a.startTime===0).map(a=>a.animationName)""")
+        assert gestures[tab] in loops,(tab,loops)
+        assert ev("""[...main.querySelectorAll('.hero,.areaTile,.showcase,.weekday,.gw,.list')]
+            .every(el=>!el.getAnimations().some(a=>a.effect.getKeyframes().some(k=>'translate' in k||'opacity' in k)))""")
         assert ev("""() => {
           const old=main.firstElementChild, current=document.querySelector('nav [aria-current=page]')
           if (!current?.disabled || !firstTab.isConnected) return false
           for(let i=0;i<20;i++) current.dispatchEvent(new MouseEvent('click',{bubbles:true}))
           return old===main.firstElementChild
         }""")
-    assert len(animations)==5 and 'none' not in animations, animations
     ev("state.goals=Array.from({length:7},(_,agent)=>({agent,id:'g'+agent,name:'Uma viagem de férias em família',unit:agent===1?'money':'x',current:1200,target:2200,step:100,until:shift(day(),20)}))")
     for width in [390,320]:
         t.set_viewport_size({'width':width,'height':760})
@@ -34,7 +37,7 @@ with sync_playwright() as p:
             assert t.locator('.goalCard').count()==1,agent
             assert ev("""[...document.querySelectorAll('.goalCard,.workScale,.workBanner,.workNumber,.goalFoot')].every(el=>el.scrollWidth<=el.clientWidth+1)"""), (agent,width)
             if agent==5:
-                assert t.locator('.workHero .tide').count()==2
+                assert t.locator('main .tide').count()==2 and not t.locator('.tripScene').count()
             if os.getenv('SHOT') and agent in [0,1]:
                 for sel in ['.goals','.workBanner' if agent==1 else '.workNumber']:
                     t.locator(sel).first.evaluate("el=>el.scrollIntoView({block:'center'})")
@@ -45,6 +48,11 @@ with sync_playwright() as p:
     for kind in ['habits','tasks','money']:
         ev("kind=>edit(kind,-1)",kind)
         assert ev("dlg.scrollWidth<=dlg.clientWidth && dlg.querySelectorAll('.entryIcon').length===1"), kind
+        if kind=='tasks':
+            t.wait_for_timeout(420)
+            for scroll in [0,10000]:
+                ev("y=>dlg.scrollTop=y",scroll)
+                assert ev("dlg.getBoundingClientRect().bottom-dlg.querySelector('.entrySave button').getBoundingClientRect().bottom >= 20")
     t.fill('dialog [name=amount]', 'R$ 10,50')
     t.fill('dialog [name=name]', 'Mercado teste')
     t.locator('.entrySave button').tap()

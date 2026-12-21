@@ -220,10 +220,10 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  syncTabs()
  if(typeof Plans!=='undefined')Plans.applyTheme()
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
- main.classList.toggle('animate',motion)
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+overdueTasks()+stats()+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
+ Motion.syncScene(main)
  if(typeof Family!=='undefined')Family.preload()
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
@@ -827,7 +827,6 @@ function go(i,back){
  const entering=view!==i||Desk.index!==-1
  if(!back&&entering)Back.push()
  Desk.leave();view=i;render(false);window.scrollTo({top:0,behavior:'instant'})
- if(entering)Motion.arrive(i)
 }
 // Trilha das telas: o botão Voltar no topo leva para a tela anterior.
 const Back={trail:[],

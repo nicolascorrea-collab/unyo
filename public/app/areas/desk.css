@@ -77,9 +77,6 @@
 .subnav{display:flex;gap:3px;padding:5px;border:1px solid var(--line);border-radius:20px;background:var(--surface);overflow-x:auto;scrollbar-width:none;margin:0 0 18px;scroll-margin:100px}
 .subnav button{flex:1 0 auto;min-height:44px;padding:8px 17px;border-radius:15px;font-weight:550;color:var(--sub);font-size:15px}
 .subnav button.active{background:var(--tint);color:var(--tone)}
-.workPanel{animation:enter .36s both}
-.workPanel:nth-child(2){animation-delay:.045s}
-.workPanel:nth-child(3){animation-delay:.09s}
 .workGrid .widePanel:only-child{max-width:100%}
 .workBanner{border-radius:22px;padding:23px;background:var(--tint);color:#18181c;overflow:hidden;position:relative}
 .workBanner small{color:var(--tone);font-weight:580}
@@ -162,9 +159,6 @@
 .pathStop{position:relative;margin-left:11px;padding:0 0 0 18px;border-left:2px dashed var(--line)}
 .pathStop:before{content:'';position:absolute;top:28px;left:-7px;width:12px;height:12px;background:#ffa916;border-radius:50%}
 .pathStop .workRow{border:none}
-.tripScene{overflow:hidden;position:relative;background:linear-gradient(#ffe5ae,#ffeeca);padding:21px 16px 54px;border-radius:18px;color:#3a2817}
-.tripScene strong{display:block;font-size:26px;letter-spacing:-.05em}
-.tripScene .face{position:absolute;bottom:5px;right:17px;animation:float 2s infinite alternate}
 @media(max-width:800px){
  .subnav{top:calc(69px + env(safe-area-inset-top))}
  .scenery{width:49%;right:-7%;height:auto;top:31%}
@@ -263,19 +257,16 @@
 .workspace[data-id="5"] .workHero aside{position:absolute;z-index:1;right:6%;bottom:7%;margin:0;rotate:0deg;line-height:0}
 .workspace[data-id="5"] .workHero aside .ic{left:-8%;top:-6%;width:24px;color:#975000}
 .workspace[data-id="5"] .workHero aside .face{width:clamp(96px,24vw,160px)!important}
-.tripScene{isolation:isolate;padding-bottom:62px}
-.tripScene small{color:#775324}
-.tripScene :is(strong,small){position:relative;z-index:3;max-width:65%}
-.tripScene .face{bottom:10px;right:4%;z-index:1}
 .tide{display:block;position:absolute;pointer-events:none;bottom:-2px;left:0;width:200%;height:100%;max-width:none}
 .tide.far{z-index:0;fill:#62cfff;height:32%}
 .tide.near{z-index:2;fill:#3269e9;height:21%}
-.tripScene .tide.far{height:39%}
-.tripScene .tide.near{height:26%}
 @media(prefers-reduced-motion:no-preference){
  .tide.far{animation:seaDrift 13s linear infinite}
  .tide.near{animation:seaDrift 9s linear reverse infinite}
- .workspace[data-id="5"] .workHero aside .face,.tripScene .face{animation:solSway 4.5s ease-in-out infinite}
+ .workspace[data-id="5"] .workHero aside .face{animation:solSway 4.5s ease-in-out infinite}
  @keyframes seaDrift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
  @keyframes solSway{0%,100%{transform:translateY(2px) rotate(4deg)}50%{transform:translateY(-5px) rotate(-4deg)}}
 }
+
+.workspace[data-id="5"] .workHero{padding-bottom:clamp(44px,6vw,65px)}
+.workHint:empty{display:none}

@@ -189,15 +189,11 @@ dialog.opening .skipIntro:focus-visible{outline:none}
  .grp .gw .gwmain{gap:10px}
 }
 @media(prefers-reduced-motion:no-preference){
- .groupArt .inkline{stroke-dasharray:1;animation:houseLine .72s cubic-bezier(.25,.75,.25,1) both}
- .groupArt>.face{animation:groupBob 3.6s ease-in-out infinite}
  .groupArt .glint{transform-origin:20px 19px;animation:groupGlint 4s ease-in-out infinite}
  :is(.grp,.groupCover) button{transition:scale .16s ease,background-color .18s}
  :is(.grp,.groupCover) button:active{scale:.97}
  .grp .crewbtn:active .face{rotate:-9deg}
  .grp .gbar i,.grp .gwload u{transform-origin:left;animation:groupMeter .6s ease-out both}
- @keyframes houseLine{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
- @keyframes groupBob{50%{translate:0 -4px;transform:rotate(6deg)}}
  @keyframes groupGlint{0%,65%,100%{scale:1}75%{scale:.48;rotate:35deg}}
  @keyframes groupMeter{from{scale:0 1}}
 }
@@ -262,16 +258,6 @@ header nav button:disabled:active{transform:none;scale:1}
  @media(max-width:800px){
   header nav::before{transition:left .38s cubic-bezier(.22,.84,.23,1.06)}
   header nav button{transition:color .2s ease}
-  header nav button.selected .ic{animation:tabSettle .43s cubic-bezier(.2,.8,.27,1)}
-  header nav button.selected[data-v="1"] .ic{animation-name:teamWave;transform-origin:50% 90%}
-  header nav button.selected[data-v="4"] .ic{animation:familyBeat .55s ease-in-out}
-  header nav button.selected[data-v="5"] .ic{animation-name:barsRise;transform-origin:50% 90%}
-  header nav button.selected[data-v="3"] .ic{animation-name:pageTurn;transform-origin:50% 15%}
-  @keyframes teamWave{0%{transform:rotate(-13deg)}50%{transform:rotate(7deg)}80%{transform:rotate(-2deg)}}
-  @keyframes familyBeat{0%{transform:scale(.9)}32%{transform:scale(1.16)}55%{transform:scale(.98)}75%{transform:scale(1.07)}}
-  @keyframes barsRise{0%{transform:scaleY(.4)}65%{transform:scaleY(1.12)}}
-  @keyframes pageTurn{0%{transform:perspective(70px) rotateX(-58deg)}65%{transform:perspective(70px) rotateX(10deg)}}
-  @keyframes tabSettle{0%{transform:scale(.87)}45%{transform:translateY(-3px) scale(1.1)}75%{transform:translateY(1px) scale(.98)}100%{transform:none}}
  }
  body:not(.introActive) #logo .face{transform-origin:48% 78%;animation:junoNod 9s ease-in-out infinite}
  body:not(.introActive) #logo .face g{animation:junoGlance 9s ease-in-out infinite}
@@ -384,8 +370,12 @@ header nav button:disabled:active{transform:none;scale:1}
  .entrySheet .two select{padding-inline:8px}
 }
 @media(min-height:540px){
- dialog:not(.compact) .entrySheet .entrySave{position:sticky;bottom:-1px;z-index:1;padding-bottom:4px}
- dialog:has(.entrySheet){scroll-padding-bottom:85px}
+ dialog:not(.compact) .entrySheet .entrySave{position:sticky;bottom:0;z-index:1;padding-bottom:var(--save-gap);margin-bottom:calc(-1 * var(--save-gap))}
+ dialog:has(.entrySheet){--save-gap:24px;scroll-padding-bottom:calc(80px + var(--save-gap))}
+ @media(max-width:800px){
+  dialog:not(.compact):has(.entrySheet){--save-gap:calc(24px + env(safe-area-inset-bottom))}
+  dialog:not(.compact) #inside.entrySheet{padding-bottom:var(--save-gap)}
+ }
 }
 @media(max-width:800px){
  header nav{padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}
@@ -413,4 +403,27 @@ header nav button:disabled:active{transform:none;scale:1}
    body:not(.quiet) dialog:not(.opening)[open]::backdrop{opacity:0}
   }
  }
+}
+
+/* A cena fica no lugar. Os gestos pertencem aos personagens. */
+@media(prefers-reduced-motion:no-preference){
+ header nav button .ic{transition:scale .36s ease,translate .36s ease}
+ header nav button.selected .ic{scale:1.055;translate:0 -1px}
+ main .pile .face,main .areaTile .face,main .planSummary .face,main .groupArt>.face{
+  transform-origin:50% 78%;animation:unyoBreathe calc(4s + var(--t)) ease-in-out infinite;
+  animation-delay:calc(-1.23s * var(--i))
+ }
+ main .pile .face g,main .hero.slim~.toolbox .face g{animation:lookAround 10s ease-in-out infinite;animation-delay:calc(-.65s * var(--i))}
+ main .areaTile .face g{animation:meetEyes 8s ease-in-out infinite;animation-delay:calc(-2.37s * var(--i))}
+ main .groupArt>.f6{animation:familyLean 7s ease-in-out infinite}
+ main .groupArt>.f6 g{animation:lookAround 7s ease-in-out infinite}
+ main .groupArt>.f3 g{animation:followChart 8s ease-in-out infinite}
+ main .planSummary .f2{animation:lumeCheck 6s ease-in-out infinite}
+ main .planSummary .f2 g{animation:meetEyes 6s ease-in-out infinite}
+ @keyframes unyoBreathe{50%{transform:translateY(-3%) rotate(2deg) scale(1.008,.99)}}
+ @keyframes lookAround{0%,24%,76%,100%{translate:0 0}36%,44%{translate:-4px 2px}58%,65%{translate:4px -1px}}
+ @keyframes meetEyes{0%,18%,72%,100%{translate:0 0}32%,53%{translate:5px -2px}}
+ @keyframes familyLean{20%,80%{transform:none}40%,60%{transform:rotate(-5deg) translateY(-3%)}}
+ @keyframes followChart{0%,15%,76%,100%{translate:0 0}28%{translate:-4px 3px}49%,60%{translate:5px -5px}}
+ @keyframes lumeCheck{25%,70%{transform:none}40%{transform:rotate(4deg) translateY(-3%)}49%{transform:rotate(4deg) translateY(1.5%) scale(1.02,.98)}}
 }

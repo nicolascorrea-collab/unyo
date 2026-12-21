@@ -23,10 +23,9 @@ function Group(kind,cfg){
  function redraw(){
   const h=host()
   if(!h)return
-  const waiting=h.querySelector(':scope > .loadingGroup')
   h.innerHTML=body()
   syncTabs()
-  if(waiting&&tab==='home')Motion.arrive(kind==='family'?4:5)
+  Motion.syncScene(h)
  }
  // Salvar com segurança: pega a versão mais nova, aplica a mudança e grava; se outra pessoa salvou no meio, tenta de novo.
  async function change(fn,msg){
@@ -50,7 +49,7 @@ function Group(kind,cfg){
   if(!Plans.has(cfg.feature))return cover(Plans.showcase(cfg.feature,cfg.pitch))
   if(!user)return cover('<section class="showcase"><h1>'+cfg.pitch.title+'</h1><p>Entre na sua conta para usar.</p>'+btn('access','login','Entrar','primary wide')+'</section>')
   if(g===null||Date.now()-loaded>20000)load().then(redraw).catch(e=>{const h=host();if(h)h.innerHTML='<p class="empty">'+(e===403?'Ative sua conta com o convite.':'Não foi possível carregar agora. Confira a conexão.')+'</p>'})
-  return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty loadingGroup">Carregando…</p>':body())+'</div>'
+  return '<div id="grp-'+kind+'" class="grp">'+(g===null?'<p class="empty">Carregando…</p>':body())+'</div>'
  }
  // Cada grupo é um app à parte: um início próprio (com equipe e widgets) e as seções abrem por cima, com Voltar.
  function body(){
@@ -111,20 +110,11 @@ function Group(kind,cfg){
  }
  let homeY=0
  function openTab(next){
-  const h=host(),back=next==='home'
+  const back=next==='home'
   if(tab==='home')homeY=window.scrollY
   tab=next
   redraw()
   window.scrollTo({top:back?homeY:0,behavior:'instant'})
-  if(!h||state.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
-  const cards=h.querySelectorAll('.workHero,.workPanel,.grphero,.grpcrew,.gw')
-  let order=0
-  for(const card of cards){
-   const box=card.getBoundingClientRect()
-   if(box.bottom<0||box.top>innerHeight)continue
-   card.animate([{opacity:0,translate:back?'-10px 0':'0 14px'},{opacity:1,translate:'0 0'}],
-    {duration:340,delay:Math.min(order++,5)*34,easing:'cubic-bezier(.22,.8,.24,1)',fill:'backwards'})
-  }
  }
  const api={g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
