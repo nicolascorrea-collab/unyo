@@ -11,7 +11,7 @@ const Goals=(()=>{
   5:[['Passeios no mês',4,'x',1],['Guardar para o lazer',300,'money',20]],
   6:[['Dias com o plano em dia',7,'x',1]]}
  const fmtVal=(g,n)=>g.unit==='money'?money(Math.round(n*100)):(Math.round(n*10)/10).toLocaleString('pt-BR')+' '+(g.unit==='x'&&n===1?'vez':UNITS[g.unit])
- const pct=(a,b)=>b>0?Math.min(100,Math.round(a*100/b)):0
+ const pct=(a,b)=>b>0?(a>=b?100:Math.min(99,Math.round(a*100/b))):0
  const counters=['Manual','Tarefas concluídas','Sessões de foco','Dias com hábito']
  function sync(){
   for(const g of state.goals||[]){
@@ -30,9 +30,18 @@ const Goals=(()=>{
   const [a,b]=week(),mine=state.tasks.filter(x=>(x.agent??2)===i&&x.date>=a&&x.date<=b),done=mine.filter(x=>x.done).length
   const goals=list(i)
   const tasks=mine.length?'<div class="gtask"><div class="grow"><b>Tarefas da semana</b><span>'+done+' de '+mine.length+'</span></div>'+bar(pct(done,mine.length))+'</div>':''
-  const items=goals.map(g=>{const p=pct(g.current,g.target);return '<div class="goal'+(p>=100?' done':'')+'"><button type="button" class="grow gopen" data-act="goal-edit" data-v="'+g.id+'"><b>'+esc(g.name)+'</b><span>'+fmtVal(g,g.current)+' de '+fmtVal(g,g.target)+'</span></button>'+bar(p)+
-   '<div class="gact"><span>'+(p>=100?'Meta concluída!':p+'%'+(g.until?' · até '+fmt(g.until,{day:'numeric',month:'short'}):''))+'</span>'+(g.auto?'<small>'+counters[g.auto]+'</small>':p>=100?'':btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip'))+'</div></div>'}).join('')
-  return '<section class="workPanel goals"><div class="workTitle"><h2>Progresso</h2>'+btn('goal-new',i,icon('plus',16)+'Meta','soft')+'</div>'+tasks+(items||'<p class="fine">Crie uma meta e acompanhe a barra encher a cada registro.</p>')+'</section>'
+  const items=goals.map(g=>{
+   const p=pct(g.current,g.target),complete=p===100
+   const deadline=g.until?'<small class="goalDate">'+icon('date',15)+(g.until<day()?'Prazo encerrado em ':'Até ')+fmt(g.until,{day:'numeric',month:'short',year:'numeric'})+'</small>':''
+   const action=complete?'<b>'+icon('check',17)+' Meta concluída!</b>':g.auto?'<small>'+counters[g.auto]+'</small>':
+    btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip')
+   return '<article class="goal goalCard'+(complete?' reached':'')+'">'+
+    btn('goal-edit',g.id,'<b>'+esc(g.name)+'</b>'+icon('edit',16),'gopen','Editar meta '+g.name)+
+    '<div class="goalAmount"><span><strong>'+fmtVal(g,g.current)+'</strong> de '+fmtVal(g,g.target)+'</span><b>'+p+'%</b></div>'+bar(p)+
+    (complete?'':deadline+'<small class="goalDate">'+(g.target-g.current===1&&g.unit!=='money'?'Falta ':'Faltam ')+fmtVal(g,Math.max(0,g.target-g.current))+'</small>')+
+    '<div class="goalFoot">'+action+'</div></article>'
+  }).join('')
+  return '<section class="workPanel goals"><div class="workTitle"><h2>Progresso</h2>'+btn('goal-new',i,icon('plus',16)+'Meta','soft')+'</div>'+tasks+(items?'<div class="goalCards">'+items+'</div>':'<p class="fine">Crie uma meta e acompanhe a barra encher a cada registro.</p>')+'</section>'
  }
  // Histórico da meta: gráfico do acumulado, previsão de quando termina e desfazer registros.
  function history(g){

@@ -169,9 +169,13 @@ with sync_playwright() as p:
     gid = ev(A+".list('goals')[1].id"); click(f'[data-act="fam-give"][data-v="{gid}"]')
     t.wait_for_function(A+".list('goals')[1].current===1")
     assert ev("""(() => {
-      const cards = [...document.querySelectorAll('.familyGoals .famgoal')]
+      const cards = [...document.querySelectorAll('.goalCards .goalCard')]
       return cards.length === 2 && cards[1].getBoundingClientRect().top - cards[0].getBoundingClientRect().bottom >= 12
     })()"""), 'metas precisam de espaço entre os cartões'
+    assert t.locator('nav button.selected').is_enabled()
+    click('nav button.selected')
+    assert t.locator('nav button.selected').is_disabled()
+    assert t.locator('.grphero').count()==1
     # Dinheiro: proporcional, conta da casa, acertos
     ev("Family.group.api.open('money')")
     assert ev("document.querySelector('.familyFunds').scrollWidth <= document.querySelector('.familyFunds').clientWidth")
@@ -181,16 +185,20 @@ with sync_playwright() as p:
     assert ev(f"Family.shareOf({A},{{amount:10000,paidBy:'outra'}},'{me}')")==6000
     click('[data-act="fam-bill"][data-v="-1"]'); fill(name='Aluguel', amount='2.000,00', day='5')
     t.wait_for_function(A+".list('bills').length===1")
+    ev("Family.group.api.open('home')")
+    if ev("Number(day().slice(-2))>=5"):
+        assert t.locator('.gw').first.get_attribute('data-area') == 'money'
+    ev("Family.group.api.open('money')")
     bid = ev(A+".list('bills')[0].id"); click(f'[data-act="fam-billpay"][data-v="{bid}"]'); fill(amount='2.000,00')
     t.wait_for_function(A+".list('expenses').length===2")
     assert t.locator('[data-act="fam-settle"]').count()>=1
     # Saldo da família: entrada, gasto do saldo (fora dos acertos)
     moves_before = ev("Family.balances(Family.group.api).length")
     ev("Family.group.api.open('money')"); click('[data-act="fam-in"][data-v="-1"]'); fill(name='Minha parte', amount='1.000,00')
-    t.wait_for_function("Family.saldo()===100000")
+    t.wait_for_function("Family.saldo()===100000&&!dlg.open")
     click('[data-act="fam-exp"][data-v="-1"]') if t.locator('[data-act="fam-exp"][data-v="-1"]').count() else ev("document.querySelector('[data-act=fam-exp]').click()")
     fill(name='Gás', amount='100,00', paidBy='fund')
-    t.wait_for_function("Family.saldo()===90000")
+    t.wait_for_function("Family.saldo()===90000&&!dlg.open")
     assert ev("Family.balances(Family.group.api).length")==moves_before, 'gasto do saldo não mexe nos acertos'
     # Nas minhas finanças: "Pra família" e "Pros dois"
     n0 = ev("state.money.length")
@@ -238,7 +246,10 @@ with sync_playwright() as p:
       p.tasks=[1,2,3,4,5,6].map(i=>({id:'t'+i,name:'T'+i,owner:Team.group.data.me,done:false}));p.deals=[]},null)""")
     t.wait_for_function("Team.group.data.rev>=1")
     ev("Team.group.api.open('home')"); t.wait_for_selector('.gwnums')
-    ev("Team.group.api.open('numbers')"); t.wait_for_selector('.zcard')
+    assert t.locator('.gw').first.get_attribute('data-area')=='numbers'
+    ev("Team.group.api.P().tasks[0].date=shift(day(),-1);Team.group.api.redraw()")
+    assert t.locator('.gw').first.get_attribute('data-area')=='tasks'
+    ev("delete Team.group.api.P().tasks[0].date;Team.group.api.open('numbers')"); t.wait_for_selector('.zcard')
     n = ev("Zuri.numbers(Team.group.api.P(),day().slice(0,7))")
     assert n['rev'] == 120000 and n['profit'] == -90000 and n['breakeven'] == 300000, n
     tips = ev("Zuri.tips(Team.group.api).tips.map(x=>x[0])")

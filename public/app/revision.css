@@ -166,29 +166,27 @@ dialog.opening .skipIntro:focus-visible{outline:none}
 .groupCover .showcase button{width:100%;margin-top:8px}
 .groupCover .showcase .fine{margin:12px 0 0}
 @container (max-width:579px){
- .grp .gw[data-area="products"],.grp .gw[data-area="shop"]{grid-column:1/-1}
+ .grp .gw:is([data-area="shop"],[data-area="money"],[data-area="agenda"]){grid-column:1/-1}
 }
 .dark :is(.groupArt,.grpcrew) .f6{filter:drop-shadow(0 0 1.5px #ffffffe0)}
-.dark .grp :is(.gwnums,.grpstats,.gwmain) .neg{color:#ff9793}
+.dark .zcard .zstats .neg,.dark .zcard .zstats .down,.dark .grp :is(.gwnums,.grpstats,.gwmain) .neg{color:#ff9793}
 .grp .shopadd.mini .round{background:var(--tone);color:#fff}
 .grpsec .workHero .heroActions button{margin-top:0}
 @container (max-width:355px){
- .grp .gw:not(.wide){padding:12px}
  .grp .gw:not(.wide) .gwt{font-size:13px;gap:4px}
  .grp .gw:not(.wide) .gwt::after{display:none}
  .grp .heroActions button{font-size:13px;padding:10px 8px;gap:4px}
  .grp .grpcrew{gap:1px;padding:4px 2px}
  .grp .grpcrew button.crewbtn{font-size:11px}
- .grp .gw[data-area="shop"],.grp .gw[data-area="money"],.grp .gw[data-area="habits"]{grid-column:1/-1}
+ .grp .gw:not(.wide){padding:14px}
 }
 @container (min-width:580px){
  .grp .heroActions button{flex:none;padding-inline:24px}
  .grp .groupArt,.groupCover .groupArt{right:8%;top:22px}
  .groupCover h1+p{min-height:100px}
- .grp .gwgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
- .grp .gw{grid-column:span 2}
- .grp .gw.wide{grid-column:span 3}
- .grp .gw[data-area="house"]:first-child,.grp .gw[data-area="people"]{grid-column:1/-1}
+ .grp .gwgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .grp .gw.wide{grid-column:auto}
+ .grp .gw .gwmain{gap:10px}
 }
 @media(prefers-reduced-motion:no-preference){
  .groupArt .inkline{stroke-dasharray:1;animation:houseLine .72s cubic-bezier(.25,.75,.25,1) both}
@@ -207,9 +205,11 @@ dialog.opening .skipIntro:focus-visible{outline:none}
 /* Dinheiro e metas da família */
 #grp-family .workPanel:has(.familyFunds){padding:0 17px 16px}
 .familyFunds{font-variant-numeric:tabular-nums;margin-inline:-17px}
-.fundBalance{
+.fundBalance,dialog .goalBanner{
  background:radial-gradient(circle at 102% 115%,transparent 0 30%,#ffffff18 30.2% 39%,transparent 39.2% 47%,#ffffff12 47.3% 56%,transparent 56.3%),linear-gradient(115deg,#193ea8,#356cf2);
- color:white;padding:21px;display:grid;gap:9px;justify-items:start;border-radius:22px;
+ color:white;border-radius:22px;
+}
+.fundBalance{padding:21px;display:grid;gap:9px;justify-items:start;
 }
 .fundBalance span,.settledFamily,.goalDate,.goalFoot b{display:flex;align-items:center;gap:7px}
 .fundBalance span{font-size:15px;font-weight:600}
@@ -222,25 +222,111 @@ dialog.opening .skipIntro:focus-visible{outline:none}
 .fundMonth b{font-size:clamp(19px,6cqw,26px);letter-spacing:-.03em;overflow-wrap:anywhere}
 .settledFamily{font-size:15px;color:var(--sub);margin:8px 0}
 .settledFamily svg{color:#057158;background:#d9f9ee;width:25px;height:25px;border-radius:50%;padding:4px;flex:none}
-#grp-family .workPanel:has(.familyGoals){background:none;border:0;box-shadow:none;padding:0;overflow:visible}
-#grp-family .workPanel:has(.familyGoals) .workTitle{margin:8px 2px 14px}
-.familyGoals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
-.familyGoals .famgoal{
+#grp-family .workPanel:has(.goalCards){background:none;border:0;box-shadow:none;padding:0;overflow:visible}
+#grp-family .workPanel:has(.goalCards) .workTitle{margin:8px 2px 14px}
+.goalCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:16px}
+.goalCards .goalCard{
  --goalInk:#a2380c;--goalSoft:#ffeadc;--goalBar:#f56423;
  border-radius:23px;border:1px solid var(--line);background:var(--surface);padding:14px 18px 16px;
  display:flex;flex-direction:column;gap:12px;min-width:0;overflow-wrap:anywhere;
 }
-.familyGoals .reached{--goalInk:#00654e;--goalSoft:#d5f7eb;--goalBar:#00aa83}
-.familyGoals .gopen,.goalAmount,.goalFoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.familyGoals .gopen{min-height:40px;padding:0;background:none;color:var(--ink);text-align:left;font-size:19px;letter-spacing:-.035em}
-.familyGoals .gopen b{min-width:0}
-.familyGoals .gopen .ic{border-radius:50%;width:34px;height:34px;padding:9px;background:var(--pale);color:var(--sub);flex:none}
+.goalCards .reached{--goalInk:#00654e;--goalSoft:#d5f7eb;--goalBar:#00aa83}
+.goalCards .gopen,.goalAmount,.goalFoot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.goalCards .gopen{min-height:40px;padding:0;background:none;color:var(--ink);text-align:left;font-size:19px;letter-spacing:-.035em}
+.goalCards .gopen b{min-width:0}
+.goalCards .gopen .ic{border-radius:50%;width:34px;height:34px;padding:9px;background:var(--pale);color:var(--sub);flex:none}
 .goalAmount{font-size:15px;color:var(--sub);font-variant-numeric:tabular-nums}
 .goalAmount strong{font-size:20px;color:var(--ink);letter-spacing:-.035em}
 .goalAmount>b{color:var(--goalInk);background:var(--goalSoft);padding:4px 9px;border-radius:18px;font-size:13px}
-.familyGoals .gbar{height:8px;margin:0;background:color-mix(in srgb,var(--goalBar) 13%,var(--pale))}
-.familyGoals .gbar i{background:var(--goalBar)}
+.goalCards .gbar{height:8px;margin:0;background:color-mix(in srgb,var(--goalBar) 13%,var(--pale))}
+.goalCards .gbar i{background:var(--goalBar)}
 .goalDate{font-size:14px;color:var(--sub);text-wrap:balance}.goalDate svg{flex:none}
-.familyGoals .fairkey{margin:0}
+.goalCards .fairkey{margin:0}
 .goalFoot{border-top:1px solid var(--line);padding-top:12px;margin-top:auto;font-size:14px;flex-wrap:wrap}
-.familyGoals .goalFoot .chip{background:var(--goalSoft);color:var(--goalInk);border:0;min-height:42px;padding-inline:15px;font-size:14px}
+.goalCards .goalFoot .chip{background:var(--goalSoft);color:var(--goalInk);border:0;min-height:42px;padding-inline:15px;font-size:14px}
+
+/* A marca e o indicador ficam montados durante a navegação. */
+header nav button:disabled{opacity:1;cursor:default;transform:none;scale:1}
+header nav button:disabled:active{transform:none;scale:1}
+@media(max-width:800px){
+ header nav{isolation:isolate}
+ header nav button,header nav button:hover,header nav .selected{background:transparent;padding-inline:0;flex:1 1 0}
+ header nav:not(.noTab)::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;top:9px;height:32px;
+  width:min(14%,56px);border-radius:20px;background:color-mix(in srgb,var(--accent) 13%,var(--surface));
+  left:calc(10% + var(--tab,0)*20%);transform:translateX(-50%)
+ }
+ header nav .selected svg{animation:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ @media(max-width:800px){
+  header nav::before{transition:left .38s cubic-bezier(.22,.84,.23,1.06)}
+  header nav button{transition:color .2s ease}
+  header nav button.selected .ic{animation:tabSettle .43s cubic-bezier(.2,.8,.27,1)}
+  @keyframes tabSettle{0%{transform:scale(.87)}45%{transform:translateY(-3px) scale(1.1)}75%{transform:translateY(1px) scale(.98)}100%{transform:none}}
+ }
+ body:not(.introActive) #logo .face{transform-origin:48% 78%;animation:junoNod 9s ease-in-out infinite}
+ body:not(.introActive) #logo .face g{animation:junoGlance 9s ease-in-out infinite}
+ @keyframes junoNod{0%,28%,45%,76%,89%,100%{transform:none}34%,38%{transform:translateY(-1.4px) rotate(-6deg)}81%{transform:translateY(-.8px) rotate(4deg)}}
+ @keyframes junoGlance{0%,27%,44%,75%,88%,100%{translate:0 0}32%,39%{translate:5px -3px}80%,84%{translate:-3px 2px}}
+}
+
+/* Resumos, indicadores e metas das áreas */
+.workspace .workBanner,.workspace .workPanel:has(>.workNumber+.workHint+.waterbar) .workNumber{
+ background:radial-gradient(circle at 100% 112%,transparent 0 31%,#ffffff13 31.3% 40%,transparent 40.3% 48%,#ffffff12 48.3% 56%,transparent 56.3%),linear-gradient(120deg,var(--tone),color-mix(in srgb,var(--tone) 88%,white));
+ color:white;border-radius:21px;padding:19px;margin:14px 0
+}
+.workspace .workBanner :is(small,.workHint){color:white}
+.workspace .workBanner strong{font-size:clamp(26px,6vw,34px);line-height:1.16;font-variant-numeric:tabular-nums}
+.workspace .workScale,.grp .grpstats,.zcard .zstats{gap:12px;margin:14px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.workspace .workScale>div,.grp .grpstats>div,.zcard .zstats>div{
+ display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:14px;
+ border-radius:18px;background:color-mix(in srgb,var(--tone,#6535be) 7%,var(--surface));color:var(--sub);min-width:0;overflow-wrap:anywhere
+}
+.dark :is(.workspace .workScale,.grp .grpstats,.zcard .zstats)>div{background:var(--pale)}
+.zcard .zstats b:not(.neg){color:var(--ink)}
+.workspace .workScale b,.grp .grpstats b,.zcard .zstats b{margin-top:0;max-width:100%;font-size:clamp(18px,4.6vw,24px);font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.workspace .workScale>div:first-child:nth-last-child(odd){grid-column:1/-1}
+.workspace .workGrid,.workspace .goals{gap:16px;align-content:start}
+.workspace .workTitle{gap:10px;flex-wrap:wrap}
+.workspace .workTitle h2{margin:0}
+.workspace .workRow{padding:14px 0}
+.workspace .workPanel.goals:has(.goalCards){padding:0;border:none;background:none;box-shadow:none}
+.workspace .goals .goalCards .goalCard:not(.reached){--goalInk:var(--tone);--goalSoft:var(--tint);--goalBar:var(--tone)}
+.workspace .goals .goalFoot .chip+button{color:var(--ink);background:var(--pale)}
+.workspace .goals .goalFoot .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.workspace .goals .goalDate+.goalDate{margin-top:-6px}
+.workspace .gtask,.workspace .habcard,.zcard .zbe,.grpsec .zbe{padding:16px;border-radius:18px;background:var(--pale);border:none;overflow-wrap:anywhere}
+.workspace .habcard+.habcard,.workspace .zbe+.zbe{margin-top:14px}
+.zcard .zbe i{background:var(--line)}
+.zcard .zbe .between,.grpsec .zbe .between{gap:8px;flex-wrap:wrap}
+.zcard .ztips{gap:12px;margin:16px 0}
+.zcard .ztips div{border:1px solid var(--line);padding:15px;border-radius:18px}
+.zcard .ztips p{margin-top:6px}
+.grp .gw .lateTag{align-self:flex-start}
+.grp .gw .gwfoot button{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.grp .gw .gwload div{grid-template-columns:minmax(0,1.5fr) minmax(18px,1fr) auto;gap:5px}
+.grp .gwnote{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.grp .gw .gwnums>div{min-width:0}
+.grp .gw[data-area=money] .gwmain strong{font-size:clamp(25px,7.7cqw,35px)}
+.grp .gw:is([data-area=deals],[data-area=cash]) .gwmain strong{font-size:clamp(17px,5.4cqw,25px)}
+.grp .gwmain>.gbar{margin-top:auto}
+.grp .gw .gwfoot .chip,.grp .gw .gwfoot .hchip{min-height:42px}
+.grp .gw .gwfoot form.shopadd{min-width:0}
+@container (max-width:325px){
+ .grp .gw:is([data-area=deals],[data-area=cash]){grid-column:1/-1}
+ .grp .gwload div{gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .zcard .zbe u,.goals .gtask .gbar i{transform-origin:left;animation:groupMeter .56s ease-out both}
+}
+.grp .gwmain strong,.grp .gwmain .hint{font-variant-numeric:tabular-nums}
+.grp .gw[data-area=money] .gwfoot .chip,.grp .gw[data-area=numbers] .gwfoot .chip{flex:1}
+.grp .gw[data-area=people] .gwload{gap:10px;margin-top:5px}
+.grp .gw[data-area=people] .gwload span{text-overflow:ellipsis}
+.dark .goals .goalCard:not(.reached) .gbar i{background:color-mix(in srgb,var(--tone) 62%,white)}
+.dark .zcard .zstats .up{color:#83efbc}
+.workspace .workPanel>.workBanner:first-child{margin-top:0}
+.workspace .goalCards .goalAmount>span{min-width:0}
+.workspace .workPanel .workNumber{font-variant-numeric:tabular-nums}
+.quiet nav::before{transition:none}

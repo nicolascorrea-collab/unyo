@@ -1,0 +1,44 @@
+"""Navegação e metas em telas pequenas, sem chamadas à IA."""
+import os
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as p:
+    b = p.chromium.launch(**({'executable_path':os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}),args=['--no-sandbox'])
+    t = b.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block')
+    ev = t.evaluate
+    errors = []
+    t.on('pageerror', lambda e: errors.append(str(e)))
+    t.goto(os.getenv('UNYO_TEST_URL','http://localhost:3010/app/'))
+    t.locator('.skipIntro').tap()
+    t.locator('[data-act="guest"]').last.tap()
+    ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")
+    for tab in [1,4,5,3,0]:
+        t.locator(f'nav button[data-v="{tab}"]').tap()
+        assert ev("view")==tab
+        assert ev("""() => {
+          const old=main.firstElementChild, current=document.querySelector('nav [aria-current=page]')
+          if (!current?.disabled || !firstTab.isConnected) return false
+          for(let i=0;i<20;i++) current.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+          return old===main.firstElementChild
+        }""")
+    ev("state.goals=Array.from({length:7},(_,agent)=>({agent,id:'g'+agent,name:'Uma viagem de férias em família',unit:agent===1?'money':'x',current:1200,target:2200,step:100,until:shift(day(),20)}))")
+    for width in [390,320]:
+        t.set_viewport_size({'width':width,'height':760})
+        ev("state.dark="+str(width==320).lower())
+        for agent in range(7):
+            ev("i=>Desk.open(i)",agent)
+            assert t.locator('nav button.selected').is_enabled()
+            assert t.locator('.goalCard').count()==1,agent
+            assert ev("""[...document.querySelectorAll('.goalCard,.workScale,.workBanner,.workNumber,.goalFoot')].every(el=>el.scrollWidth<=el.clientWidth+1)"""), (agent,width)
+            if os.getenv('SHOT') and agent in [0,1]:
+                for sel in ['.goals','.workBanner' if agent==1 else '.workNumber']:
+                    t.locator(sel).first.evaluate("el=>el.scrollIntoView({block:'center'})")
+                    t.wait_for_timeout(550)
+                    t.screenshot(path=f'/tmp/screen{agent}{sel}{width}.png')
+        t.locator('nav button.selected').tap()
+        assert ev('Desk.index===-1 && view===1')
+    t.emulate_media(reduced_motion='reduce')
+    assert ev("getComputedStyle(document.querySelector('#logo .face')).animationName==='none'")
+    assert not errors, errors
+    print('OK · rodapé, toques repetidos, movimento reduzido e sete áreas em 320 e 390 px')
+    b.close()

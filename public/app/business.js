@@ -21,7 +21,10 @@ const Team=(()=>{
  }
  function cash(a){
   const L=a.list('cash').slice().sort((x,y)=>y.date.localeCompare(x.date))
-  return '<div class="teamhead"><span>Entradas e saídas da empresa</span>'+btn('biz-cash',-1,icon('plus',16)+'Lançar','soft')+'</div>'+
+  const n=Zuri.numbers(a.P(),today().slice(0,7))
+  return Desk.banner('Resultado de '+fmt(today(),{month:'long'}),(n.profit<0?'−':'')+money(Math.abs(n.profit)),'Entradas menos custos e outras saídas')+
+   Desk.stats(['Entradas',money(n.rev)],['Saídas',money(n.vari+n.fixed+n.other)])+
+   '<div class="teamhead"><span>Entradas e saídas da empresa</span>'+btn('biz-cash',-1,icon('plus',16)+'Lançar','soft')+'</div>'+
    (L.length?L.slice(0,40).map(x=>'<div class="trow">'+btn('biz-cash',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.kind==='fixed'?'custo fixo':x.kind==='var'?'custo variável':x.amount>0?'venda':'saída')+' · '+a.who(x.by).toLowerCase()+'</small>','tmain')+'<em class="tval'+(x.amount>0?' pos':'')+'">'+(x.amount>0?'+':'−')+money(Math.abs(x.amount))+'</em></div>').join('')
    :'<p class="empty">Lance vendas e custos: a Zuri usa esses números para calcular o faturamento e o lucro.</p>')
  }
@@ -60,21 +63,22 @@ const Team=(()=>{
  // Início da empresa: um app à parte, com a Zuri, a equipe e widgets.
  function inicio(a){
   const g=a.g(),me=g.me,d=today(),m=d.slice(0,7),P=a.P()
-  const mine=a.list('tasks').filter(t=>!t.done&&t.owner===me).sort((x,y)=>(x.date||'9').localeCompare(y.date||'9')),late=mine.filter(t=>t.date&&t.date<d).length
+  const mine=a.list('tasks').filter(t=>!t.done&&t.owner===me).sort((x,y)=>(x.date||'9999').localeCompare(y.date||'9999')),late=mine.filter(t=>t.date&&t.date<d).length
   const n=typeof Zuri!=='undefined'?Zuri.numbers(P,m):null,tip=typeof Zuri!=='undefined'&&Plans.has('zuri')?Zuri.tips(a).tips[0]:null
   const deals=a.list('deals'),open_=deals.filter(x=>x.stage<3),won=deals.filter(x=>x.stage===3),sum=L=>L.reduce((s,x)=>s+(x.amount||0),0)
   const prods=a.list('products'),low=prods.filter(p=>p.price).map(p=>({...p,mg:(p.price-(p.cost||0))/p.price})).sort((x,y)=>x.mg-y.mg)[0]
-  const load=g.members.map(p=>({id:p.id,n:a.list('tasks').filter(t=>!t.done&&t.owner===p.id).length})),maxL=Math.max(1,...load.map(x=>x.n))
+  const load=g.members.map(p=>({id:p.id,n:a.list('tasks').filter(t=>!t.done&&t.owner===p.id).length})).sort((x,y)=>y.n-x.n),maxL=Math.max(1,...load.map(x=>x.n))
   const sub=mine.length?(mine.length===1?'1 tarefa sua':mine.length+' tarefas suas')+(late?', '+late+(late>1?' atrasadas':' atrasada'):'')+'.':'Suas tarefas estão em dia.'
+  const numbersCard=(n?a.widget('numbers',3,'Zuri · '+fmt(d,{month:'long'}),'<div class="gwnums"><div><span>Faturamento</span><b>'+money(n.rev)+'</b></div><div><span>Lucro</span><b class="'+(n.profit<0?'neg':'')+'">'+(n.profit<0?'−':'')+money(Math.abs(n.profit))+'</b></div></div>'+(tip?'<span class="gwtip">'+tip[0]+'</span>':'')+(P.goal?bar(Math.min(1,n.rev/P.goal))+'<span class="hint">Meta: '+money(P.goal)+'</span>':''),btn('grp-tab','business:numbers',icon('chart',15)+'Análise','chip')+btn('biz-cash',-1,icon('plus',15)+'Venda','chip'),true):'')
+  const tasksCard=a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?(late?'desde ':'próxima ')+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip','Concluir '+esc(t.name))).join(''),true)
   return a.hero(sub,btn('zuri-ask',0,icon('chat',18)+'Falar com Zuri','primary')+btn('biz-task',-1,icon('plus',17)+'Tarefa','briefBtn'))+
    a.crew([[3,'numbers','Números'],[2,'tasks','Tarefas'],[1,'cash','Caixa'],[6,'deals','Funil'],[4,'products','Produtos']])+
    '<div class="gwgrid">'+
-   (n?a.widget('numbers',3,'Zuri · '+fmt(d,{month:'long'}),'<div class="gwnums"><div><span>Faturamento</span><b>'+money(n.rev)+'</b></div><div><span>Lucro</span><b class="'+(n.profit<0?'neg':'')+'">'+(n.profit<0?'−':'')+money(Math.abs(n.profit))+'</b></div></div>'+(tip?'<span class="gwtip">'+tip[0]+'</span>':'')+(P.goal?bar(Math.min(1,n.rev/P.goal))+'<span class="hint">Meta: '+money(P.goal)+'</span>':''),btn('grp-tab','business:numbers',icon('chart',15)+'Análise','chip')+btn('biz-cash',-1,icon('plus',15)+'Venda','chip'),true):'')+
-   a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?'próxima '+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip','Concluir '+esc(t.name))).join(''),true)+
+   (late?tasksCard+numbersCard:numbersCard+tasksCard)+
    a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Cliente','chip'))+
-   a.widget('cash',1,'Caixa do mês',n?'<strong>'+money(n.rev)+'</strong><span class="hint">entradas · saídas '+money(n.vari+n.fixed+n.other)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
+   a.widget('cash',1,'Saídas do mês',n?'<strong>'+money(n.vari+n.fixed+n.other)+'</strong><span class="hint">Entradas de '+money(n.rev)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
    a.widget('products',4,'Produtos','<strong>'+prods.length+'</strong><span class="hint">'+(low?esc(low.name)+' deixa '+Math.round(low.mg*100)+'%':'preço e custo de cada um')+'</span>',btn('biz-prod',-1,icon('plus',15)+'Produto','chip'))+
-   a.widget('people',0,'Equipe',g.members.length>1?'<div class="gwload">'+load.map(x=>'<div><span>'+a.dot(x.id)+a.who(x.id)+'</span><i><u style="width:'+Math.round(x.n*100/maxL)+'%;background:'+a.COLORS[(a.person(x.id)?.color||0)%8]+'"></u></i><b>'+x.n+'</b></div>').join('')+'</div>':'<span class="hint">Convide quem trabalha com você.</span>','',true)+
+   a.widget('people',0,'Equipe',g.members.length>1?'<div class="gwload">'+load.slice(0,4).map(x=>'<div><span>'+a.dot(x.id)+a.who(x.id)+'</span><i><u style="width:'+Math.round(x.n*100/maxL)+'%;background:'+a.COLORS[(a.person(x.id)?.color||0)%8]+'"></u></i><b>'+x.n+'</b></div>').join('')+'</div>'+(load.length>4?'<span class="hint">Ver equipe · '+load.length+' pessoas</span>':''):'<span class="hint">Convide quem trabalha com você.</span>','',false)+
    '</div>'
  }
  const bar=(p)=>'<div class="gbar"><i style="width:'+Math.round(Math.max(0,Math.min(1,p))*100)+'%"></i></div>'

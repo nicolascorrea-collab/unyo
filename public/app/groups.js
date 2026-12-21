@@ -20,7 +20,7 @@ function Group(kind,cfg){
   loading??=rpc('org_load').then(r=>{g=r;loaded=Date.now();return g}).finally(()=>{loading=null})
   return loading
  }
- function redraw(){const h=host();if(h)h.innerHTML=body()}
+ function redraw(){const h=host();if(h){h.innerHTML=body();syncTabs()}}
  // Salvar com segurança: pega a versão mais nova, aplica a mudança e grava; se outra pessoa salvou no meio, tenta de novo.
  async function change(fn,msg){
   for(let k=0;k<3;k++){
@@ -107,7 +107,7 @@ function Group(kind,cfg){
   tab=next
   redraw()
   window.scrollTo({top:back?homeY:0,behavior:'instant'})
-  if(!h||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  if(!h||state.quiet||matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const cards=h.querySelectorAll('.workHero,.workPanel,.grphero,.grpcrew,.gw')
   let order=0
   for(const card of cards){
@@ -138,5 +138,5 @@ function Group(kind,cfg){
   }
  })
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="grp-copy"]');if(b)navigator.clipboard?.writeText(b.dataset.v).then(()=>note('Código copiado'),()=>note('Não foi possível copiar.',null,'error'))})
- return {page,load,api,home(){tab=cfg.home?'home':cfg.tabs[0][0]},get data(){return g}}
+ return {page,load,api,get inSection(){return !!g&&tab!=='home'&&Plans.has(cfg.feature)},home(){tab=cfg.home?'home':cfg.tabs[0][0]},get data(){return g}}
 }

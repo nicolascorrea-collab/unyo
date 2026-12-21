@@ -193,12 +193,31 @@ function team(logs=false){
   return btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
  }).join('')+'</div></section>'
 }
+// Mantém os botões montados para preservar a posição do indicador entre telas.
+function syncTabs(){
+ const nav=$('nav')
+ if(!nav.children.length){
+  nav.setAttribute('aria-label','Navegação principal')
+  nav.innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Family','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s)).join('')
+ }
+ const nested=Desk.index!==-1 || (view===4&&typeof Family!=='undefined'&&Family.group.inSection) || (view===5&&typeof Team!=='undefined'&&Team.group.inSection)
+ for(const [j,b] of [...nav.children].entries()){
+  const active=+b.dataset.v===view
+  b.classList.toggle('selected',active)
+  b.disabled=active&&!nested
+  if(active){
+   nav.style.setProperty('--tab',j)
+   b.setAttribute('aria-current','page')
+  }else b.removeAttribute('aria-current')
+ }
+ nav.classList.toggle('noTab',!nav.querySelector('.selected'))
+}
 function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Checkout.tick())save();
  Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
- $('nav').innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Family','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s,v===view?'selected':'')).join('')
+ syncTabs()
  if(typeof Plans!=='undefined')Plans.applyTheme()
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
@@ -892,7 +911,7 @@ document.addEventListener('click',e=>{
  case 'finance':finance();break
  case 'health':Desk.open(0);break
  case 'close':Setup.dismiss();dlg.close();break
- case 'go':date=day();if(i===4&&typeof Family!=='undefined')Family.group.home();if(i===5&&typeof Team!=='undefined')Team.group.home();go(i);break
+ case 'go':if(b.disabled)break;date=day();if(i===4&&typeof Family!=='undefined')Family.group.home();if(i===5&&typeof Team!=='undefined')Team.group.home();go(i);break
  case 'back':Back.go();break
  case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}
  case 'wd-all':case 'wd-week':case 'wd-end':{const set={'wd-all':[0,1,2,3,4,5,6],'wd-week':[1,2,3,4,5],'wd-end':[0,6]}[act];for(let k=0;k<7;k++)$('#inside [name=f'+k+']').checked=set.includes(k);break}
