@@ -287,3 +287,23 @@ nav button{font-size:12px}
 
 .trow .tmain{justify-content:stretch;justify-items:start}
 nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
+
+/* Family */
+.grp .teamtabs{display:flex!important;overflow-x:auto;scrollbar-width:none;gap:2px}.grp .teamtabs::-webkit-scrollbar{display:none}.grp .teamtabs button{flex:none;padding-left:14px;padding-right:14px}
+.famday{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.famday div{background:var(--pale);border-radius:16px;padding:10px}.famday b{display:block;font-size:22px}.famday span{font-size:13px;color:var(--sub)}
+.famsub{font-size:13px;font-weight:600;color:var(--sub);margin:14px 0 2px;text-transform:none}
+.habchips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.hchip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:99px;background:var(--pale);border:2px solid transparent;font:inherit;font-weight:600;color:var(--ink);min-height:38px}.hchip.on{background:var(--accent);color:#fff}
+.chip.off{opacity:.55}
+.ticon{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--pale);flex:none;color:var(--sub)}
+.effort{font-style:normal;font-size:9px;letter-spacing:1px;color:var(--sub);flex:none}
+.fairbar{display:flex;height:12px;border-radius:9px;overflow:hidden;margin:10px 0 8px;background:var(--pale)}.fairbar i{display:block}
+.fairkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--sub);margin:4px 0}.fairkey span{display:inline-flex;align-items:center;gap:4px}
+.famtip{display:flex;gap:8px;align-items:flex-start;background:var(--pale);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:15px}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}.note{background:color-mix(in srgb,var(--pc) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--pc) 25%,transparent);border-radius:16px;padding:10px 12px}.note.pin{border-width:2px}.note p{margin:0 0 4px;font-weight:600;overflow-wrap:anywhere;color:var(--ink)}.note small{color:var(--sub);font-size:12px}.note div{display:flex;gap:10px}.note .link{padding:4px 0;min-height:32px;font-size:13px}
+.habcard{border-bottom:1px solid var(--line);padding:10px 0}.habcard .between{align-items:center;gap:10px}
+.hgrid{display:grid;grid-template-columns:minmax(60px,auto) repeat(7,1fr);gap:6px 4px;align-items:center;margin:8px 0 4px}.hname{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hday{font-size:11px;color:var(--sub);text-align:center}.hday.now{color:var(--ink);font-weight:700}
+.hdot{width:18px;height:18px;border-radius:50%;justify-self:center;background:var(--pale);border:2px solid color-mix(in srgb,var(--pc) 35%,transparent)}.hdot.on{background:var(--pc);border-color:var(--pc)}.hdot.fut{opacity:.35}
+.hstat{margin:2px 0 0;font-size:13px;color:var(--sub)}
+.famgoal .gpace{display:block;color:var(--sub);font-size:13px;margin:4px 0}
+.catbars{display:flex;flex-direction:column;gap:6px;margin:10px 0}.catbars div{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;font-size:13px}.catbars .gbar{margin:0}
+.habcard .tmain{flex:1;min-width:0;display:grid;justify-items:start;justify-content:stretch;text-align:left;background:none;border:0;padding:4px 0;font:inherit;color:var(--ink);cursor:pointer}.habcard .tmain small{color:var(--sub);font-size:13px}

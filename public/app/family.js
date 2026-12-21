@@ -1,113 +1,294 @@
-// Unyo Família (Premium): casa organizada junto, com tarefas em rodízio, lista de compras, hábitos da família,
-// dinheiro da casa (quem pagou, quem deve, metas juntos) e agenda.
+// Unyo Family (Premium): a casa organizada junto. Cada pessoa continua com a própria equipe de assistentes;
+// aqui fica só o que é da família: o dia da casa, tarefas com divisão justa, compras, hábitos juntos, metas, dinheiro e agenda.
 const Family=(()=>{
  let G
  const today=()=>day()
- // Casa: tarefas (com responsável fixo ou rodízio) e lista de compras.
- function home(a){
-  const g=a.g(),tasks=a.list('tasks').slice().sort((x,y)=>(x.done-y.done)||(x.date||'9').localeCompare(y.date||'9')),shop=a.list('shop')
-  const mine=tasks.filter(t=>!t.done&&t.owner===g.me).length
-  return '<div class="teamhead"><span>'+(mine?mine+(mine>1?' tarefas suas':' tarefa sua'):'Nenhuma tarefa sua')+'</span>'+btn('fam-task',-1,icon('plus',16)+'Tarefa','soft')+'</div>'+
-   (tasks.length?tasks.map(t=>'<div class="trow'+(t.done?' done':'')+'">'+btn('fam-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
-    btn('fam-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?(t.date===today()?'Hoje':fmt(t.date,{weekday:'short',day:'numeric'}))+' · ':'')+a.dot(t.owner)+a.who(t.owner)+(t.rotate?.length>1?' · ↻ rodízio':'')+(t.repeat?' · '+({day:'todo dia',week:'toda semana'})[t.repeat]:'')+'</small>','tmain')+'</div>').join('')
-   :'<p class="empty">Divida as tarefas da casa. Com rodízio, cada vez é a vez de alguém.</p>')+
-   '<div class="teamhead"><span>Lista de compras'+(shop.filter(x=>!x.done).length?' · '+shop.filter(x=>!x.done).length:'')+'</span>'+(shop.some(x=>x.done)?btn('fam-shopclear',0,'Limpar comprados','link'):'')+'</div>'+
-   '<form class="shopadd" data-fam="shop"><input name="item" maxlength="50" placeholder="Adicionar item (ex.: leite)" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',18)+'</button></form>'+
-   shop.slice().sort((x,y)=>x.done-y.done).map(x=>'<div class="trow'+(x.done?' done':'')+'">'+btn('fam-shop',x.id,icon('check',15),'check',(x.done?'Desmarcar ':'Comprado: ')+esc(x.name))+'<span class="tmain"><b>'+esc(x.name)+'</b><small>'+a.who(x.by)+'</small></span>'+btn('fam-shopdel',x.id,icon('x',14),'round mini','Tirar '+esc(x.name))+'</div>').join('')
+ const ROOMS=['Cozinha','Limpeza','Roupas','Banheiro','Mercado','Pets','Crianças','Jardim','Outros']
+ const EFFORT=[[1,'Leve'],[2,'Média'],[3,'Pesada']]
+ const CATS=['Mercado','Contas','Moradia','Crianças','Saúde','Lazer','Transporte','Pets','Outros']
+ const AISLES=[['Hortifrúti',/banana|maç|laranja|limão|tomate|alface|cebola|alho|batata|cenoura|fruta|verdura|legume|abacate|mamão|uva|morango/],['Padaria',/pão|bisnaguinha|bolo|torrada/],['Frios e laticínios',/leite|queijo|iogurte|manteiga|requeijão|presunto|creme de leite|ovo/],['Carnes',/carne|frango|peixe|linguiça|bacon|patinho|alcatra|salsicha/],['Mercearia',/arroz|feijão|macarrão|açúcar|café|óleo|farinha|sal|molho|biscoito|bolacha|cereal|aveia|azeite|achocolatado/],['Bebidas',/água|suco|refri|cerveja|vinho/],['Limpeza',/sabão|detergente|amaciante|desinfetante|esponja|papel toalha|saco de lixo|água sanitária|multiuso/],['Higiene',/papel higiênico|shampoo|xampu|condicionador|sabonete|pasta de dente|escova|fralda|absorvente|desodorante/],['Pets',/ração|areia|petisco/]]
+ const aisle=n=>(AISLES.find(([,r])=>r.test(n.toLowerCase()))||['Outros'])[0]
+ const cents=n=>n?(n/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''
+ const days=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5)
+ const monday=d=>{const t=new Date(d+'T12:00');return shift(d,-((t.getDay()+6)%7))}
+ const when=d=>d===today()?'Hoje':d===shift(today(),1)?'Amanhã':d===shift(today(),-1)?'Ontem':fmt(d,{weekday:'short',day:'numeric',month:'short'})
+ const ago=d=>{const n=days(d,today());return n<=0?'hoje':n===1?'ontem':'há '+n+' dias'}
+ const opts=(L,sel)=>L.map(x=>{const [v,l]=Array.isArray(x)?x:[x,x];return '<option value="'+v+'"'+(String(sel)===String(v)?' selected':'')+'>'+l+'</option>'}).join('')
+ const sel=(label,name,L,v)=>'<label>'+label+'<select name="'+name+'">'+opts(L,v)+'</select></label>'
+ const head=(t,b='')=>'<div class="teamhead"><span>'+t+'</span>'+b+'</div>'
+ const bar=(p,c)=>'<div class="gbar"><i style="width:'+Math.max(0,Math.min(100,Math.round(p*100)))+'%'+(c?';background:'+c:'')+'"></i></div>'
+ const color=(a,id)=>a.COLORS[(a.person(id)?.color||0)%8]
+
+ // ---------- Pontos da casa: cada tarefa feita vale o esforço (1 a 3) ----------
+ function points(a,from){const out={};for(const t of a.list('tasks'))for(const [d,by,p] of t.hist||[])if(!from||d>=from)out[by]=(out[by]||0)+p;return out}
+ function wallet(a,id){return (points(a)[id]||0)-a.list('redeemed').filter(r=>r.by===id).reduce((s,r)=>s+r.cost,0)}
+ function fair(a){
+  const g=a.g(),pts=points(a,monday(today())),tot=Object.values(pts).reduce((s,v)=>s+v,0)
+  return {tot,rows:g.members.map(m=>({id:m.id,pts:pts[m.id]||0,share:tot?(pts[m.id]||0)/tot:0}))}
  }
- // Hábitos da família: cada pessoa marca o seu dia.
- function habits(a){
-  const g=a.g(),h=a.list('habits'),d=today()
-  return '<div class="teamhead"><span>Hábitos da família</span>'+btn('fam-habit',-1,icon('plus',16)+'Hábito','soft')+'</div>'+
-   (h.length?h.map(x=>{const who=(x.members?.length?x.members:g.members.map(m=>m.id)),done=who.filter(id=>(x.log?.[d]||[]).includes(id)).length
-    return '<div class="trow">'+btn('fam-hmark',x.id,icon('check',15),'check'+((x.log?.[d]||[]).includes(g.me)?' on':''),'Marcar '+esc(x.name))+btn('fam-habit',x.id,'<b>'+esc(x.name)+'</b><small>Hoje: '+done+' de '+who.length+' · '+who.map(id=>a.dot(id)+((x.log?.[d]||[]).includes(id)?'✓':'')).join(' ')+'</small>','tmain')+'</div>'}).join('')
-   :'<p class="empty">Ex.: jantar juntos, 10 minutos de leitura, caminhar no fim de semana.</p>')
+ // ---------- Dinheiro: divisão igual ou proporcional (ex.: 60/40) ----------
+ function weights(a,parts){const P=a.P();return parts.map(id=>P.splitMode==='share'&&P.shares?.[id]>0?P.shares[id]:1)}
+ function shareOf(a,x,id){
+  const g=a.g(),parts=(x.split?.length?x.split:g.members.map(m=>m.id)).filter(p=>a.person(p));if(!parts.includes(id))return 0
+  const w=x.settle?parts.map(()=>1):weights(a,parts),tot=w.reduce((s,v)=>s+v,0)
+  return Math.round(x.amount*w[parts.indexOf(id)]/tot)
  }
- // Dinheiro da casa: gastos divididos, quem deve quem, e metas juntos.
  function balances(a){
   const g=a.g(),bal=Object.fromEntries(g.members.map(m=>[m.id,0]))
-  for(const x of a.list('expenses')){
-   const parts=(x.split?.length?x.split:g.members.map(m=>m.id)).filter(id=>id in bal);if(!parts.length)continue
-   const each=Math.floor(x.amount/parts.length);let rest=x.amount-each*parts.length
-   if(x.paidBy in bal)bal[x.paidBy]+=x.amount
-   for(const id of parts){bal[id]-=each+(rest>0?1:0);rest--}
-  }
-  // Acerto mínimo: quem deve paga para quem tem a receber.
+  for(const x of a.list('expenses')){if(x.paidBy in bal)bal[x.paidBy]+=x.amount;for(const id in bal)bal[id]-=shareOf(a,x,id)}
   const pos=Object.entries(bal).filter(([,v])=>v>0).map(([id,v])=>[id,v]),neg=Object.entries(bal).filter(([,v])=>v<0).map(([id,v])=>[id,-v]),moves=[]
-  for(const n of neg)for(const p of pos){if(!n[1])break;const t=Math.min(n[1],p[1]);if(t>0){moves.push({from:n[0],to:p[0],amount:t});n[1]-=t;p[1]-=t}}
+  for(const n of neg)for(const p of pos){if(!n[1])break;const t=Math.min(n[1],p[1]);if(t>=1){moves.push({from:n[0],to:p[0],amount:t});n[1]-=t;p[1]-=t}}
   return moves
  }
- function money_(a){
-  const m=today().slice(0,7),ex=a.list('expenses'),month=ex.filter(x=>x.date.slice(0,7)===m),total=month.reduce((s,x)=>s+x.amount,0),moves=balances(a),goals=a.list('goals')
-  return '<div class="sublines"><div><span>Gastos da casa no mês</span><b>'+money(total)+'</b></div></div>'+
-   '<div class="teamhead"><span>Acertos</span></div>'+(moves.length?moves.map(x=>'<div class="trow">'+'<span class="tmain"><b>'+a.who(x.from)+' → '+a.who(x.to)+'</b><small>'+(x.from===a.g().me?'Você paga':'A receber ou entre vocês')+'</small></span><em class="tval">'+money(x.amount)+'</em>'+btn('fam-settle',x.from+'|'+x.to+'|'+x.amount,'Acertado','chip')+'</div>').join(''):'<p class="empty">Tudo acertado entre vocês.</p>')+
-   '<div class="teamhead"><span>Gastos da casa</span>'+btn('fam-exp',-1,icon('plus',16)+'Gasto','soft')+'</div>'+
-   (ex.length?ex.slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,30).map(x=>'<div class="trow">'+btn('fam-exp',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · pago por '+a.who(x.paidBy).toLowerCase().replace('você','você')+(x.split?.length&&x.split.length<a.g().members.length?' · dividido por '+x.split.length:'')+'</small>','tmain')+'<em class="tval">'+(x.settle?'↔ ':'')+money(x.amount)+'</em></div>').join(''):'<p class="empty">Anote as contas da casa e quem pagou: a Unyo calcula quanto cada um deve.</p>')+
-   '<div class="teamhead"><span>Metas juntos</span>'+btn('fam-goal',-1,icon('plus',16)+'Meta','soft')+'</div>'+
-   (goals.length?goals.map(x=>{const p=Math.min(100,Math.round((x.current||0)*100/x.target));return '<div class="goal"><button type="button" class="grow gopen" data-act="fam-goal" data-v="'+x.id+'"><b>'+esc(x.name)+'</b><span>'+money(x.current||0)+' de '+money(x.target)+'</span></button><div class="gbar"><i style="width:'+p+'%"></i></div><div class="gact"><span>'+p+'%</span>'+(p<100?btn('fam-give',x.id,'Guardei','chip'):'')+'</div></div>'}).join(''):'<p class="empty">Ex.: viagem de férias, reserva da casa, reforma.</p>')+
-   '<p class="fine">O dinheiro da casa fica separado das suas finanças pessoais do Nico.</p>'
+ // ---------- Hábitos: "cada um" conta por pessoa; "juntos" só conta quando todos marcam ----------
+ const hWho=(a,x)=>x.members?.length?x.members.filter(id=>a.person(id)):a.g().members.map(m=>m.id)
+ const hDone=(a,x,d)=>{const L=x.log?.[d]||[],w=hWho(a,x);return x.mode==='together'?w.every(id=>L.includes(id)):L.length>0}
+ function streak(a,x){let d=today(),n=0;if(!hDone(a,x,d))d=shift(d,-1);while(hDone(a,x,d)&&n<400){n++;d=shift(d,-1)}return n}
+ const weekCount=(a,x,id)=>{let n=0;for(let d=monday(today());d<=today();d=shift(d,1))if(id?(x.log?.[d]||[]).includes(id):hDone(a,x,d))n++;return n}
+ // ---------- Agenda: aniversários e datas que repetem todo ano ----------
+ function nextDate(x){if(!x.yearly)return x.date;let y=+today().slice(0,4),d=y+x.date.slice(4);if(d<today())d=(y+1)+x.date.slice(4);return d}
+ function upcoming(a,limit=400){return a.list('events').map(x=>({...x,at:nextDate(x)})).filter(x=>x.at>=today()&&days(today(),x.at)<=limit).sort((x,y)=>(x.at+(x.time||'')).localeCompare(y.at+(y.time||'')))}
+ const billDue=(b,m)=>m+'-'+String(Math.min(+b.day||1,new Date(+m.slice(0,4),+m.slice(5),0).getDate())).padStart(2,'0')
+
+ // ---------- Hoje: o dia da casa numa tela ----------
+ function hoje(a){
+  const g=a.g(),d=today(),m=d.slice(0,7)
+  const tasks=a.list('tasks').filter(t=>!t.done&&t.owner===g.me&&t.date&&t.date<=d)
+  const hab=a.list('habits').filter(x=>hWho(a,x).includes(g.me))
+  const ev=upcoming(a,1),shop=a.list('shop').filter(x=>!x.done).length
+  const owe=balances(a).filter(x=>x.from===g.me||x.to===g.me)
+  const bills=a.list('bills').filter(b=>!b.paid?.[m]&&days(d,billDue(b,m))<=5)
+  const bday=upcoming(a,14).filter(x=>x.yearly&&x.at!==d&&x.kind==='bday').slice(0,2)
+  const F=fair(a),top=F.rows.slice().sort((x,y)=>y.pts-x.pts)
+  const notes=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))
+  let tip=''
+  if(F.tot>=6&&g.members.length>1&&top[0].share>.6){const low=top.at(-1);tip='<p class="famtip">'+icon('spark',15)+'<span>'+(top[0].id===g.me?'Você fez':a.who(top[0].id)+' fez')+' '+Math.round(top[0].share*100)+'% do trabalho da casa nesta semana. Que tal a próxima tarefa ficar com '+(low.id===g.me?'você':a.who(low.id))+'?</span></p>'}
+  const lines=[
+   ...ev.map(x=>'<div class="trow">'+'<span class="ticon">'+icon('date',16)+'</span><span class="tmain"><b>'+esc(x.name)+'</b><small>'+(x.at===d?'Hoje':'Amanhã')+(x.time?' · '+x.time:'')+(x.place?' · '+esc(x.place):'')+'</small></span></div>'),
+   ...bday.map(x=>'<div class="trow"><span class="ticon">'+icon('heart',16)+'</span><span class="tmain"><b>'+esc(x.name)+'</b><small>'+when(x.at)+' · em '+days(d,x.at)+' dias</small></span></div>'),
+   ...bills.map(b=>'<div class="trow"><span class="ticon">'+icon('credit',16)+'</span><span class="tmain"><b>'+esc(b.name)+'</b><small>Vence '+when(billDue(b,m)).toLowerCase()+' · '+a.who(b.paidBy).toLowerCase()+' paga</small></span><em class="tval">'+money(b.amount)+'</em></div>'),
+   ...owe.map(x=>'<div class="trow"><span class="ticon">'+icon('credit',16)+'</span><span class="tmain"><b>'+(x.from===g.me?'Você deve a '+a.who(x.to):a.who(x.from)+' te deve')+'</b><small>Acerto da casa</small></span><em class="tval">'+money(x.amount)+'</em></div>')]
+  return '<div class="famday"><div><b>'+tasks.length+'</b><span>'+(tasks.length===1?'tarefa sua hoje':'tarefas suas hoje')+'</span></div><div><b>'+hab.filter(x=>(x.log?.[d]||[]).includes(g.me)).length+'/'+hab.length+'</b><span>hábitos seus</span></div><div><b>'+shop+'</b><span>'+(shop===1?'item a comprar':'itens a comprar')+'</span></div></div>'+
+   (tasks.length?head('Suas tarefas de hoje')+tasks.slice(0,5).map(t=>taskRow(a,t)).join(''):'')+
+   (hab.length?head('Hábitos de hoje')+'<div class="habchips">'+hab.map(x=>{const on=(x.log?.[d]||[]).includes(g.me);return btn('fam-hmark',x.id,icon('check',14)+esc(x.name),'hchip'+(on?' on':''),(on?'Desmarcar ':'Marcar ')+esc(x.name))}).join('')+'</div>':'')+
+   (lines.length?head('Na agenda e nas contas')+lines.join(''):'')+
+   head('Divisão da casa nesta semana')+(F.tot?'<div class="fairbar">'+F.rows.filter(r=>r.pts).map(r=>'<i style="flex:'+r.pts+';background:'+color(a,r.id)+'"></i>').join('')+'</div><div class="fairkey">'+F.rows.map(r=>'<span>'+a.dot(r.id)+a.who(r.id)+' · '+r.pts+(r.pts===1?' ponto':' pontos')+'</span>').join('')+'</div>'+tip:'<p class="empty">Cada tarefa feita soma pontos pelo esforço. Aqui aparece como o trabalho da casa está dividido.</p>')+
+   head('Recados',btn('fam-note',-1,icon('plus',16)+'Recado','soft'))+
+   (notes.length?'<div class="notes">'+notes.slice(0,8).map(n=>'<div class="note'+(n.pin?' pin':'')+'" style="--pc:'+color(a,n.by)+'"><p>'+esc(n.text)+'</p><small>'+a.who(n.by)+' · '+ago(n.at)+'</small><div>'+btn('fam-pin',n.id,n.pin?'Soltar':'Fixar','link')+(n.by===g.me||g.owner?btn('fam-unnote',n.id,'Apagar','link'):'')+'</div></div>').join('')+'</div>':'<p class="empty">Um recado na geladeira: “acabou o gás”, “chego tarde hoje”.</p>')
  }
+ // ---------- Casa: tarefas por quando, com esforço, rodízio e quem fez por último ----------
+ function taskRow(a,t){
+  const late=t.date&&t.date<today()&&!t.done
+  return '<div class="trow'+(t.done?' done':'')+'">'+btn('fam-done',t.id,icon('check',15),'check',(t.done?'Reabrir ':'Concluir ')+esc(t.name))+
+   btn('fam-task',t.id,'<b>'+esc(t.name)+'</b><small>'+(t.date?'<span class="'+(late?'lateTag':'')+'">'+when(t.date)+'</span> · ':'')+a.dot(t.owner)+a.who(t.owner)+(t.rotate?.length>1?' · rodízio':'')+(t.repeat?' · '+({day:'todo dia',week:'toda semana',month:'todo mês'})[t.repeat]:'')+(t.last?' · feita '+ago(t.last.at)+' por '+a.who(t.last.by).toLowerCase():'')+'</small>','tmain')+
+   '<em class="effort" aria-label="Esforço '+(t.effort||1)+'">'+'●'.repeat(t.effort||1)+'</em></div>'
+ }
+ function casa(a){
+  const g=a.g(),d=today(),L=a.list('tasks'),open=L.filter(t=>!t.done)
+  const groups=[['Atrasadas',open.filter(t=>t.date&&t.date<d)],['Hoje',open.filter(t=>t.date===d)],['Próximos dias',open.filter(t=>t.date>d).sort((x,y)=>x.date.localeCompare(y.date))],['Sem data',open.filter(t=>!t.date)],['Feitas',L.filter(t=>t.done).slice(-5)]]
+  const rw=a.list('rewards'),mine=wallet(a,g.me)
+  return head(open.filter(t=>t.owner===g.me).length+' com você · '+open.length+' na casa',btn('fam-task',-1,icon('plus',16)+'Tarefa','soft'))+
+   (L.length?groups.filter(([,x])=>x.length).map(([h,x])=>'<h3 class="famsub">'+h+'</h3>'+x.map(t=>taskRow(a,t)).join('')).join('')
+    :'<p class="empty">Cadastre as tarefas da casa, o esforço de cada uma e quem faz. Com rodízio, a vez passa sozinha.</p>'+btn('fam-starter',0,'Começar com tarefas comuns','wide soft'))+
+   head('Pontos e prêmios',btn('fam-reward',-1,icon('plus',16)+'Prêmio','soft'))+
+   '<div class="fairkey">'+g.members.map(m=>'<span>'+a.dot(m.id)+a.who(m.id)+' · '+wallet(a,m.id)+' pts</span>').join('')+'</div>'+
+   (rw.length?rw.map(r=>'<div class="trow">'+btn('fam-reward',r.id,'<b>'+esc(r.name)+'</b><small>'+r.cost+' pontos</small>','tmain')+btn('fam-redeem',r.id,mine>=r.cost?'Trocar':'Faltam '+(r.cost-mine),'chip'+(mine>=r.cost?'':' off'))+'</div>').join('')
+    :'<p class="empty">Combinem prêmios para quem ajuda: escolher o filme, a sobremesa, um passeio.</p>')
+ }
+ // ---------- Compras: por corredor, comprar de novo e fechar a compra como gasto da casa ----------
+ function compras(a){
+  const L=a.list('shop'),open=L.filter(x=>!x.done),got=L.filter(x=>x.done),hist=a.P().shopHist||{}
+  const again=Object.entries(hist).filter(([n])=>!open.some(x=>x.name.toLowerCase()===n)).sort((x,y)=>y[1]-x[1]).slice(0,8)
+  const by={};for(const x of open)(by[x.aisle||aisle(x.name)]??=[]).push(x)
+  const row=x=>'<div class="trow'+(x.done?' done':'')+'">'+btn('fam-shop',x.id,icon('check',15),'check',(x.done?'Desmarcar ':'Peguei: ')+esc(x.name))+'<span class="tmain"><b>'+(x.qty>1?x.qty+' × ':'')+esc(x.name)+'</b><small>'+a.who(x.by)+'</small></span>'+btn('fam-shopdel',x.id,icon('x',14),'round mini','Tirar '+esc(x.name))+'</div>'
+  return '<form class="shopadd" data-fam="shop"><input name="item" maxlength="50" placeholder="Ex.: 2 leite" aria-label="Item da lista de compras"><button class="round" aria-label="Adicionar">'+icon('plus',18)+'</button></form>'+
+   (again.length?'<div class="habchips">'+again.map(([n])=>btn('fam-again',n,icon('plus',13)+esc(n),'hchip')).join('')+'</div>':'')+
+   (open.length?Object.keys(by).sort((x,y)=>AISLES.findIndex(q=>q[0]===x)-AISLES.findIndex(q=>q[0]===y)).map(k=>'<h3 class="famsub">'+k+'</h3>'+by[k].map(row).join('')).join(''):'<p class="empty">Lista vazia. Quem lembrar, anota; quem for ao mercado, marca o que pegou.</p>')+
+   (got.length?'<h3 class="famsub">No carrinho · '+got.length+'</h3>'+got.map(row).join('')+'<div class="twobtn">'+btn('fam-shopclear',0,'Só limpar','soft')+btn('fam-checkout',0,icon('credit',16)+'Fechar compra','primary')+'</div>':'')
+ }
+ // ---------- Hábitos juntos ----------
+ function habitos(a){
+  const g=a.g(),d=today(),H=a.list('habits'),wk=[...Array(7)].map((_,i)=>shift(monday(d),i))
+  return head('Hábitos da família',btn('fam-habit',-1,icon('plus',16)+'Hábito','soft'))+
+   (H.length?H.map(x=>{const who=hWho(a,x),on=(x.log?.[d]||[]).includes(g.me),s=streak(a,x),wc=weekCount(a,x),goal=x.freq&&x.freq<7?x.freq:0
+    return '<div class="habcard">'+'<div class="between">'+btn('fam-habit',x.id,'<b>'+esc(x.name)+'</b><small>'+(x.mode==='together'?'Juntos: conta quando todos marcam':'Cada um no seu ritmo')+(goal?' · '+goal+'x por semana':' · todo dia')+'</small>','tmain')+
+     (who.includes(g.me)?btn('fam-hmark',x.id,icon('check',16)+(on?'Feito':'Marcar'),'hchip'+(on?' on':''),(on?'Desmarcar ':'Marcar ')+esc(x.name)):'')+'</div>'+
+     '<div class="hgrid"><span></span>'+wk.map(w=>'<span class="hday'+(w===d?' now':'')+'">'+'STQQSSD'[days(monday(d),w)]+'</span>').join('')+
+     who.map(id=>'<span class="hname">'+a.who(id)+'</span>'+wk.map(w=>'<i class="hdot'+((x.log?.[w]||[]).includes(id)?' on':'')+(w>d?' fut':'')+'" style="--pc:'+color(a,id)+'"></i>').join('')).join('')+'</div>'+
+     '<p class="hstat">'+(goal?wc+' de '+goal+' nesta semana'+(wc>=goal?' · meta da semana batida':''):s?s+(s===1?' dia seguido':' dias seguidos')+(x.mode==='together'?' juntos':''):'Comece hoje')+(x.best&&x.best>s?' · recorde '+x.best:'')+'</p></div>'}).join('')
+   :'<p class="empty">Hábitos que a família faz junto: jantar sem celular, ler antes de dormir, caminhar no domingo.</p>'+btn('fam-hstarter',0,'Sugestões para começar','wide soft'))
+ }
+ // ---------- Metas juntos: dinheiro ou vezes, com prazo e quanto falta por mês ----------
+ function metas(a){
+  const G2=a.list('goals')
+  return head('Metas da família',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))+
+   (G2.length?G2.map(x=>{const money_=x.type!=='count',f=v=>money_?money(v):v+(x.unit?' '+esc(x.unit):''),f0=v=>money_?money(v):String(v),p=(x.current||0)/x.target,left=Math.max(0,x.target-(x.current||0))
+    let pace='';if(x.deadline&&left>0){const n=Math.max(1,days(today(),x.deadline)),mo=Math.max(1,Math.ceil(n/30));pace=days(today(),x.deadline)<0?'Prazo passou':money_?'Faltam '+money(left)+' · '+money(Math.ceil(left/mo/100)*100)+' por mês até '+fmt(x.deadline,{month:'short',year:'numeric'}):'Faltam '+left+' · '+Math.ceil(left/Math.max(1,n/7))+' por semana'}
+    const by={};for(const [,n,id] of x.log||[])by[id]=(by[id]||0)+n
+    return '<div class="goal famgoal"><button type="button" class="grow gopen" data-act="fam-goal" data-v="'+x.id+'"><b>'+esc(x.name)+'</b><span>'+f0(x.current||0)+' de '+f(x.target)+'</span></button>'+bar(p)+
+     '<small class="gpace">'+(p>=1?'Meta alcançada!':pace||Math.round(p*100)+'%')+'</small>'+
+     (Object.keys(by).length?'<div class="fairkey">'+Object.entries(by).map(([id,n])=>'<span>'+a.dot(id)+a.who(id)+' · '+f(n)+'</span>').join('')+'</div>':'')+
+     (p<1?'<div class="gact">'+btn('fam-give',x.id,money_?'Guardei':'+1','chip')+'</div>':'')+'</div>'}).join('')
+   :'<p class="empty">Uma viagem, a reserva da casa, 12 passeios no ano: metas em dinheiro ou em vezes, com prazo e a parte de cada um.</p>')
+ }
+ // ---------- Dinheiro da casa ----------
+ function dinheiro(a){
+  const g=a.g(),P=a.P(),m=today().slice(0,7),ex=a.list('expenses').filter(x=>!x.settle),month=ex.filter(x=>x.date.slice(0,7)===m),total=month.reduce((s,x)=>s+x.amount,0)
+  const mine=month.reduce((s,x)=>s+shareOf(a,x,g.me),0),cats={};for(const x of month)cats[x.cat||'Outros']=(cats[x.cat||'Outros']||0)+x.amount
+  const moves=balances(a),bills=a.list('bills').slice().sort((x,y)=>(+x.day)-(+y.day))
+  return '<div class="sublines"><div><span>Gastos da casa no mês</span><b>'+money(total)+'</b></div><div><span>Sua parte</span><b>'+money(mine)+'</b></div></div>'+
+   (P.budget?'<div class="zbe"><div class="between"><span>Orçamento da casa</span><b>'+money(total)+' de '+money(P.budget)+'</b></div>'+bar(total/P.budget,total>P.budget?'#c2362f':'')+'<small>'+(total>P.budget?'Passou '+money(total-P.budget):'Ainda cabem '+money(P.budget-total))+'</small></div>':'')+
+   (Object.keys(cats).length?'<div class="catbars">'+Object.entries(cats).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([c,v])=>'<div><span>'+c+'</span>'+bar(v/total)+'<b>'+money(v)+'</b></div>').join('')+'</div>':'')+
+   head('Acertos',btn('fam-split',0,P.splitMode==='share'?'Divisão proporcional':'Divisão igual','link'))+
+   (moves.length?moves.map(x=>'<div class="trow"><span class="tmain"><b>'+(x.from===g.me?'Você':a.who(x.from))+' → '+(x.to===g.me?'você':a.who(x.to))+'</b><small>'+(x.from===g.me?'Você paga':x.to===g.me?'Você recebe':'Entre vocês')+'</small></span><em class="tval">'+money(x.amount)+'</em>'+btn('fam-settle',x.from+'|'+x.to+'|'+x.amount,'Acertado','chip')+'</div>').join(''):'<p class="empty">Tudo acertado entre vocês.</p>')+
+   head('Contas da casa',btn('fam-bill',-1,icon('plus',16)+'Conta','soft'))+
+   (bills.length?bills.map(b=>{const paid=b.paid?.[m],due=billDue(b,m),late=!paid&&due<today();return '<div class="trow'+(paid?' done':'')+'">'+btn('fam-bill',b.id,'<b>'+esc(b.name)+'</b><small><span class="'+(late?'lateTag':'')+'">'+(paid?'Paga':'Vence dia '+(+b.day))+'</span> · '+a.who(b.paidBy).toLowerCase()+' paga</small>','tmain')+'<em class="tval">'+money(b.amount)+'</em>'+(paid?'':btn('fam-billpay',b.id,'Paguei','chip'))+'</div>'}).join('')
+    :'<p class="empty">Aluguel, luz, internet: cadastre uma vez e marque quando pagar. Vira gasto da casa e entra nos acertos.</p>')+
+   head('Gastos',btn('fam-exp',-1,icon('plus',16)+'Gasto','soft'))+
+   (a.list('expenses').length?a.list('expenses').slice().sort((x,y)=>y.date.localeCompare(x.date)).slice(0,30).map(x=>'<div class="trow">'+btn('fam-exp',x.id,'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{day:'numeric',month:'short'})+' · '+(x.settle?'acerto':(x.cat||'Outros')+' · '+(x.paidBy===g.me?'você pagou':'pago por '+a.who(x.paidBy).toLowerCase()))+(x.split?.length&&x.split.length<g.members.length&&!x.settle?' · só '+x.split.map(id=>a.who(id).toLowerCase()).join(' e '):'')+'</small>','tmain')+'<em class="tval">'+money(x.amount)+'</em></div>').join('')
+    :'<p class="empty">Anote o que é da casa e quem pagou: a Unyo calcula a parte de cada um.</p>')+
+   '<p class="fine">O dinheiro da casa fica separado das suas finanças pessoais. Ao anotar um gasto, você pode levar a sua parte para o Nico.</p>'
+ }
+ // ---------- Agenda ----------
  function agenda(a){
-  const ev=a.list('events').filter(x=>x.date>=today()).sort((x,y)=>(x.date+(x.time||'')).localeCompare(y.date+(y.time||'')))
-  return '<div class="teamhead"><span>Próximos compromissos</span>'+btn('fam-event',-1,icon('plus',16)+'Compromisso','soft')+'</div>'+
-   (ev.length?ev.slice(0,30).map(x=>'<div class="trow">'+btn('fam-event',x.id,'<b>'+esc(x.name)+'</b><small>'+(x.date===today()?'Hoje':fmt(x.date,{weekday:'short',day:'numeric',month:'short'}))+(x.time?' · '+x.time:'')+(x.who?.length?' · '+x.who.map(id=>a.dot(id)+a.who(id)).join(', '):'')+'</small>','tmain')+'</div>').join('')
-   :'<p class="empty">Aniversários, reuniões da escola, consultas, viagens: tudo num lugar só.</p>')
+  const ev=upcoming(a),d=today(),wk=shift(d,7)
+  const grp=[['Hoje',ev.filter(x=>x.at===d)],['Próximos 7 dias',ev.filter(x=>x.at>d&&x.at<=wk)],['Mais adiante',ev.filter(x=>x.at>wk).slice(0,20)]]
+  return head('Agenda da família',btn('fam-event',-1,icon('plus',16)+'Compromisso','soft'))+
+   (ev.length?grp.filter(([,x])=>x.length).map(([h,x])=>'<h3 class="famsub">'+h+'</h3>'+x.map(e=>'<div class="trow">'+btn('fam-event',e.id,'<b>'+esc(e.name)+'</b><small>'+(e.at===d?'':when(e.at)+' · ')+(e.time||'dia todo')+(e.place?' · '+esc(e.place):'')+(e.yearly?' · todo ano':'')+(e.who?.length&&e.who.length<a.g().members.length?' · '+e.who.map(id=>a.dot(id)+a.who(id)).join(', '):'')+'</small>','tmain')+'</div>').join('')).join('')
+   :'<p class="empty">Aniversários, reunião da escola, consultas, viagens: tudo num lugar só, com quem vai.</p>')
  }
- function forms(e){
+
+ // ---------- Ações ----------
+ async function forms(e){
   const b=e.target.closest('[data-act^="fam-"]');if(!b||!G?.data)return
-  const a=G.api,g=a.g(),v=b.dataset.v
-  const find=(k,id)=>a.list(k).find(x=>x.id===id)
+  const a=G.api,g=a.g(),v=b.dataset.v,find=(k,id)=>a.list(k).find(x=>x.id===id),me=g.me
+  const two=(btnEl,label)=>{if(btnEl.dataset.sure)return true;btnEl.dataset.sure=1;btnEl.textContent=label;return false}
   switch(b.dataset.act){
    case 'fam-task':{const t=find('tasks',v)
-    a.form(t?'Tarefa da casa':'Nova tarefa da casa',field('Tarefa','name',t?.name||'','text','required maxlength="60" placeholder="Ex.: Lavar a louça"')+field('Data (opcional)','date',t?.date||'','date')+
-     '<label>Repetir<select name="repeat"><option value="">Não repete</option><option value="day"'+(t?.repeat==='day'?' selected':'')+'>Todo dia</option><option value="week"'+(t?.repeat==='week'?' selected':'')+'>Toda semana</option></select></label>'+
-     a.memberSelect('owner',t?.owner||g.me,'Quem faz (agora)')+'<label class="toggle"><input type="checkbox" name="rot"'+(t?.rotate?.length>1?' checked':'')+'> Rodízio: depois de feita, passa para a próxima pessoa</label>',
-     d=>a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:g.me})},t?'Tarefa salva':'Tarefa criada'),t?'tasks|'+v:null);break}
-   case 'fam-done':a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(!t)return
-     if(!t.done&&(t.repeat||t.rotate?.length>1)){
-      // Repetir e rodízio: em vez de concluir, já agenda a próxima vez (e passa a vez, se for rodízio).
-      const nd=t.repeat?shift(t.date||today(),t.repeat==='day'?1:7):t.date
-      if(t.rotate?.length>1){const i=t.rotate.indexOf(t.owner);t.owner=t.rotate[(i+1)%t.rotate.length]}
-      t.date=nd;t.last={by:g.me,at:today()}
-     }else t.done=!t.done},null);break
+    a.form(t?'Tarefa da casa':'Nova tarefa da casa',field('Tarefa','name',t?.name||'','text','required maxlength="60" placeholder="Ex.: Lavar a louça"')+
+     '<div class="two">'+sel('Cômodo','room',ROOMS,t?.room||'Limpeza')+sel('Esforço','effort',EFFORT,t?.effort||1)+'</div>'+
+     '<div class="two">'+field('Quando','date',t?.date??today(),'date')+sel('Repetir','repeat',[['','Não repete'],['day','Todo dia'],['week','Toda semana'],['month','Todo mês']],t?.repeat||'')+'</div>'+
+     a.memberSelect('owner',t?.owner||me,'Quem faz')+'<label class="toggle"><input type="checkbox" name="rot"'+(t?.rotate?.length>1?' checked':'')+'> Rodízio: ao terminar, passa a vez para a próxima pessoa</label>',
+     d=>a.change(p=>{const L=p.tasks??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),room:d.room,effort:+d.effort||1,date:d.date||'',repeat:d.repeat||'',owner:d.owner,rotate:d.rot?g.members.map(m=>m.id):null};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,done:false,by:me,hist:[]})},t?'Tarefa salva':'Tarefa criada'),t?'tasks|'+v:null);break}
+   case 'fam-done':{let msg=null
+    await a.change(p=>{const t=(p.tasks||[]).find(x=>x.id===v);if(!t)return
+     if(t.done){t.done=false;return}
+     const pts=t.effort||1;t.hist=[...(t.hist||[]),[today(),me,pts]].filter(h=>h[0]>=shift(today(),-90));t.last={by:me,at:today()};msg='+'+pts+(pts>1?' pontos':' ponto')
+     if(t.repeat||t.rotate?.length>1){
+      // Repetir e rodízio: em vez de sumir, já agenda a próxima vez e passa a vez.
+      if(t.repeat){const base=t.date&&t.date>today()?t.date:today();t.date=t.repeat==='day'?shift(base,1):t.repeat==='week'?shift(base,7):(()=>{const x=new Date(base+'T12:00');x.setMonth(x.getMonth()+1);return x.toISOString().slice(0,10)})()}
+      if(t.rotate?.length>1){const r=t.rotate.filter(id=>p&&g.members.some(m=>m.id===id)),i=r.indexOf(t.owner);t.owner=r[(i+1)%r.length]||me;msg+=' · agora é a vez de '+a.who(t.owner).toLowerCase()}
+     }else t.done=true},null)
+    if(msg)note(msg);break}
+   case 'fam-starter':a.change(p=>{const L=p.tasks??=[],ids=g.members.map(m=>m.id),mk=(name,room,effort,repeat)=>({id:a.uid(),name,room,effort,repeat,date:today(),owner:me,rotate:ids.length>1?ids:null,done:false,by:me,hist:[]})
+     L.push(mk('Lavar a louça','Cozinha',1,'day'),mk('Tirar o lixo','Limpeza',1,'day'),mk('Lavar roupa','Roupas',2,'week'),mk('Limpar o banheiro','Banheiro',3,'week'),mk('Fazer o mercado','Mercado',2,'week'))},'5 tarefas em rodízio. Edite à vontade.');break
+   case 'fam-reward':{const r=find('rewards',v)
+    a.form(r?'Prêmio':'Novo prêmio',field('Prêmio','name',r?.name||'','text','required maxlength="50" placeholder="Ex.: Escolher o filme de sexta"')+field('Custa quantos pontos','cost',r?.cost||10,'number','required min="1" max="999" inputmode="numeric"'),
+     d=>a.change(p=>{const L=p.rewards??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),cost:Math.max(1,+d.cost||1)};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val})},'Prêmio salvo'),r?'rewards|'+v:null);break}
+   case 'fam-redeem':{const r=find('rewards',v);if(!r)break
+    if(wallet(a,me)<r.cost){note('Faltam '+(r.cost-wallet(a,me))+' pontos para '+r.name+'.');break}
+    if(!two(b,'Trocar '+r.cost+' pts?'))break
+    await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:me,date:today()})},'Prêmio trocado: '+r.name)
+    if(typeof celebrate==='function')celebrate();break}
+   case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),d=>a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado'));break
+   case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
+   case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
    case 'fam-shop':a.change(p=>{const x=(p.shop||[]).find(q=>q.id===v);if(x)x.done=!x.done},null);break
    case 'fam-shopdel':a.change(p=>{p.shop=(p.shop||[]).filter(q=>q.id!==v)},null);break
-   case 'fam-shopclear':a.change(p=>{p.shop=(p.shop||[]).filter(q=>!q.done)},'Lista limpa');break
+   case 'fam-again':addItem(a,v);break
+   case 'fam-shopclear':a.change(p=>{p.shop=(p.shop||[]).filter(q=>!q.done)},'Carrinho limpo');break
+   case 'fam-checkout':{const n=a.list('shop').filter(x=>x.done).length
+    a.form('Fechar compra','<p>'+n+(n===1?' item no carrinho.':' itens no carrinho.')+' O total vira um gasto da casa e entra nos acertos.</p>'+field('Total pago','amount','','text','required inputmode="decimal" placeholder="0,00"')+a.memberSelect('paidBy',me,'Quem pagou')+'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
+     async d=>{const n2=amountOf(d.amount);if(!n2){note('Confira o valor.',null,'error');return false}
+      const exp={id:a.uid(),name:'Mercado',amount:n2,date:today(),paidBy:d.paidBy,split:null,cat:'Mercado',by:me}
+      const ok=await a.change(p=>{(p.expenses??=[]).push(exp);p.shop=(p.shop||[]).filter(q=>!q.done)},'Compra fechada: '+money(n2))
+      if(ok&&d.mine)toNico(a,exp);return ok})
+    break}
    case 'fam-habit':{const h=find('habits',v)
-    a.form(h?'Hábito da família':'Novo hábito da família',field('Hábito','name',h?.name||'','text','required maxlength="50" placeholder="Ex.: Jantar juntos"')+a.memberChecks('m',h?.members),
-     d=>{const ms=a.picked(d,'m');if(!ms.length){note('Escolha pelo menos uma pessoa.',null,'error');return false}return a.change(p=>{const L=p.habits??=[],x=L.find(q=>q.id===v);if(x)Object.assign(x,{name:d.name.trim(),members:ms});else L.push({id:a.uid(),name:d.name.trim(),members:ms,log:{}})},'Hábito salvo')},h?'habits|'+v:null);break}
-   case 'fam-hmark':a.change(p=>{const x=(p.habits||[]).find(q=>q.id===v);if(!x)return;x.log??={};const d=today(),L=x.log[d]??=[];x.log[d]=L.includes(g.me)?L.filter(id=>id!==g.me):[...L,g.me]
-     for(const k of Object.keys(x.log))if(k<shift(d,-60))delete x.log[k]},null);break
+    a.form(h?'Hábito da família':'Novo hábito da família',field('Hábito','name',h?.name||'','text','required maxlength="50" placeholder="Ex.: Jantar sem celular"')+
+     '<div class="two">'+sel('Como conta','mode',[['each','Cada um no seu ritmo'],['together','Juntos: todos marcam']],h?.mode||'each')+sel('Frequência','freq',[[7,'Todo dia'],[5,'5x por semana'],[3,'3x por semana'],[2,'2x por semana'],[1,'1x por semana']],h?.freq||7)+'</div>'+a.memberChecks('m',h?.members),
+     d=>{const ms=a.picked(d,'m');if(!ms.length){note('Escolha pelo menos uma pessoa.',null,'error');return false}
+      return a.change(p=>{const L=p.habits??=[],x=L.find(q=>q.id===v),val={name:d.name.trim(),members:ms.length===g.members.length?null:ms,mode:d.mode,freq:+d.freq||7};if(x)Object.assign(x,val);else L.push({id:a.uid(),...val,log:{}})},'Hábito salvo')},h?'habits|'+v:null);break}
+   case 'fam-hstarter':a.change(p=>{const L=p.habits??=[],mk=(name,mode,freq)=>({id:a.uid(),name,mode,freq,members:null,log:{}});L.push(mk('Jantar juntos sem celular','together',5),mk('Ler 10 minutos','each',7),mk('Caminhar juntos','together',2))},'3 hábitos para começar');break
+   case 'fam-hmark':{let msg=null
+    await a.change(p=>{const x=(p.habits||[]).find(q=>q.id===v);if(!x)return;x.log??={};const d=today(),L=x.log[d]??=[]
+     x.log[d]=L.includes(me)?L.filter(id=>id!==me):[...L,me]
+     for(const k of Object.keys(x.log))if(k<shift(d,-60))delete x.log[k]
+     if(x.log[d].includes(me)){const s=streak(a,x);x.best=Math.max(x.best||0,s);if(x.mode==='together'&&hDone(a,x,d))msg='Todos fizeram hoje!';else if(s>1&&s%7===0)msg=s+' dias seguidos!'}},null)
+    if(msg){note(msg);if(typeof celebrate==='function')celebrate()}break}
+   case 'fam-goal':{const x=find('goals',v),t=x?.type||'money'
+    a.form(x?'Meta da família':'Nova meta da família',field('Meta','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Viagem de férias"')+
+     sel('Tipo','type',[['money','Juntar dinheiro'],['count','Fazer um número de vezes']],t)+
+     '<div class="two">'+field('Alvo','target',x?(t==='money'?cents(x.target):x.target):'','text','required inputmode="decimal" placeholder="Ex.: 5.000,00 ou 12"')+field('Até quando (opcional)','deadline',x?.deadline||'','date')+'</div>'+
+     field('Unidade (para vezes, opcional)','unit',x?.unit||'','text','maxlength="20" placeholder="Ex.: passeios"'),
+     d=>{const isM=d.type==='money',tg=isM?amountOf(d.target):Math.round(numberBR(d.target)||0);if(!tg){note('Confira o alvo.',null,'error');return false}
+      return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),type:d.type,target:tg,deadline:d.deadline||'',unit:isM?'':d.unit.trim()};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
+   case 'fam-give':{const x=find('goals',v);if(!x)break
+    const add=async n=>{let msg='';await a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(!y)return;const before=(y.current||0)/y.target;y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,me]);const after=y.current/y.target
+      for(const m of [.25,.5,.75,1])if(before<m&&after>=m)msg=m===1?'Meta alcançada! '+y.name:m===.5?'Metade do caminho!':Math.round(m*100)+'% da meta'},null)
+     note(msg||'+'+(x.type==='count'?n:money(n))+' na meta');if(msg&&typeof celebrate==='function')celebrate()}
+    if(x.type==='count'){add(1);break}
+    a.form('Guardar para '+esc(x.name),field('Quanto','amount','','text','required inputmode="decimal" placeholder="0,00"'),d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}return add(n)});break}
+   case 'fam-split':{const P=a.P()
+    a.form('Como a família divide','<p>Igual: cada um paga a mesma parte. Proporcional: cada um paga conforme a sua parte (por exemplo, pela renda).</p>'+sel('Divisão','mode',[['equal','Igual para todos'],['share','Proporcional']],P.splitMode||'equal')+
+     '<fieldset class="weekpick"><legend>Parte de cada um (%) no proporcional</legend>'+g.members.map(m=>field(m.id===me?'Você':esc(m.name),'sh_'+m.id,P.shares?.[m.id]||Math.round(100/g.members.length),'number','min="0" max="100" inputmode="numeric"')).join('')+'</fieldset>'+
+     field('Orçamento da casa por mês (opcional)','budget',cents(P.budget),'text','inputmode="decimal" placeholder="0,00"'),
+     d=>a.change(p=>{p.splitMode=d.mode;p.shares=Object.fromEntries(g.members.map(m=>[m.id,Math.max(0,+d['sh_'+m.id]||0)]));p.budget=amountOf(d.budget)||null},'Divisão salva'));break}
    case 'fam-exp':{const x=find('expenses',v)
-    a.form(x?'Gasto da casa':'Novo gasto da casa',field('O que foi','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Mercado do mês"')+field('Valor','amount',x?(x.amount/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||today(),'date','required')+
-     a.memberSelect('paidBy',x?.paidBy||g.me,'Quem pagou')+a.memberChecks('s',x?.split),
-     d=>{const v2=amountOf(d.amount),ms=a.picked(d,'s');if(!v2){note('Confira o valor.',null,'error');return false}if(!ms.length){note('Escolha quem divide.',null,'error');return false}
-      return a.change(p=>{const L=p.expenses??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:v2,date:d.date,paidBy:d.paidBy,split:ms.length===g.members.length?null:ms};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me})},'Gasto anotado')},x?'expenses|'+v:null);break}
-   case 'fam-settle':{const [from,to,amt]=v.split('|');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar';return}
-    a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:g.me})},'Acerto registrado');break}
-   case 'fam-goal':{const x=find('goals',v)
-    a.form(x?'Meta juntos':'Nova meta juntos',field('Meta','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Viagem de férias"')+field('Quanto juntar','target',x?(x.target/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):'','text','required inputmode="decimal" placeholder="0,00"'),
-     d=>{const t=amountOf(d.target);if(!t){note('Confira o valor.',null,'error');return false}return a.change(p=>{const L=p.goals??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,{name:d.name.trim(),target:t});else L.push({id:a.uid(),name:d.name.trim(),target:t,current:0,log:[]})},'Meta salva')},x?'goals|'+v:null);break}
-   case 'fam-give':{const x=find('goals',v)
-    a.form('Guardar para '+esc(x.name),field('Quanto','amount','','text','required inputmode="decimal" placeholder="0,00"'),d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
-     return a.change(p=>{const y=(p.goals||[]).find(q=>q.id===v);if(y){y.current=(y.current||0)+n;(y.log??=[]).push([today(),n,g.me])}},'+'+money(n)+' na meta')});break}
+    a.form(x?'Gasto da casa':'Novo gasto da casa',field('O que foi','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Farmácia"')+
+     '<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Data','date',x?.date||today(),'date','required')+'</div>'+
+     sel('Categoria','cat',CATS,x?.cat||'Mercado')+a.memberSelect('paidBy',x?.paidBy||me,'Quem pagou')+a.memberChecks('s',x?.split)+(x?'':'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>'),
+     async d=>{const n=amountOf(d.amount),ms=a.picked(d,'s');if(!n){note('Confira o valor.',null,'error');return false}if(!ms.length){note('Escolha quem divide.',null,'error');return false}
+      const val={name:d.name.trim(),amount:n,date:d.date,paidBy:d.paidBy,cat:d.cat,split:ms.length===g.members.length?null:ms}
+      const nu=x?null:{id:a.uid(),...val,by:me}
+      const ok=await a.change(p=>{const L=p.expenses??=[],y=L.find(q=>q.id===v);if(y)Object.assign(y,val);else L.push(nu)},'Gasto anotado')
+      if(ok&&nu&&d.mine)toNico(a,nu);return ok},x?'expenses|'+v:null);break}
+   case 'fam-settle':{const [from,to,amt]=v.split('|');if(!two(b,'Confirmar'))break
+    a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado');break}
+   case 'fam-bill':{const x=find('bills',v)
+    a.form(x?'Conta da casa':'Nova conta da casa',field('Conta','name',x?.name||'','text','required maxlength="40" placeholder="Ex.: Aluguel"')+
+     '<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Vence todo dia','day',x?.day||10,'number','required min="1" max="31" inputmode="numeric"')+'</div>'+
+     sel('Categoria','cat',CATS,x?.cat||'Contas')+a.memberSelect('paidBy',x?.paidBy||me,'Quem costuma pagar'),
+     d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}
+      return a.change(p=>{const L=p.bills??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),amount:n,day:Math.min(31,Math.max(1,+d.day||1)),cat:d.cat,paidBy:d.paidBy};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,paid:{}})},'Conta salva')},x?'bills|'+v:null);break}
+   case 'fam-billpay':{const x=find('bills',v);if(!x)break
+    a.form('Pagar '+esc(x.name),field('Valor pago','amount',cents(x.amount),'text','required inputmode="decimal"')+a.memberSelect('paidBy',x.paidBy||me,'Quem pagou')+'<label class="toggle"><input type="checkbox" name="mine" checked> Levar a minha parte para as minhas finanças</label>',
+     async d=>{const n=amountOf(d.amount);if(!n){note('Confira o valor.',null,'error');return false}const m=today().slice(0,7)
+      const exp={id:a.uid(),name:x.name,amount:n,date:today(),paidBy:d.paidBy,cat:x.cat||'Contas',split:null,by:me,bill:x.id}
+      const ok=await a.change(p=>{const y=(p.bills||[]).find(q=>q.id===v);if(y){(y.paid??={})[m]=true;(p.expenses??=[]).push(exp)}},x.name+' paga')
+      if(ok&&d.mine)toNico(a,exp);return ok});break}
    case 'fam-event':{const x=find('events',v)
-    a.form(x?'Compromisso':'Novo compromisso',field('O quê','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Reunião da escola"')+'<div class="two">'+field('Data','date',x?.date||today(),'date','required')+field('Horário (opcional)','time',x?.time||'','time')+'</div>'+a.memberChecks('w',x?.who),
-     d=>a.change(p=>{const L=p.events??=[],y=L.find(q=>q.id===v),val={name:d.name.trim(),date:d.date,time:d.time||'',who:a.picked(d,'w')};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:g.me})},'Compromisso salvo'),x?'events|'+v:null);break}
+    a.form(x?'Compromisso':'Novo compromisso',field('O quê','name',x?.name||'','text','required maxlength="60" placeholder="Ex.: Reunião da escola"')+sel('Tipo','kind',[['event','Compromisso'],['bday','Aniversário'],['date','Data especial']],x?.kind||'event')+
+     '<div class="two">'+field('Data','date',x?.date||today(),'date','required')+field('Horário (opcional)','time',x?.time||'','time')+'</div>'+field('Local (opcional)','place',x?.place||'','text','maxlength="60"')+
+     '<label class="toggle"><input type="checkbox" name="yearly"'+(x?.yearly?' checked':'')+'> Repete todo ano</label>'+a.memberChecks('w',x?.who),
+     d=>a.change(p=>{const L=p.events??=[],y=L.find(q=>q.id===v),ms=a.picked(d,'w'),val={name:d.name.trim(),kind:d.kind,date:d.date,time:d.time||'',place:(d.place||'').trim(),yearly:!!d.yearly||d.kind==='bday',who:ms.length===g.members.length?null:ms};if(y)Object.assign(y,val);else L.push({id:a.uid(),...val,by:me})},'Salvo na agenda'),x?'events|'+v:null);break}
   }
+ }
+ // A minha parte de um gasto da casa vai para as minhas finanças (Nico), uma vez só.
+ function toNico(a,x){
+  const part=shareOf(a,x,a.g().me);if(!part)return
+  const ref='family:'+x.id;state.money??=[];if(state.money.some(y=>y.ref===ref))return
+  const map={Mercado:'Alimentação',Contas:'Moradia',Moradia:'Moradia',Crianças:'Educação',Saúde:'Saúde',Lazer:'Lazer',Transporte:'Transporte',Pets:'Pets'}
+  state.money.push({name:'Casa · '+x.name,category:map[x.cat]||'Outros',amount:-part,date:x.date,ref});save()
+ }
+ function addItem(a,raw){
+  const m=String(raw).trim().match(/^(\d+)\s*x?\s+(.+)$/i),qty=m?Math.min(99,+m[1]):1,name=(m?m[2]:String(raw)).trim().slice(0,50);if(!name)return
+  a.change(p=>{const L=p.shop??=[],same=L.find(q=>!q.done&&q.name.toLowerCase()===name.toLowerCase())
+   if(same)same.qty=(same.qty||1)+qty;else L.push({id:a.uid(),name,qty,aisle:aisle(name),done:false,by:a.g().me})
+   const h=p.shopHist??={},k=name.toLowerCase();h[k]=(h[k]||0)+1
+   const keys=Object.keys(h);if(keys.length>60)for(const k2 of keys.sort((x,y)=>h[x]-h[y]).slice(0,keys.length-60))delete h[k2]},null)
  }
  document.addEventListener('click',forms)
  document.addEventListener('submit',e=>{
   const f=e.target.closest('form[data-fam="shop"]');if(!f)return
-  e.preventDefault();const name=f.item.value.trim();if(!name||!G?.data)return
-  const a=G.api;f.item.value=''
-  a.change(p=>{(p.shop??=[]).push({id:a.uid(),name:name.slice(0,50),done:false,by:a.g().me})},null)
+  e.preventDefault();const v=f.item.value.trim();if(!v||!G?.data)return
+  f.item.value='';addItem(G.api,v)
  })
  G=Group('family',{
-  feature:'family',label:'Família',create:'Criar a família',nameLabel:'Nome da família',namePh:'Ex.: Família Correa',ownerLabel:'criou a família',
+  feature:'family',label:'Family',create:'Criar a Family',nameLabel:'Nome da família',namePh:'Ex.: Família Correa',ownerLabel:'criou a Family',
   wall:'Só o que está aqui é da família. Sua saúde, suas finanças pessoais e seu diário continuam só seus.',
-  pitch:{title:'Unyo Família',faces:[6,0,5],lead:'Chame quem mora com você e organizem a casa juntos, cada um com a própria equipe de assistentes.',items:['Tarefas da casa com rodízio','Lista de compras compartilhada','Hábitos da família','Gastos da casa: quem pagou e quem deve','Metas juntos e agenda da família']},
-  tabs:[['home','Casa',home],['habits','Hábitos',habits],['money','Dinheiro',money_],['agenda','Agenda',agenda]]
+  pitch:{title:'Unyo Family',faces:[6,0,5],lead:'Chame quem mora com você e cuidem da casa juntos, cada um com a própria equipe de assistentes.',items:['O dia da casa numa tela, com recados','Tarefas com rodízio, pontos e divisão justa','Lista de compras por corredor que vira gasto','Hábitos juntos e metas da família','Contas da casa, divisão igual ou proporcional e acertos']},
+  tabs:[['today','Hoje',hoje],['home','Casa',casa],['shop','Compras',compras],['habits','Hábitos',habitos],['goals','Metas',metas],['money','Dinheiro',dinheiro],['agenda','Agenda',agenda]]
  })
- return {page:()=>G.page(),group:G}
+ return {page:()=>G.page(),group:G,balances,shareOf}
 })()

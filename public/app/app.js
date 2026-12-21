@@ -197,7 +197,7 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  $('meta[name=theme-color]').content=state.dark?'#151519':'#fafaf8'
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
- $('nav').innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Família','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s,v===view?'selected':'')).join('')
+ $('nav').innerHTML=[[0,'Início','home'],[1,'Equipe','team'],[4,'Family','heart'],[5,'Business','chart'],[3,'Rotina','date']].map(([v,s,ic])=>btn('go',v,icon(ic)+s,v===view?'selected':'')).join('')
  if(typeof Plans!=='undefined')Plans.applyTheme()
   $('#tools').innerHTML=btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  main.classList.toggle('animate',motion)
@@ -777,7 +777,7 @@ function profile(){
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
-  group('Premium e Business',row('go',4,icon('heart',18),'Família','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
+  group('Premium e Business',row('go',4,icon('heart',18),'Family','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
   group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+

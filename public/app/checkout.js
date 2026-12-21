@@ -3,7 +3,7 @@
 const Checkout=(()=>{
  const PLANS={
   free:{name:'Grátis',price:0,line:'Sua vida organizada com a equipe',items:['Juno, Vivi, Nico, Lume, Pipa e Sol completos','Rotina, metas, hábitos, finanças e arquivos','Conversas com a IA: 40 por dia'],faces:[6]},
-  premium:{name:'Premium',price:1990,line:'Para você e sua família',items:['Tudo do Grátis','Unyo Família: tarefas, hábitos e finanças em conjunto','Conversas com a IA: 150 por dia','Relatório do mês','Temas de cor'],faces:[6,0,5]},
+  premium:{name:'Premium',price:1990,line:'Para você e sua família',items:['Tudo do Grátis','Unyo Family: casa, compras, hábitos, metas e dinheiro juntos','Conversas com a IA: 150 por dia','Relatório do mês','Temas de cor'],faces:[6,0,5]},
   business:{name:'Business',price:3990,line:'Para você, sua família e seu negócio',items:['Tudo do Premium','Zuri: consultora com faturamento, lucro e dicas para vender mais','Empresa: equipe com rotina, tarefas e reunião diária','Conversas com a IA: 300 por dia'],faces:[3,6,1]}}
  const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  const TEST='<div class="testpay">'+icon('spark',17)+'<span><b>Pagamento de teste.</b> Nenhum valor é cobrado e os dados não são salvos nem enviados.</span></div>'

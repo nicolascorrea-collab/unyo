@@ -55,7 +55,7 @@ function Group(kind,cfg){
   return '<div class="teamhead"><span>'+g.members.length+(g.members.length>1?' pessoas':' pessoa')+'</span>'+(canInvite?btn('grp-invite',kind,icon('plus',16)+'Convidar','soft'):'')+'</div>'+
    g.members.map(m=>'<div class="tperson">'+family(m)+'<div><b>'+(m.id===g.me?'Você':esc(m.name))+'</b><small>'+(m.id===g.me?'Sua equipe de assistentes':'Equipe de '+first(m.name))+(m.role==='owner'?' · '+cfg.ownerLabel:'')+'</small></div>'+
     (g.owner&&m.id!==g.me?btn('grp-remove',kind+':'+m.id,icon('x',16),'round mini','Tirar '+esc(m.name)):'')+'</div>').join('')+
-   (g.owner?btn('grp-rename',kind,'Mudar o nome','wide link'):'')+btn('grp-leave',kind,'Sair '+(kind==='family'?'da família':'da empresa'),'danger wide')
+   (g.owner?btn('grp-rename',kind,'Mudar o nome','wide link'):'')+btn('grp-leave',kind,'Sair '+(kind==='family'?'da Family':'da empresa'),'danger wide')
  }
  const memberSelect=(name,sel,label='Quem')=>'<label>'+label+'<select name="'+name+'">'+g.members.map(m=>'<option value="'+m.id+'"'+(m.id===sel?' selected':'')+'>'+(m.id===g.me?'Você':esc(m.name))+'</option>').join('')+'</select></label>'
  const memberChecks=(name,sel)=>'<fieldset class="weekpick"><legend>Quem participa</legend><div class="mchecks">'+g.members.map(m=>'<label class="mcheck"><input type="checkbox" name="'+name+'_'+m.id+'"'+(!sel||sel.includes(m.id)?' checked':'')+'><span style="--pc:'+COLORS[m.color%8]+'">'+(m.id===g.me?'Você':first(m.name))+'</span></label>').join('')+'</div></fieldset>'
@@ -66,7 +66,7 @@ function Group(kind,cfg){
  }
  async function invite(){
   try{
-   const code=await rpc('org_invite'),where=kind==='family'?'Família':'Business'
+   const code=await rpc('org_invite'),where=kind==='family'?'Family':'Business'
    const text='Vem para '+(kind==='family'?'a nossa família':'a nossa empresa')+' no Unyo! Abra '+location.origin+location.pathname+' , entre na sua conta e, na aba '+where+', use o código '+code+' (vale 7 dias).'
    modal('Convite','<p>Mande este código. Ele vale por 7 dias e funciona uma vez.</p><div class="invcode">'+code+'</div><a class="primary wide btnlink" href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>'+btn('grp-copy',code,'Copiar código','wide soft')+'<p class="fine">A pessoa também precisa ter acesso ao beta da Unyo.</p>')
   }catch(e){note('Não foi possível criar o convite agora.',null,'error')}
