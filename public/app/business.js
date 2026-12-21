@@ -83,14 +83,14 @@ const Team=(()=>{
   const tasksCard=a.widget('tasks',2,'Minhas tarefas',mine.length?'<strong>'+mine.length+'<small>'+(mine.length===1?' aberta':' abertas')+'</small></strong><span class="hint">'+(late?'<span class="lateTag">'+late+(late>1?' atrasadas':' atrasada')+'</span> · ':'')+(mine[0].date?(late?'desde ':'próxima ')+(mine[0].date===d?'hoje':fmt(mine[0].date,{day:'numeric',month:'short'})):'toque para concluir')+'</span>':'<strong class="gwsmall">Tudo em dia</strong>',mine.slice(0,4).map(t=>btn('biz-done',t.id,icon('check',14)+esc(t.name.length>18?t.name.slice(0,17)+'…':t.name),'hchip','Concluir '+esc(t.name))).join(''),true)
   return a.hero(sub,btn('zuri-ask',0,icon('chat',18)+'Falar com Zuri','primary')+btn('biz-task',-1,icon('plus',17)+'Tarefa','briefBtn'))+
    a.crew([[3,'numbers','Números'],[2,'tasks','Tarefas'],[1,'cash','Caixa'],[6,'standup','Hoje'],[4,'products','Produtos']])+
-   '<div class="gwgrid">'+
+   a.grid(
+
    (late?tasksCard+numbersCard:numbersCard+tasksCard)+
    (()=>{const {answered,blocks}=teamDay(a),mine=teamDay(a).S[g.me];return a.widget('standup',6,'Hoje na equipe','<strong>'+answered+'<small> de '+g.members.length+'</small></strong><span class="hint">'+(blocks.length?'<span class="lateTag">'+blocks.length+(blocks.length>1?' travas':' trava')+'</span> · ':'')+(mine?'você já respondeu':'conte o que vai fazer hoje')+'</span>',mine?'':btn('biz-sd',0,icon('chat',15)+'Responder','chip'),true)})()+
    a.widget('deals',6,'Funil','<strong>'+money(sum(open_))+'</strong><span class="hint">'+open_.length+' em aberto · '+money(sum(won))+' ganhos</span>',btn('biz-deal',-1,icon('plus',15)+'Cliente','chip'))+
    a.widget('cash',1,'Saídas do mês',n?'<strong>'+money(n.vari+n.fixed+n.other)+'</strong><span class="hint">Entradas de '+money(n.rev)+'</span>':'',btn('biz-cash',-1,icon('plus',15)+'Lançar','chip'))+
    a.widget('products',4,'Produtos','<strong>'+prods.length+'</strong><span class="hint">'+(low?esc(low.name)+' deixa '+Math.round(low.mg*100)+'%':'preço e custo de cada um')+'</span>',btn('biz-prod',-1,icon('plus',15)+'Produto','chip'))+
-   a.widget('people',0,'Equipe',g.members.length>1?'<div class="gwload">'+load.slice(0,4).map(x=>'<div><span>'+a.dot(x.id)+a.who(x.id)+'</span><i><u style="width:'+Math.round(x.n*100/maxL)+'%;background:'+a.COLORS[(a.person(x.id)?.color||0)%8]+'"></u></i><b>'+x.n+'</b></div>').join('')+'</div>'+(load.length>4?'<span class="hint">Ver equipe · '+load.length+' pessoas</span>':''):'<span class="hint">Convide quem trabalha com você.</span>','',false)+
-   '</div>'
+   a.widget('people',0,'Equipe',g.members.length>1?'<div class="gwload">'+load.slice(0,4).map(x=>'<div><span>'+a.dot(x.id)+a.who(x.id)+'</span><i><u style="width:'+Math.round(x.n*100/maxL)+'%;background:'+a.COLORS[(a.person(x.id)?.color||0)%8]+'"></u></i><b>'+x.n+'</b></div>').join('')+'</div>'+(load.length>4?'<span class="hint">Ver equipe · '+load.length+' pessoas</span>':''):'<span class="hint">Convide quem trabalha com você.</span>','',false))
  }
  // ---------- Hoje na equipe: cada pessoa conta em 1 minuto o que fez, o que vai fazer e o que está travando ----------
  const head=(t,x='')=>'<div class="teamhead"><span>'+t+'</span>'+x+'</div>'

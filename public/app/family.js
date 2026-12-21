@@ -95,10 +95,10 @@ const Family=(()=>{
    [billAlert?0:5,moneyCard],[mine.some(t=>t.date<d)?1:4,houseCard],
    [ev?.at===d?2:9,agendaCard],[note_?.pin?3:10,notesCard],
    [6,shopCard],[7,menuCard],[7,habitsCard],[8,goalsCard],[11,fairCard]
-  ].sort(([a],[b])=>a-b).map(([,card])=>card).join('')
+  ].sort(([a],[b])=>a-b).map(([,card])=>card)
   return a.hero(sub,btn('fam-ask',6,icon('chat',18)+'Falar com Juno','primary')+btn('fam-note',-1,icon('edit',17)+'Recado','briefBtn'))+
    a.crew([[6,'house','Casa'],[1,'money','Dinheiro'],[0,'habits','Hábitos'],[5,'agenda','Agenda'],[2,'goals','Metas']])+
-   '<div class="gwgrid">'+dashboard+'</div>'
+   a.grid(dashboard)
  }
  function recados(a){
   const g=a.g(),notes=a.list('notes').slice().sort((x,y)=>(y.pin|0)-(x.pin|0)||y.at.localeCompare(x.at))
@@ -198,12 +198,14 @@ const Family=(()=>{
   const monthName=fmt(today(),{month:'long'})
   return '<div class="familyFunds"><div class="fundBalance"><span>'+icon('wallet',19)+'Saldo da família</span>'+
    '<strong>'+(bal<0?'−':'')+money(Math.abs(bal))+'</strong>'+
-   (guardado(a)?'<small class="fundSplit">'+money(Math.max(0,livre(a)))+' livre · '+money(guardado(a))+' guardado nas metas</small>':'')+
+   '<small class="fundSplit">'+money(Math.max(0,livre(a)))+' livre · '+money(guardado(a))+' guardado nas metas</small>'+
    btn('fam-in',-1,icon('plus',16)+'Entrada no saldo','soft')+'</div>'+
    '<div class="fundMonth"><div><span>Gastos de '+monthName+'</span><b>'+money(total)+'</b></div>'+
    '<div><span>Sua parte</span><b>'+money(mine)+'</b></div></div></div>'+
    (P.budget?'<div class="zbe"><div class="between"><span>Orçamento da casa</span><b>'+money(total)+' de '+money(P.budget)+'</b></div>'+bar(total/P.budget,total>P.budget?'#c2362f':'')+'<small>'+(total>P.budget?'Passou '+money(total-P.budget):'Ainda cabem '+money(P.budget-total))+'</small></div>':'')+
    (Object.keys(cats).length?'<div class="catbars">'+Object.entries(cats).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([c,v])=>'<div><span>'+esc(c)+'</span>'+bar(v/total)+'<b>'+money(v)+'</b></div>').join('')+'</div>':'')+
+   head('Metas no saldo',btn('fam-goal',-1,icon('plus',16)+'Meta','soft'))+
+   (()=>{const G2=a.list('goals').filter(x=>x.type!=='count');return G2.length?G2.map(x=>{const p=Math.min(1,(x.current||0)/x.target);return '<div class="trow boxrow">'+btn('fam-goal',x.id,'<b>'+esc(x.name)+'</b><small>'+money(x.current||0)+' de '+money(x.target)+(x.deadline?' · até '+fmt(x.deadline,{day:'numeric',month:'short'}):'')+'</small>'+bar(p),'tmain')+((x.current||0)>0?btn('fam-take',x.id,'Usar','chip'):'')+(p<1?btn('fam-give',x.id,icon('plus',14)+'Guardar','chip'):'')+'</div>'}).join(''):'<p class="empty">Separe dinheiro do saldo para o Natal, a casa própria ou uma viagem. O que vai para uma meta fica guardado e sai do livre.</p>'})()+
    head('Acertos',btn('fam-split',0,P.splitMode==='share'?'Divisão proporcional':'Divisão igual','link'))+
    (moves.length?moves.map(x=>'<div class="trow"><span class="tmain"><b>'+(x.from===g.me?'Você':a.who(x.from))+' → '+(x.to===g.me?'você':a.who(x.to))+'</b><small>'+(x.from===g.me?'Você paga':x.to===g.me?'Você recebe':'Entre vocês')+'</small></span><em class="tval">'+money(x.amount)+'</em>'+btn('fam-settle',x.from+'|'+x.to+'|'+x.amount,'Acertado','chip')+'</div>').join(''):'<p class="settledFamily">'+icon('check',18)+'Tudo acertado entre vocês.</p>')+
    head('Contas da casa',btn('fam-bill',-1,icon('plus',16)+'Conta','soft'))+

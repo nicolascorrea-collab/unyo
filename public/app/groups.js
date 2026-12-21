@@ -120,7 +120,15 @@ function Group(kind,cfg){
  // Aviso no celular das outras pessoas do grupo, assinado com o seu primeiro nome.
  function notify(to,text,tag){if(!user||!g||typeof Push==='undefined')return;const ids=[...new Set(to)].filter(id=>id&&id!==g.me&&id!=='fund'&&person(id));const mine=String(person(g.me)?.name||'Alguém').split(' ')[0];Push.group(kind,ids,mine+' '+text,tag)}
  const everyone=()=>g?g.members.map(m=>m.id):[]
- const api={notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ // Grade do início: widgets estreitos sempre em dupla; um que sobrar sozinho ocupa a linha inteira.
+ function grid(cards){
+  if(typeof cards==='string')cards=cards.split(/(?=<section[^>]*class="gw[ "])/)
+  // Mantém a ordem; numa sequência ímpar de widgets estreitos, o último ocupa a linha inteira.
+  const L=cards.filter(Boolean),wide=c=>/class="gw[^"]*\bwide\b/.test(c)||/data-area="(shop|money|agenda)"/.test(c);let run=[]
+  const close=()=>{if(run.length%2)L[run.at(-1)]=L[run.at(-1)].replace(/class="gw/,'class="gw wide');run=[]}
+  L.forEach((c,k)=>{if(wide(c))close();else run.push(k)});close()
+  return '<div class="gwgrid">'+L.join('')+'</div>'}
+ const api={grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
