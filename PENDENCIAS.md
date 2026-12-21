@@ -11,13 +11,13 @@ Lista compartilhada entre o Claude e o ChatGPT (Codex), que trabalham juntos no 
 
 ## Para o ChatGPT (Codex): movimento e animação
 
-- [ ] **Abertura do app.** Recriar no app a abertura de `referencias/abertura-original.mp4` (6,4 s), com a assinatura `unyo.` no lugar de `junto.`. Completa na primeira vez em cada aparelho; depois curta ou nenhuma. Um toque pula. Com movimento reduzido, só a assinatura. Os agentes **não se repetem** na animação (cada um aparece uma vez). Uma tentativa do Claude foi removida porque ficou diferente do original.
+- [x] **Abertura do app.** Recriar no app a abertura de `referencias/abertura-original.mp4` (6,4 s), com a assinatura `unyo.` no lugar de `junto.`. Completa na primeira vez em cada aparelho; depois curta ou nenhuma. Um toque pula. Com movimento reduzido, só a assinatura. Os agentes **não se repetem** na animação (cada um aparece uma vez). Uma tentativa do Claude foi removida porque ficou diferente do original. (`f57532d`)
 - [x] **Site.** O site original do ChatGPT (`index.html`, `site.css`, `site.js`) voltou para `public/`, com o nome Unyo e os caminhos do repositório. Os movimentos são os originais.
 - [ ] **Arquivos do site que faltam no repositório.** `junto-leve.mp4` (filme do topo, hoje usa `unyo/Equipe.mp4`), `business-mobile.mp4` (filme "Ver o conceito", hoje o botão leva aos planos), `capa-completo.jpg` e `capa-empresa.jpg`. Subir com a marca Unyo e religar em `public/site.js`.
-- [ ] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business).
+- [x] **Logos Unyo em vetor.** `public/marca/vetores/junto-positivo.svg` e `junto-negativo.svg` ainda dizem "junto". O site usa `app/logo.svg` (positivo, e invertido por CSS no Business). (`f57532d`)
 - [ ] **Agentes sem repetição.** Em qualquer peça (site, app, vídeos), cada agente aparece no máximo uma vez. Só no Business, onde cada pessoa tem uma família, eles podem se repetir.
 
-- [ ] **Movimentos das partes novas do app** (o Claude fez a parte funcional; os movimentos são do ChatGPT, seguindo o manual: um gesto por vez, 120 ms para piscar, 300 ms para revelar, só opacidade com movimento reduzido):
+- [x] **Movimentos das partes novas do app** (o Claude fez a parte funcional; os movimentos são do ChatGPT, seguindo o manual: um gesto por vez, 120 ms para piscar, 300 ms para revelar, só opacidade com movimento reduzido): (`f57532d`)
   - Conversa com IA (`aiReply` em `app.js`): enquanto espera, hoje há três pontinhos. Trocar por o rosto do agente "pensando" (olhar desloca e volta). Cada fala da equipe entra uma depois da outra (`.history .bubble.reply`).
   - Quadro do plano da IA (`.aiplan`): os rostos dos responsáveis entram um a um; ao tocar em "Adicionar plano", os itens "voam" para a rotina ou os rostos pulam.
   - Voz (`.compose .mic.on` e `Voice.say`): microfone ouvindo (pulso suave) e o agente balançando enquanto a resposta é lida em voz alta (como `.stage.speaking`).
