@@ -839,3 +839,14 @@ dialog.profileSheet[open]{height:var(--sheet-height,92dvh)}
  body:not(.quiet) .history .aiplan:last-child>div:not(:last-child)::before{animation:passPlan .36s calc(var(--step)*.3s + .12s) ease-in-out backwards}
  @keyframes passPlan{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 }
+
+/* Uma única fronteira entre os temas, sem o fade padrão do navegador. */
+html.painting body{transition:none}
+html.painting::view-transition{pointer-events:none}
+html.painting::view-transition-group(root){animation:none}
+html.painting::view-transition-old(root),
+html.painting::view-transition-new(root){animation:none;mix-blend-mode:normal}
+html.painting::view-transition-new(root){animation:pourTheme .92s linear both}
+@media(prefers-reduced-motion:reduce){
+ html.painting::view-transition-new(root){animation:none}
+}

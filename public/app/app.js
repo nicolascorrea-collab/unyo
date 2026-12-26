@@ -223,6 +223,11 @@ function syncTabs(){
  }
  nav.classList.toggle('noTab',!nav.querySelector('.selected'))
 }
+function switchTheme(source,dark){
+ state.dark=dark
+ save()
+ Motion.paintTheme(source,()=>render(false))
+}
 function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Checkout.tick())save();
  Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
@@ -931,7 +936,8 @@ document.addEventListener('change',e=>{
   img.src=url
  }
  const pref=e.target.dataset?.pref
- if(pref){state[pref]=e.target.checked;save();render(false);if(pref==='dark')document.documentElement.classList.toggle('dark',state.dark)}
+ if(pref==='dark')switchTheme(e.target,e.target.checked)
+ else if(pref){state[pref]=e.target.checked;save();render(false)}
 })
 // Memória da equipe: o que a pessoa quer que os assistentes lembrem. Ela escreve, apaga e decide se vai para a IA.
 // Resumo do dia que a pessoa escolheu mostrar à IA (Memória da equipe). Só fatos curtos de hoje.
@@ -1039,7 +1045,7 @@ document.addEventListener('click',e=>{
  case 'mic':Voice.listen(b);break
  case 'forget':Motion.forget(i);break
  case 'opening':dlg.close();go(0);Motion.opening();break
- case 'theme':state.dark=!state.dark;save();render(false);break
+ case 'theme':switchTheme(b,!state.dark);break
  case 'pending':Inbox.open();break
  case 'jump':date=v;if(dlg.open)dlg.close();if(view===3)render(false);else go(3);break
  case 'shift':date=shift(date,i);render(false);break

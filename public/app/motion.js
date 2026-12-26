@@ -264,5 +264,66 @@ function draw(t){
    path.animate([{opacity:0},{opacity:1,offset:.7},{opacity:1}],{duration:370,delay:j?405:265,fill:'backwards'})
   })
  }
- return {start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
+ // A tinta revela o próprio tema novo. O recorte nasce no controle usado e
+ // cresce para os lados antes de escorrer, com pontas de larguras diferentes.
+ function paintFrames(x,y,w,h){
+  const drops=[.42,.86,.31,.65,1,.48,.8,.37,.93,.56,.74]
+  const count=Math.max(5,Math.min(drops.length,Math.round(w/80)))
+  const round=Math.round
+  const path=t=>{
+   const spread=1-Math.pow(1-Math.min(1,t/.62),2)
+   const left=x-(x+30)*spread,right=x+(w-x+30)*spread
+   const top=y-(y+48)*(1-Math.pow(1-t,2))
+   const fall=t*t*(3-2*t)
+   const base=y+(h+46-y)*fall
+   const radius=Math.min((right-left)/3,(base-top)/2,68)
+   const width=(right-left)/count
+   const depth=Math.min(h*.21,180)*Math.sin(Math.PI*t)
+   let d='M'+round(left)+' '+round(base)
+   // Cada gota se arredonda na ponta e se une à vizinha com tangente horizontal.
+   for(let j=0;j<count;j++){
+    const start=left+j*width,end=start+width,mid=start+width*.5
+    const tip=base+depth*(drops[j]+.09*Math.sin(j+5*t))
+    d+=' C'+[start+.24*width,base,start+.07*width,tip,mid,tip].map(round).join(' ')
+    d+=' C'+[end-.07*width,tip,end-.24*width,base,end,base].map(round).join(' ')
+   }
+   d+=' L'+round(right)+' '+round(top+radius)+' Q'+[right,top,right-radius,top].map(round).join(' ')
+   const crest=Math.sin(Math.PI*t)*Math.min(y*.25,110)
+   const span=(right-left-radius*2)/3
+   for(let j=0;j<3;j++){
+    const start=right-radius-j*span,peak=top-crest*[.56,1,.7][j]
+    d+=' C'+[start-span*.24,top,start-span*.2,peak,start-span*.5,peak].map(round).join(' ')
+    d+=' C'+[start-span*.8,peak,start-span*.76,top,start-span,top].map(round).join(' ')
+   }
+   d+=' Q'+[left,top,left,top+radius].map(round).join(' ')+' Z'
+   return 'path("'+d+'")'
+  }
+  return '@keyframes pourTheme{'+Array.from({length:21},(_,i)=>i*5+'%{clip-path:'+path(i/20)+'}').join('')+'}'
+ }
+ let painting
+ function paintTheme(source,apply){
+  if(painting||reduced()||document.hidden||!document.startViewTransition||!CSS.supports('clip-path','path("M0 0H1V1Z")')){
+   painting?.skipTransition()
+   apply()
+   return
+  }
+  const box=source.getBoundingClientRect(),root=document.documentElement
+  const style=document.createElement('style')
+  style.textContent=paintFrames(box.left+box.width/2,box.top+box.height/2,innerWidth,innerHeight)
+  document.head.append(style)
+  root.classList.add('painting')
+  const clear=()=>{
+   root.classList.remove('painting')
+   style.remove()
+   painting=null
+  }
+  try{
+   painting=document.startViewTransition(apply)
+  }catch{
+   clear();apply();return
+  }
+  painting.ready.catch(()=>{})
+  painting.finished.then(clear,clear)
+ }
+ return {paintTheme,start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
 })()

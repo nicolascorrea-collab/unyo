@@ -23,6 +23,17 @@ with sync_playwright() as p:
     ev("state.quiet=true;go(1);go(0)")
     assert ev(arrivals+".length")==0
     ev("state.quiet=false;render(false)")
+    # A tinta cobre a tela sem mudar a posição ou reiniciar a abertura.
+    t.locator('[data-act=theme]').tap()
+    t.wait_for_function("document.getAnimations().some(a=>a.animationName==='pourTheme')")
+    t.wait_for_function("!document.documentElement.classList.contains('painting')")
+    assert ev("state.dark && document.body.classList.contains('dark')")
+    ev("profile()")
+    t.locator('[data-pref=dark]').tap()
+    t.wait_for_function("document.getAnimations().some(a=>a.animationName==='pourTheme')")
+    t.wait_for_function("!document.documentElement.classList.contains('painting')")
+    assert ev("dlg.open && !state.dark && !document.body.classList.contains('dark')")
+    ev("dlg.close()")
     gestures={1:'meetEyes',4:'familyLean',5:'followChart',3:'lumeCheck',0:'lookAround'}
     for tab in [1,4,5,3,0]:
         t.locator(f'nav button[data-v="{tab}"]').tap()
@@ -160,6 +171,8 @@ with sync_playwright() as p:
     assert ev("document.querySelectorAll('.groupArt .inkline').length===2 && [...document.querySelectorAll('nav .tabArt *, .groupArt .inkline')].every(e=>getComputedStyle(e).animationName==='none')")
     ev("go(0)")
     assert ev(arrivals+".length")==0
+    ev("document.querySelector('[data-act=theme]').click()")
+    assert ev("!document.documentElement.classList.contains('painting') && state.dark===document.body.classList.contains('dark')")
     assert not errors, errors
     print('OK · rodapé, toques repetidos, movimento reduzido e sete áreas em 320 e 390 px')
     b.close()
