@@ -53,21 +53,38 @@ Deno.serve(async (req) => {
     await vapid();
     const { data: due, error } = await admin.rpc("push_due", { p_minutes: 5 });
     if (error) return out(500, { error: "due" });
+    // Busca apenas as preferências, em lotes. Sem preferências, mantém os avisos existentes.
+    const prefs = new Map<string, Record<string, boolean>>();
+    async function loadPrefs(rows: {user_id:string}[] | null) {
+      const ids = [...new Set((rows ?? []).map(r => r.user_id))].filter(id => !prefs.has(id));
+      for (let i = 0; i < ids.length; i += 80) {
+        const batch = ids.slice(i, i + 80);
+        const { data, error } = await admin.from("states").select("user_id,settings:payload->inbox->prefs").in("user_id", batch);
+        if (error) { console.error("push prefs", error.code); continue; }
+        for (const row of data ?? []) prefs.set(row.user_id, row.settings ?? {});
+      }
+    }
     let sent = 0;
+    await loadPrefs(due);
     for (const d of due ?? []) {
+      if (!prefs.has(d.user_id) || prefs.get(d.user_id)?.task === false) continue;
       const ok = await deliver(d, { title: NAMES[d.agent] ?? "Juno", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" });
       if (ok) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
     // Água e "Como foi seu dia", conforme o que a pessoa ligou no tour da Vivi.
     const { data: care } = await admin.rpc("push_care", { p_minutes: 5 });
+    await loadPrefs(care);
     for (const d of care ?? []) {
+      if (!prefs.has(d.user_id) || prefs.get(d.user_id)?.health === false) continue;
       if (await deliver(d, { title: "Vivi", body: d.name, tag: d.key.split(" ")[0], url: "./#equipe" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
     // Hábitos com horário, nos dias da semana escolhidos.
     const { data: hab } = await admin.rpc("push_habits", { p_minutes: 5 });
+    await loadPrefs(hab);
     for (const d of hab ?? []) {
+      if (!prefs.has(d.user_id) || prefs.get(d.user_id)?.habit === false) continue;
       if (await deliver(d, { title: NAMES[d.agent] ?? "Vivi", body: d.hhmm + " · " + d.name, tag: d.key, url: "./#rotina" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
@@ -79,7 +96,9 @@ Deno.serve(async (req) => {
     if (local.hour === "09") {
       const { data: accounts, error: errorFinance } = await admin.rpc("unyo_finance_due", { p_day: date });
       if (errorFinance) console.error("unyo_finance_due", errorFinance.code);
+      await loadPrefs(accounts);
       for (const account of accounts ?? []) {
+        if (!prefs.has(account.user_id) || prefs.get(account.user_id)?.finance === false) continue;
         const { data: subs, error: subError } = await admin.rpc("push_subs_of", { p_user: account.user_id });
         if (subError) continue;
         const stages = [account.overdue && "em atraso", account.today && "hoje", account.upcoming && "em 3 dias"].filter(Boolean);

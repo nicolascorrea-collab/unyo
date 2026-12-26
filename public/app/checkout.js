@@ -145,13 +145,21 @@ const Checkout=(()=>{
   return '<svg class="qr" viewBox="-2 -2 29 29" role="img" aria-label="QR Code de teste"><rect x="-2" y="-2" width="29" height="29" fill="#fff"/>'+r+eye(0,0)+eye(18,0)+eye(0,18)+'</svg>'
  }
  // Máscaras simples enquanto a pessoa digita.
- const masks={cpf:v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'),
-  phone:v=>v.replace(/\D/g,'').slice(0,11).replace(/^(\d{2})(\d)/,'($1) $2').replace(/(\d{5})(\d{1,4})$/,'$1-$2'),
+ const masks={
+  cpf:v=>v.replace(/\D/g,'').slice(0,11).replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/,'$1-$2'),
+  phone:v=>{
+   const d=v.replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'').slice(0,11)
+   const split=d.length===11?7:6
+   return d.length<=2?d:'('+d.slice(0,2)+') '+d.slice(2,split)+(d.length>split?'-'+d.slice(split):'')
+  },
   cep:v=>v.replace(/\D/g,'').slice(0,8).replace(/(\d{5})(\d)/,'$1-$2'),
   cardnum:v=>v.replace(/\D/g,'').slice(0,19).replace(/(\d{4})(?=\d)/g,'$1 '),
   exp:v=>v.replace(/\D/g,'').slice(0,4).replace(/(\d{2})(\d)/,'$1/$2'),
   cvv:v=>v.replace(/\D/g,'').slice(0,4)}
- document.addEventListener('input',e=>{const f=masks[e.target.name];if(f&&e.target.closest('#inside')){const v=f(e.target.value);if(v!==e.target.value)e.target.value=v}})
+ document.addEventListener('input',e=>{
+  const el=e.target
+  if(!e.isComposing&&Object.hasOwn(masks,el.name)&&el.closest('#inside'))maskedValue(el,masks[el.name](el.value),/\d/)
+ })
  function fill(card){
   const set=(n,v)=>{const el=$('#inside [name="'+n+'"]');if(el)el.value=v}
   if(card){set('cardnum','4242 4242 4242 4242');set('cardname','CLIENTE TESTE');set('exp','12/'+String((new Date().getFullYear()+3)%100).padStart(2,'0'));set('cvv','123')}

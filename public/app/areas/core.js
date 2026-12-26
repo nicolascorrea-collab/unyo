@@ -34,7 +34,7 @@ const Desk=(()=>{
  const meter=pct=>'<div class="workMeter"><i style="width:'+Math.max(0,Math.min(100,pct||0))+'%"></i></div>'
  const short=d=>fmt(d,{day:'numeric',month:'short'})
  const decimal=n=>(n/100).toFixed(2).replace('.',',')
- const moneyField=(label,key,amount)=>field(label,key,amount==null?'':decimal(amount),'text','required inputmode="decimal" maxlength="14" placeholder="0,00"')
+ const moneyField=(label,key,amount)=>field(label,key,amount==null?'':decimal(amount),'text','required data-brl inputmode="decimal" maxlength="14" placeholder="0,00"')
  const dateField=(label,d=day())=>field(label,'date',d,'date','required min="1900-01-01" max="2200-12-31"')
  const plain=text=>String(text).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
  const option=(title,key,options,v)=>'<label>'+title+'<select name="'+key+'">'+options.map((s,j)=>'<option value="'+j+'" '+(j===v?'selected':'')+'>'+esc(s)+'</option>').join('')+'</select></label>'
@@ -110,9 +110,14 @@ const Desk=(()=>{
  // Seletor de assistente com o visual da Unyo (no lugar do menu do sistema).
  document.addEventListener('click',e=>{
   const menu=document.querySelector('.swapMenu'),btn=e.target.closest('[data-act="swap-open"]'),item=e.target.closest('[data-act="swap-go"]')
-  if(item){menu.hidden=true;const n=+item.dataset.v;if(n!==current)open(n);return}
-  if(btn){const show=menu.hidden;menu.hidden=!show;btn.setAttribute('aria-expanded',show);if(show)menu.querySelector('.on')?.scrollIntoView({block:'nearest'});return}
-  if(menu&&!menu.hidden&&!e.target.closest('.swapMenu'))menu.hidden=true
+  if(item){menu.hidden=true;document.querySelector('.swapBtn')?.setAttribute('aria-expanded','false');const n=+item.dataset.v;if(n!==current)open(n);return}
+  if(btn){const show=menu.hidden;menu.hidden=!show;btn.setAttribute('aria-expanded',show);if(show){
+   const source=btn.getBoundingClientRect(),panel=menu.getBoundingClientRect()
+   menu.style.transformOrigin=Math.max(18,Math.min(panel.width-18,source.left+source.width/2-panel.left))+'px top'
+   if(!Motion.reduced())menu.animate([{transform:'scale(.8,.64)',opacity:0},{transform:'scale(1.012)',opacity:1,offset:.8},{transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.75,.24,1)'})
+   menu.querySelector('.on')?.scrollIntoView({block:'nearest'})
+  }return}
+  if(menu&&!menu.hidden&&!e.target.closest('.swapMenu')){menu.hidden=true;document.querySelector('.swapBtn')?.setAttribute('aria-expanded','false')}
  })
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')

@@ -172,7 +172,7 @@ function stats(highlight){
  // No Início a pessoa escolhe os cartões e a ordem (Personalizar início).
  if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
  const map={tasks:base[0],habits:base[1],money:base[2]}
- return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>map[k]??Home.card(k)).join('')+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')+'</div>'
+ return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>Home.widget(k,map[k]??Home.card(k))).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
@@ -182,12 +182,13 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- return '<div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+rowExtras(x,h,id)
+ const swipe=btn('delete',(h?'habits':'tasks')+','+id,icon('trash',17)+'Excluir','swipeDanger','Excluir '+x.name)
+ return '<div class="swipeTrack"><div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+swipe+'</div>'+rowExtras(x,h,id)
  }).join('')
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
 function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
-function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia':'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
+function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('edit',16),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
@@ -216,6 +217,14 @@ function syncTabs(){
   if(active){
    if(last!==b){
     nav.classList.toggle('reverse',j<Number(nav.style.getPropertyValue('--tab')))
+    if(last&&!Motion.reduced()){
+     const direction=nav.classList.contains('reverse')?-1:1
+     b.querySelector('.tabArt')?.animate([
+      {rotate:-9*direction+'deg',translate:-3*direction+'px 0'},
+      {rotate:3*direction+'deg',translate:'0 -3px',offset:.4},
+      {rotate:'0deg',translate:'0 0'}
+     ],{duration:480,easing:'cubic-bezier(.22,.7,.24,1)'})
+    }
     nav.style.setProperty('--tab',j)
    }
    b.setAttribute('aria-current','page')
@@ -320,6 +329,8 @@ function field(title,name,value='',type='text',extra=''){
   type='text';extra+=' data-decimal'
   if(value!=null)value=String(value).replace('.',',')
  }
+ if(!extra.includes('data-brl')&&extra.includes('inputmode="decimal"')&&(/R\$|em reais/i.test(title)||
+   (!extra.includes('data-decimal')&&['amount','price','cost','budget','monthly','balance'].includes(name))))extra+=' data-brl'
  const input='<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'>'
  const picker=type==='date'||type==='time'
  return '<label>'+title+(picker?'<span class="nativePicker">'+input+'<span aria-hidden="true"><span>'+esc(pickerText(type,value))+'</span>'+icon(type==='date'?'date':'clock',19)+'</span></span>':input)+'</label>'
@@ -359,10 +370,10 @@ function habitFields(x={}){
  x=x||{};const freq=x.freq?.length?x.freq:[0,1,2,3,4,5,6]
  return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+WEEKN[i]+'</span></label>').join('')+'</div>'+
   '<div class="flowchips quickdays">'+btn('wd-all',0,'Todo dia','chip')+btn('wd-week',0,'Seg a sex','chip')+btn('wd-end',0,'Fim de semana','chip')+'</div></fieldset>'+
-  '<div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
+  '<details class="moreTask"'+(x.name?' open':'')+'><summary>Mais opções<small>Horário, meta diária e assistente</small></summary><div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
   '<div class="two">'+field('Meta por dia (opcional)','target',x.target||'','number','min="0" max="100000" step="any" inputmode="decimal" placeholder="Ex.: 30"')+'<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((x.unit||'vezes')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
   '<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="2" placeholder="Ex.: depois do café, no parque">'+esc(x.notes||'')+'</textarea></label>'+
-  '<p class="fine">Com horário, o hábito também aparece nas notificações e na agenda do celular nos dias escolhidos.</p>'
+  '<p class="fine">Com horário, o hábito também aparece nas notificações e na agenda do celular nos dias escolhidos.</p></details>'
 }
 function edit(kind,id,message,fromDay){
  const draft=message?.draft, origin=talk
@@ -370,13 +381,15 @@ function edit(kind,id,message,fromDay){
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
  const description=field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64" placeholder="'+(h?'Ex.: Caminhar, ler, beber água':f?'Ex.: Mercado, aluguel, salário':'Ex.: Buscar a encomenda')+'"')
- const dateInput=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
+ const calendar=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
+ const dateInput=initial?calendar:'<div class="dateShortcuts"><div class="quickDates">'+
+  [0,f?-1:1].map(n=>btn('quick-date',shift(day(),n),n===0?'Hoje':n<0?'Ontem':'Amanhã','chip')).join('')+'</div>'+calendar+'</div>'
  let fields
  if(f){
   const scope=!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():''
   const amount=initial?(Math.abs(initial.amount)/100).toFixed(2).replace('.',','):''
   const type='<fieldset class="moneyKind"><legend>Tipo</legend>'+['Despesa','Receita'].map((label,n)=>'<label><input type="radio" name="type" value="'+(n?1:-1)+'"'+(Number(initial?.amount>0)===n?' checked':'')+'><span>'+label+'</span></label>').join('')+'</fieldset>'
-  fields='<label class="entryMoney">Valor<span><b aria-hidden="true">R$</b><input aria-label="Valor em reais" name="amount" value="'+amount+'" type="text" inputmode="decimal" placeholder="0,00" required maxlength="20"></span></label>'+
+  fields='<label class="entryMoney">Valor<span><b aria-hidden="true">R$</b><input aria-label="Valor em reais" name="amount" data-brl value="'+amount+'" type="text" inputmode="decimal" placeholder="0,00" required maxlength="20"></span></label>'+
    type+description+dateInput+categoryField(initial?.category)+scope+
    (obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':'')
  }else if(h)fields=description+habitFields(initial)
@@ -886,7 +899,7 @@ function profile(){
   '<p class="noPrefs" role="status" hidden>Nenhum ajuste encontrado. Tente “senha” ou “tema”.</p>'+
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
-  group('Notificações',(user?row('reminders',0,icon('bell',18),'Lembretes de tarefas',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
+  group('Notificações',row('inbox-settings','profile',icon('bell',18),'Meus avisos','Personalizar')+(user?row('reminders',0,icon('bell',18),'No celular',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
   group('Premium e Business',row('go',4,icon('heart',18),'Family','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('onboard',0,icon('spark',18),'Configurar meu app')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
@@ -921,7 +934,9 @@ function editName(){
  modal('Seu nome','<form>'+field('Seu nome ou apelido','name',state.name,'text','required maxlength="16"')+submit()+'</form>',d=>{state.name=d.name.trim();if(save()){profile();render(false);note('Nome salvo')}})
 }
 function setupTeam(){
- modal('Configurar assistentes','<div class="pgroup"><div>'+[0,1,2,4,5,3].map(i=>'<button type="button" class="prow" data-act="setupAgent" data-v="'+i+'"><span class="pic">'+face(i,30)+'</span><span class="plabel">'+names[i]+'</span><span class="pval">'+roles[i]+'</span>'+icon('right',16)+'</button>').join('')+'</div></div>')
+ const hints=['Água, sono e bem-estar','Renda, gastos e reserva','Horários e foco','Negócio, oferta e clientes','Matérias e tempo de estudo','Interesses e orçamento']
+ modal('Configurar assistentes','<p class="settingsHint">Escolha quem você quer ajustar.</p><div class="agentSettings">'+[0,1,2,4,5,3].map(i=>btn('setupAgent',i,face(i,48)+'<span><b>'+names[i]+'</b><small>'+hints[i]+'</small></span>'+icon('right',17),'agentSetting ag'+i)).join('')+'</div>')
+ dlg.classList.add('agentSheet')
 }
 // Foto de perfil: reduzida no aparelho para 256 px e guardada com os dados da conta.
 document.addEventListener('change',e=>{
@@ -1147,3 +1162,68 @@ async function initApp(){
 }
 document.readyState==='loading'?addEventListener('DOMContentLoaded',initApp):initApp()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>note('Modo offline indisponível neste navegador.'))
+// Mantém o cursor junto ao dígito editado mesmo quando a máscara muda de tamanho.
+function maskedValue(input,value,meaningful){
+ if(input.value===value)return
+ const before=input.value.slice(0,input.selectionStart)
+ let count=[...before].filter(c=>meaningful.test(c)).length,at=0
+ while(count&&at<value.length)if(meaningful.test(value[at++]))count--
+ input.value=value
+ if(document.activeElement===input&&input.selectionStart!==null)input.setSelectionRange(at,at)
+}
+function moneyInput(input){
+ if(!(input instanceof HTMLInputElement))return false
+ if(input.hasAttribute('data-brl'))return true
+ if(!['target','step','current'].includes(input.name))return false
+ const form=input.form?.elements
+ return form?.namedItem('unit')?.value==='money'||form?.namedItem('type')?.value==='money'
+}
+const brlFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+const groupedEdit=new WeakSet()
+document.addEventListener('beforeinput',e=>{
+ const el=e.target
+ if(!moneyInput(el))return
+ groupedEdit.delete(el)
+ // Pontos de milhar já presentes são decorativos, inclusive ao apagar um dígito.
+ if(/^-?\d{1,3}(\.\d{3})+(,\d{0,2})?$/.test(el.value)&&
+    (e.inputType.startsWith('delete')||e.inputType==='insertText'&&/^[\d,]$/.test(e.data)))groupedEdit.add(el)
+})
+function formatMoney(e){
+ const el=e.target
+ if(e.isComposing||!moneyInput(el))return
+ let raw=el.value.trim().replace(/^R\$\s*/i,'')
+ const negative=raw.startsWith('-')?'-':''
+ raw=raw.slice(negative.length)
+ // Teclados com ponto decimal: aceita o último ponto após os milhares.
+ if(/^\d{1,3}(\.\d{3})+\.\d{0,2}$/.test(raw))raw=raw.replace(/\.(\d{0,2})$/,',$1')
+ if(groupedEdit.has(el)||/^\d{1,3}(\.\d{3})+(,\d{0,2})?$/.test(raw))raw=raw.replaceAll('.','')
+ groupedEdit.delete(el)
+ if(/^,\d{0,2}$/.test(raw))raw='0'+raw
+ let value
+ if(e.type==='focusout'){
+  const n=numberBR(raw.replace(/,$/,''))
+  if(n!==null)value=brlFormat.format(n)
+ }else if(/^\d{1,9}(,\d{0,2})?$/.test(raw)){
+  value=raw.replace(/^\d+/,digits=>digits.replace(/\B(?=(\d{3})+(?!\d))/g,'.'))
+ }
+ if(value!=null)maskedValue(el,negative+value,/[\d,-]/)
+ el.classList.toggle('longValue',el.value.length>10)
+}
+document.addEventListener('input',formatMoney)
+document.addEventListener('focusout',formatMoney)
+
+document.addEventListener('click',e=>{
+ const button=e.target.closest('.quickDates button')
+ if(!button)return
+ const dateField=button.form.elements.namedItem('date')
+ dateField.value=button.dataset.v
+ dateField.dispatchEvent(new Event('input',{bubbles:true}))
+})
+document.addEventListener('input',e=>{
+ const form=e.target.form
+ if(!form?.querySelector('.entryMoney')||!['name','type'].includes(e.target.name))return
+ const auto=form.querySelector('select[name=category] option[value=""]')
+ if(!auto)return
+ const text=form.elements.namedItem('name').value.trim()
+ auto.textContent=text?'Automática · '+(Number(form.elements.namedItem('type').value)>0?'Outras receitas':category(text)):'Identificar pela descrição'
+})

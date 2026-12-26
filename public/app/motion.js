@@ -325,5 +325,17 @@ function draw(t){
   painting.ready.catch(()=>{})
   painting.finished.then(clear,clear)
  }
+ // Acumula deslocamento para ignorar pequenos tremores e o rebote do iOS.
+ let previousY=0,travel=0
+ window.addEventListener('scroll',()=>{
+  const y=Math.max(0,Math.min(scrollY,document.documentElement.scrollHeight-innerHeight))
+  const delta=y-previousY
+  previousY=y
+  const nav=document.querySelector('header nav')
+  if(!nav||dlg.open)return
+  travel=delta*travel<0?delta:travel+delta
+  if(y<24||travel<-18||reduced())nav.classList.remove('cruise')
+  else if(y>72&&travel>36)nav.classList.add('cruise')
+ },{passive:true})
  return {paintTheme,start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
 })()
