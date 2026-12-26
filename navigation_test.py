@@ -13,6 +13,16 @@ with sync_playwright() as p:
     t.locator('[data-act="guest"]').last.tap()
     ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")
     ev('state.heroCompact=false')
+    arrivals="main.getAnimations({subtree:true}).filter(a=>a.id==='teamArrival')"
+    for compact,count in [(True,3),(False,7)]:
+        ev("compact=>{state.heroCompact=compact;go(1);go(0);go(3);go(0)}",compact)
+        assert ev(arrivals+".length")==count
+        assert not t.locator(".opening").count()
+        ev(arrivals+".forEach(a=>a.finish());render(false)")
+        assert ev(arrivals+".length")==0
+    ev("state.quiet=true;go(1);go(0)")
+    assert ev(arrivals+".length")==0
+    ev("state.quiet=false;render(false)")
     gestures={1:'meetEyes',4:'familyLean',5:'followChart',3:'lumeCheck',0:'lookAround'}
     for tab in [1,4,5,3,0]:
         t.locator(f'nav button[data-v="{tab}"]').tap()
@@ -136,11 +146,20 @@ with sync_playwright() as p:
     assert len(frames)==3 and any(f.get('width')=='12.5%' for f in frames),frames
     assert any(f.get('width')=='25%' for f in change_meters(False))
     assert not change_meters(False)
+    bell="document.querySelector('#tools [data-act=pending] svg').getAnimations().length"
+    ev("state.tasks.push({name:'Pendência 1',date});render(false)")
+    assert ev(bell)==1
+    ev("render(false)")
+    assert ev(bell)==0
+    ev("state.tasks.at(-1).name='Pendência 2';render(false)")
+    assert ev(bell)==1
     t.emulate_media(reduced_motion='reduce')
     assert not change_meters(True)
     assert ev("getComputedStyle(document.querySelector('#logo .face')).animationName==='none'")
     ev("go(4)")
     assert ev("document.querySelectorAll('.groupArt .inkline').length===2 && [...document.querySelectorAll('nav .tabArt *, .groupArt .inkline')].every(e=>getComputedStyle(e).animationName==='none')")
+    ev("go(0)")
+    assert ev(arrivals+".length")==0
     assert not errors, errors
     print('OK · rodapé, toques repetidos, movimento reduzido e sete áreas em 320 e 390 px')
     b.close()

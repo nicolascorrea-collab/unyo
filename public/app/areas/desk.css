@@ -270,3 +270,36 @@
 
 .workspace[data-id="5"] .workHero{padding-bottom:clamp(44px,6vw,65px)}
 .workHint:empty{display:none}
+
+/* Gestos dos assistentes */
+.workHero aside .agentProp{position:absolute;pointer-events:none;right:1%;bottom:-19%;width:56%;height:auto;color:var(--tone);rotate:-13deg;overflow:visible}
+.workspace[data-id="0"] .agentProp{width:79%;right:9%;bottom:-21%;rotate:-7deg}
+.workspace[data-id="4"] .agentProp{width:66%;right:9%;rotate:-3deg}
+.workspace[data-id="6"] .agentProp{width:119%;right:-7%;bottom:-19%;rotate:-7deg}
+.dark .workspace[data-id="6"] .agentProp{color:#d2c3ff}
+.workspace[data-id="6"] .workHero aside>.ic{display:none}
+.seaLight path{opacity:.63}
+.seaLight path+path{opacity:.34}
+@media(prefers-reduced-motion:no-preference){
+ .agentProp .ecg{animation:readPulse 3.8s ease-in-out infinite}
+ .agentProp .coin{transform-origin:49px 15px;animation:deposit 4.6s infinite}
+ .agentProp .minuteHand,.agentProp .hourHand{transform-origin:50px 40px}
+ .agentProp .minuteHand{animation:clockTurn 12s linear infinite}
+ .agentProp .hourHand{animation:clockTurn 144s linear infinite}
+ .agentProp .leaf{transform-origin:50px 40px;animation:turnPage 5.8s ease-in-out infinite}
+ .agentProp .relay{animation:readPulse 4s ease-in-out infinite}
+ .seaLight path{animation:sunFleck 4.5s ease-in-out infinite}
+ .seaLight path+path{animation-delay:-2.25s}
+ @keyframes readPulse{0%,14%{stroke-dashoffset:.2}75%,100%{stroke-dashoffset:-1}}
+ @keyframes deposit{
+  0%,14%,100%{transform:translateY(0)}
+  24%{transform:translateY(-6px) scaleX(.85)}
+  43%,57%{transform:translateY(39px) scaleX(1)}
+  58%{transform:translateY(39px) scale(0)}
+  60%{transform:translateY(-4px) scale(0)}
+  75%{transform:translateY(1px) scale(1)}
+ }
+ @keyframes clockTurn{to{transform:rotate(360deg)}}
+ @keyframes turnPage{0%,15%,100%{transform:scaleX(1)}29%{transform:skewY(-14deg) scaleX(.48)}44%,63%{transform:scaleX(-1)}76%{transform:skewY(14deg) scaleX(-.4)}90%{transform:scaleX(1)}}
+ @keyframes sunFleck{0%,100%{opacity:.18;transform:translateX(-3px)}50%{opacity:.87;transform:translateX(6px)}}
+}

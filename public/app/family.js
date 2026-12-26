@@ -267,7 +267,7 @@ const Family=(()=>{
     if(!can.length){note('Faltam '+(r.cost-wallet(a,me))+' pontos para '+r.name+'.');break}
     a.form('Trocar '+esc(r.name),'<p>Custa '+r.cost+' pontos.</p>'+sel('Para quem','who',can.map(m=>[m.id,(m.id===me?'Você':esc(m.name))+' · '+wallet(a,m.id)+' pts']),can[0].id),
      async d=>{a.did((d.who===me?'trocou':'trocou pontos de '+a.who(d.who)+' por')+' '+r.name);const ok=await a.change(p=>{(p.redeemed??=[]).push({id:a.uid(),reward:r.name,cost:r.cost,by:d.who,date:today()})},'Prêmio trocado: '+r.name)
-      if(ok&&typeof celebrate==='function')celebrate();return ok});break}
+      if(ok&&typeof celebrate==='function')celebrate($('#toast .ticon')||$('#toast'));return ok});break}
    case 'fam-ask':chatIn('family',+v);break
    case 'fam-meal':{const [d,k]=v.split('|'),x=(a.P().menu||{})[d]?.[k],dishes=a.P().dishes||{}
     a.form((k==='lunch'?'Almoço':'Jantar')+' de '+fmt(d,{weekday:'long'}),field('Prato','name',x?.name||'','text','required maxlength="50" placeholder="Ex.: Lasanha" list="famdishes"')+'<datalist id="famdishes">'+Object.keys(dishes).map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist>'+
@@ -306,7 +306,7 @@ const Family=(()=>{
      x.log[d]=L.includes(me)?L.filter(id=>id!==me):[...L,me]
      for(const k of Object.keys(x.log))if(k<shift(d,-60))delete x.log[k]
      if(x.log[d].includes(me)){const s=streak(a,x);x.best=Math.max(x.best||0,s);if(x.mode==='together'&&hDone(a,x,d))msg='Todos fizeram hoje!';else if(s>1&&s%7===0)msg=s+' dias seguidos!'}},null)
-    if(msg){note(msg);if(typeof celebrate==='function')celebrate()}break}
+    if(msg){note(msg);if(typeof celebrate==='function')celebrate($('#toast .ticon')||$('#toast'))}break}
    case 'fam-goal':{const tpl=String(v).startsWith('tpl:')?GOALIDEAS.find(i=>i[0]===v.slice(4)):null,x=tpl?null:find('goals',v),t=x?.type||'money'
     const pre=tpl?{name:tpl[0],target:tpl[2],deadline:tpl[3]?(()=>{let y=+today().slice(0,4),d=y+'-'+tpl[3];if(d<=today())d=(y+1)+'-'+tpl[3];return d})():''}:x
     a.form(x?'Meta da família':'Nova meta da família',field('Meta','name',pre?.name||'','text','required maxlength="50" placeholder="Ex.: Natal, casa própria, viagem"')+
@@ -323,7 +323,7 @@ const Family=(()=>{
       for(const m of [.25,.5,.75,1])if(before<m&&after>=m)msg=m===1?'Meta alcançada! '+y.name:m===.5?'Metade do caminho!':Math.round(m*100)+'% da meta'},null)
      if(!ok)return false
      if(src==='mine'&&inc){state.money??=[];state.money.push({name:'Meta da família · '+x.name,category:'Outros',amount:-n,date:today(),ref:'family-in:'+inc.id});save()}
-     note(msg||'+'+(x.type==='count'?n:money(n))+' em '+x.name);if(msg&&typeof celebrate==='function')celebrate()
+     note(msg||'+'+(x.type==='count'?n:money(n))+' em '+x.name);if(msg&&typeof celebrate==='function')celebrate($('#toast .ticon')||$('#toast'))
      if(msg)a.notify(a.everyone(),msg.startsWith('Meta')?'viu a meta '+x.name+' ser alcançada!':'levou a meta '+x.name+' a '+msg.toLowerCase(),'goal');return true}
     if(x&&x.type==='count'){add(1,'free');break}
     const lv=livre(a)

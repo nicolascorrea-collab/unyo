@@ -101,7 +101,7 @@ const Desk=(()=>{
     '<div class="swap"><button type="button" class="swapBtn" data-act="swap-open" aria-haspopup="true" aria-expanded="false">'+face(i,26)+'<span>'+titles[i]+'</span>'+icon('down',14)+'</button>'+
     '<div class="swapMenu" role="menu" hidden>'+order.map(n=>'<button type="button" role="menuitem" class="swapItem ag'+n+(n===i?' on':'')+'" data-act="swap-go" data-v="'+n+'" style="--tint:'+colors[n]+';--tone:'+themes[n]+'">'+face(n,30)+'<span><b>'+titles[n]+'</b><small>'+names[n]+'</small></span>'+(n===i?icon('check',16):'')+'</button>').join('')+'</div></div>'+(tab?btn('chat',i,icon('chat',20),'round areaTalk','Falar com '+names[i]):'')+'</div>'+
    (tab?'':
-   '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+'</aside></section>')+
+   '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+Desk.prop(i)+'</aside></section>')+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    (m.tool.tab===tab?m.tool.page():m.page(tab))+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.
@@ -141,24 +141,29 @@ Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(
 Desk.stats=(...pairs)=>'<div class="workScale">'+pairs.map(([k,v])=>'<div>'+esc(k)+'<b>'+esc(v)+'</b></div>').join('')+'</div>'
 Desk.bars=(items,color,maxValue=Math.max(1,...items.map(x=>+x.val||0)))=>'<div class="trendBars" style="--bar:'+color+'">'+items.map(x=>'<div><b>'+(x.val==null?'–':localNum(x.val))+'</b><span><i style="height:'+Math.min(100,100*(x.val||0)/maxValue)+'%"></i></span>'+esc(x.label)+'</div>').join('')+'</div>'
 // Independent line drawings follow the mascot without intercepting touch events.
-// As curvas se repetem a cada 180 unidades. O deslocamento de meio SVG
-// fecha o ciclo sem expor as bordas ou cortar a crista de uma onda.
+// Dois períodos idênticos mantêm os reflexos contínuos na emenda da onda.
 Desk.sea=()=>['far','near'].map(layer=>
- '<svg aria-hidden="true" class="tide '+layer+'" viewBox="0 0 360 60" preserveAspectRatio="none"><path d="M0 18 C30 8 60 8 90 18 S150 28 180 18 S240 8 270 18 S330 28 360 18 V62 H0 Z"/></svg>'
+ '<svg aria-hidden="true" class="tide '+layer+'" viewBox="0 0 360 60" preserveAspectRatio="none"><path d="M0 18 C30 8 60 8 90 18 S150 28 180 18 S240 8 270 18 S330 28 360 18 V62 H0 Z"/>'+
+ (layer==='near'?'<g class="seaLight" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round">'+[0,180].map(x=>'<g transform="translate('+x+' 0)"><path d="M17 22Q33 17 49 18M53 18l4 .3"/><path d="M105 35q14 4 25 3m6 0h3"/></g>').join('')+'</g>':'')+'</svg>'
 ).join('')
 Desk.art=i=>{
  if(i===5)return Desk.sea()
-
- const scenes=[
-  '<path d="M2 129H52L66 100L87 174L115 44L146 150L159 129H190M321 129H365L387 93L414 162L433 129H493"/><path d="M365 39C344 1 289 45 365 83C438 45 387 1 365 39Z" fill="#ffffff80"/>',
-  '<path d="M60 233V192H101V233M120 233V158H161V233M299 233V127H340V233M359 233V81H400V233" fill="#ffffff85"/><path d="M36 168L141 105L178 122L337 22M301 21L339 21L332 60"/><circle cx="77" cy="64" r="35" fill="#fff"/><text x="64" y="79" fill="currentColor" stroke="none" font-size="45">$</text>',
-  '<circle cx="232" cy="120" r="129" stroke-dasharray="3 17"/><circle cx="232" cy="120" r="113" fill="#ffffff82"/><path d="M50 97H113M18 120H89M65 143H110M326 52L356 19M307 29L315 39M373 161L388 175L419 138"/>',
-  '<path d="M8 207L110 128L160 159L266 94L305 127L404 24M363 29L409 18L403 60"/><path d="M22 219L98 188L124 201L147 167L232 217L345 174L389 186L434 126" stroke-dasharray="4 12"/><circle cx="110" cy="128" r="10" fill="white"/><circle cx="305" cy="127" r="10" fill="white"/>',
-  '<g transform="rotate(-14 125 100)"><rect x="66" y="21" width="139" height="174" rx="14" fill="#fff"/><path d="M87 60H174M87 79H158M87 98H126"/></g><g transform="rotate(19 319 119)"><rect x="242" y="51" width="132" height="162" rx="12" fill="#fff"/><path d="M278 87H343M278 107H343M278 127H343M278 147H312"/></g>',
-  '', // A Sol usa a cena de mar com duas camadas.
-  '<ellipse cx="238" cy="124" rx="195" ry="61" transform="rotate(-24 238 124)"/><ellipse cx="238" cy="124" rx="179" ry="81" transform="rotate(20 238 124)" stroke-dasharray="4 12"/><circle cx="85" cy="184" r="15" fill="#fff"/><circle cx="367" cy="36" r="13" fill="#fff"/>'
- ]
- return '<svg aria-hidden="true" viewBox="0 0 440 235" class="scenery" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+scenes[i]+'</svg>'
+ if(i!==3)return ''
+ return '<svg aria-hidden="true" viewBox="0 0 440 235" class="scenery" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M8 207L110 128L160 159L266 94L305 127L404 24M363 29L409 18L403 60"/><path d="M22 219L98 188L124 201L147 167L232 217L345 174L389 186L434 126" stroke-dasharray="4 12"/><circle cx="110" cy="128" r="10" fill="white"/><circle cx="305" cy="127" r="10" fill="white"/></svg>'
+}
+// Objetos junto ao personagem, no mesmo sistema de coordenadas em telas pequenas e grandes.
+Desk.prop=i=>{
+ const pulse='M4 35H24L32 25L42 50L54 14L65 43L74 30L80 35H97'
+ const props={
+  0:'<path d="'+pulse+'" stroke="white" stroke-width="10"/><path d="'+pulse+'" stroke="#008a70"/><path class="ecg" d="'+pulse+'" stroke="#69ffd0" pathLength="1" stroke-dasharray=".17 1" stroke-dashoffset=".17"/>',
+  1:'<path d="M9 34Q9 26 16 25L77 15Q82 15 82 21V45H9Z" fill="#99c2ff"/>'+
+   '<g class="coin" stroke="#9c5808"><circle cx="49" cy="15" r="13" fill="#ffbd37"/><path d="M49 10v10" stroke-width="4"/></g>'+
+   '<path class="pocket" fill="#fff" d="M9 33H84Q91 33 91 40V69Q91 76 84 76H16Q9 76 9 69Z"/><path d="M91 46H70Q61 46 61 54T70 62H91Z" fill="#9dc2ff"/><circle cx="71" cy="54" r="2" fill="currentColor"/>',
+  2:'<circle cx="50" cy="40" r="36" fill="white"/><path d="M50 11v3m29 26h-3M50 69v-3M21 40h3"/><path class="hourHand" d="M50 40L36 32"/><path class="minuteHand" d="M50 40V17" stroke="#ff6728"/><circle cx="50" cy="40" r="3" fill="currentColor"/>',
+  4:'<path fill="#ff9fc8" d="M4 16H96V72H4Z"/><path fill="white" d="M50 17Q31 5 8 10V62Q32 58 50 69Q68 58 92 62V10Q69 5 50 17ZM50 17V69"/><path d="M18 24l21 3M18 36l16 2M61 27l21-3M61 39l16-2" opacity=".45"/><path class="leaf" fill="#ffe5ef" d="M50 17Q70 2 91 8V60Q70 55 50 69Z"/>',
+  6:'<path d="M12 20Q0 56 42 64T89 19" stroke="currentColor" opacity=".4"/><path class="relay" d="M12 20Q0 56 42 64T89 19" pathLength="1" stroke-dasharray=".2 1" stroke-dashoffset=".2"/><g stroke="white" stroke-width="3"><circle cx="12" cy="20" r="9" fill="#00af90"/><circle cx="48" cy="65" r="9" fill="#2864fa"/><circle cx="89" cy="19" r="9" fill="#ef3885"/></g>'
+ }
+ return props[i]?'<svg class="agentProp" viewBox="0 0 100 80" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5">'+props[i]+'</svg>':''
 }
 Desk.artStat=(symbol,title,value,hint,extra='')=>'<div class="toolArt">'+icon(symbol,32)+'<small>'+esc(title)+'</small><strong>'+esc(value)+'</strong><p>'+esc(hint)+'</p>'+extra+'</div>'
 Desk.week=d=>{

@@ -230,17 +230,20 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  if(!$('#logo').children.length)$('#logo').innerHTML=face(6,42)+'<img alt="" src="logo.svg">'
  syncTabs()
  if(typeof Plans!=='undefined')Plans.applyTheme()
-  $('#tools').innerHTML=btn('s-open',0,icon('search',22),'round','Buscar')+btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round '+(typeof Inbox!=='undefined'&&Inbox.unread()?'red':''),'Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
+  $('#tools').innerHTML=btn('s-open',0,icon('search',22),'round','Buscar')+btn('theme',0,icon(state.dark?'sun':'moon',22),'round','Alternar tema')+btn('pending',0,icon('bell',22),'round','Notificações')+btn('profile',0,avatarHTML(),'avatar','Meu perfil')
  // Sem conta: só a tela de entrar ou criar conta (nada de dados de exemplo).
  const gated=!user&&!session&&!sessionStorage.guest
  document.body.classList.toggle('gated',gated)
- if(gated){main.innerHTML=gate();return}
+ if(gated){Motion.homeArrival(null);main.innerHTML=gate();return}
+ Inbox.refresh()
  const previousMeters=view===0?main.querySelector('.stats.home'):null
  const highlight=view===0?Home.upcoming():null
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
+ Motion.homeArrival(view)
  Motion.syncScene(main)
+ Motion.goalChanges()
  if(previousMeters)Motion.updateMeters(previousMeters,main.querySelector('.stats.home'))
  if(typeof Family!=='undefined')Family.preload()
  if(typeof Team!=='undefined')Team.preload()
@@ -1064,7 +1067,6 @@ document.addEventListener('click',e=>{
  if(done===null)break
  if(done)celebrate(b)
  const y=scrollY;render(false);scrollTo(0,y)
- $('[data-act=pending]').classList.toggle('red',Inbox.unread()>0)
  break}
  case 'examples':modal('Remover exemplos?','<p>Seus lançamentos, tarefas, hábitos e conversas serão mantidos. Os itens de exemplo que você editou também ficam.</p>'+btn('drop',0,'Remover só os exemplos','primary wide'));break
  case 'drop':for(const k of ['money','tasks','habits','goals','deals','outings'])state[k]=(state[k]||[]).filter(x=>!x.sample||x.expenses?.length||x.log?.length||k==='outings'&&state.tasks.some(t=>t.trip===x.id)||k==='deals'&&state.cashbook?.some(y=>y.deal===x.id))

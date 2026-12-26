@@ -55,5 +55,22 @@ const Inbox=(()=>{
    case 'inbox-sip':{const undo=checkpoint(['diary']),n=Tracker.cup();Tracker.water(n);if(save()){render(false);open();note('+'+n+' ml de água',undo)}}
   }
  })
- return {open,unread}
+ // Compara os avisos, não a contagem. Trocar de aba não deve tocar o sino.
+ const snapshots=new WeakMap()
+ function refresh(){
+  const bell=document.querySelector('#tools [data-act=pending]')
+  if(!bell||document.hidden||document.body.classList.contains('gated'))return
+  const current=new Set(items().filter(x=>x.unread).map(x=>x.id))
+  const previous=snapshots.get(state)
+  const arrived=previous&&[...current].some(id=>!previous.has(id))
+  snapshots.set(state,current)
+  bell.classList.toggle('red',current.size>0)
+  if(arrived&&!Motion.reduced()){
+   const svg=bell.querySelector('svg')
+   svg.animate([0,-21,17,-12,8,-4,0].map(angle=>({transform:'rotate('+angle+'deg)'})),{duration:780,easing:'ease-out'})
+  }
+ }
+ document.addEventListener('visibilitychange',refresh)
+ setInterval(refresh,60000)
+ return {open,unread,refresh}
 })()

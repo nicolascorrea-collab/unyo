@@ -151,12 +151,26 @@ function draw(t){
   }
   tick(start)
  }
- function progress(id,before,after){
-  const g=Array.from(document.querySelectorAll('.goal')).find(el=>el.querySelector('.gopen').dataset.v===String(id))
-  if(!g||reduced())return
-  const bar=g.querySelector('.gbar i')
-  bar.animate([{width:before+'%'},{width:Math.min(100,after+3)+'%',offset:.8},{width:after+'%'}],{duration:460,easing:'ease-out'})
-  if(after===100&&before<100)setTimeout(()=>{if(g.isConnected&&!reduced())celebrate(bar)},460)
+ // Comemorar apenas a passagem para 100%, inclusive nas metas automáticas.
+ const goalSnapshots=new WeakMap()
+ function goalChanges(){
+  const current=new Map(),percentages=goalSnapshots.get(state)
+  for(const goal of state.goals||[]){
+   const after=Goals.pct(goal.current,goal.target),before=percentages?.get(goal.id)
+   current.set(goal.id,after)
+   if(before==null||before===after||reduced())continue
+   const button=[...document.querySelectorAll('.goals .gopen')].find(b=>b.dataset.v===String(goal.id))
+   const card=button?.closest('.goalCard')
+   if(!card)continue
+   const bar=card.querySelector('.gbar i')
+   bar.animate([{width:before+'%'},{width:after+'%'}],{duration:460,easing:'ease-out'})
+   if(after!==100)continue
+   const actor=card.querySelector('.goalWin .face')
+   if(!actor)continue
+   actor.animate([{transform:'scale(1)'},{transform:'scale(1.07,.91)',offset:.18},{transform:'translateY(-7px) rotate(-9deg)',offset:.5},{transform:'rotate(4deg)',offset:.8},{transform:'none'}],{delay:300,duration:660,easing:'ease-in-out'})
+   setTimeout(()=>{if(actor.isConnected&&!reduced())celebrate(actor)},520)
+  }
+  goalSnapshots.set(state,current)
  }
  function forget(i){
   const el=document.querySelectorAll('.memlist>div')[i],m=state.memory
@@ -182,7 +196,7 @@ function draw(t){
    // O desenho acompanha a entrada na aba, sem recomeçar quando chegam dados.
    if(animation.animationName==='traceScene')animation.startTime=sceneStart
    if(animation.effect?.getTiming().iterations===Infinity && animation.animationName &&
-      animation.effect.target?.closest?.('.face,.tide,.groupArt'))animation.startTime=0
+      animation.effect.target?.closest?.('.face,.tide,.groupArt,.agentProp'))animation.startTime=0
   }
  }
  // Cada ícone tem partes articuladas, preservadas entre renderizações.
@@ -210,5 +224,45 @@ function draw(t){
   animatePair('.columns i',el=>({height:el.style.height}))
   animatePair('.t-water .tbar i',el=>({width:el.style.width}))
  }
- return {start,opening,progress,forget,reduced,syncScene,tabIcon,updateMeters}
+ // Só a mudança de tela inicia a chegada. A área de toque permanece no lugar.
+ let lastPage
+ function homeArrival(page){
+  const returning=page===0&&lastPage!=null&&lastPage!==0
+  lastPage=page
+  if(!returning||reduced()||document.hidden)return
+  const pile=main.querySelector('.pile')
+  if(!pile){
+   // O topo compacto já traz a equipe na fileira de atalhos.
+   main.querySelectorAll('.hero.slim~.toolbox .face').forEach((actor,j)=>{
+    actor.animate([
+     {transform:'translateY(9px) rotate(-10deg) scale(.8)',easing:'cubic-bezier(.2,.74,.3,1)'},
+     {transform:'translateY(-4px) rotate(6deg) scale(1.04)',offset:.48,easing:'ease-in-out'},
+     {transform:'translateY(1px) rotate(-2deg) scale(1.04,.93)',offset:.77,easing:'ease-out'},
+     {transform:'none'}
+    ],{id:'teamArrival',delay:75*j,duration:550,fill:'backwards'})
+   })
+   return
+  }
+  // A turma de trás se ergue primeiro. Os da frente entram dos lados, em arcos.
+  // Atraso, deslocamento lateral, altura inicial, inclinação e altura do salto.
+  const cues=[
+   [96,45,128,19,6],[174,-10,112,-14,9],[130,-66,92,-23,7],
+   [0,0,135,-9,4],[210,8,108,13,8],[152,62,95,25,7],[40,-38,130,-18,6]
+  ]
+  for(const button of pile.querySelectorAll('button')){
+   const [delay,x,y,r,lift]=cues[+button.dataset.v]
+   const actor=button.querySelector('.face')
+   // A respiração usa transform. Os canais abaixo se somam a ela.
+   actor.animate([
+    {translate:x+'% '+y+'%',rotate:r+'deg',scale:'.93 1.04',easing:'cubic-bezier(.18,.64,.33,1)'},
+    {translate:(-x*.07)+'% -'+lift+'%',rotate:(-r*.29)+'deg',scale:'.99 1.02',offset:.54,easing:'cubic-bezier(.4,0,.64,1)'},
+    {translate:'0% 2%',rotate:(r*.08)+'deg',scale:'1.045 .954',offset:.77,easing:'cubic-bezier(.2,.78,.35,1)'},
+    {translate:'0% 0%',rotate:'0deg',scale:'1 1'}
+   ],{id:'teamArrival',duration:710+lift*10,delay,fill:'backwards'})
+  }
+  pile.querySelectorAll('.deco path').forEach((path,j)=>{
+   path.animate([{opacity:0},{opacity:1,offset:.7},{opacity:1}],{duration:370,delay:j?405:265,fill:'backwards'})
+  })
+ }
+ return {start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
 })()

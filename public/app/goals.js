@@ -12,6 +12,7 @@ const Goals=(()=>{
   6:[['Dias com o plano em dia',7,'x',1]]}
  const fmtVal=(g,n)=>g.unit==='money'?money(Math.round(n*100)):(Math.round(n*10)/10).toLocaleString('pt-BR')+' '+(g.unit==='x'&&n===1?'vez':UNITS[g.unit])
  const pct=(a,b)=>b>0?(a>=b?100:Math.min(99,Math.round(a*100/b))):0
+ const cheers=['Um passo pelo seu bem-estar!','Seu plano deu resultado!','Mais uma conquista na rotina!','Seu negócio avançou!','Seu estudo deu resultado!','Hora de comemorar!','Você conseguiu!']
  const counters=['Manual','Tarefas concluídas','Sessões de foco','Dias com hábito']
  function sync(){
   for(const g of state.goals||[]){
@@ -33,7 +34,7 @@ const Goals=(()=>{
   const items=goals.map(g=>{
    const p=pct(g.current,g.target),complete=p===100
    const deadline=g.until?'<small class="goalDate">'+icon('date',15)+(g.until<day()?'Prazo encerrado em ':'Até ')+fmt(g.until,{day:'numeric',month:'short',year:'numeric'})+'</small>':''
-   const action=complete?'<b>'+icon('check',17)+' Meta concluída!</b>':g.auto?'<small>'+counters[g.auto]+'</small>':
+   const action=complete?'<div class="goalWin">'+face(i,42)+'<span><b>Meta concluída!</b><small>'+names[i]+' · '+cheers[i]+'</small></span></div>':g.auto?'<small>'+counters[g.auto]+'</small>':
     btn('goal-add',g.id,'+ '+fmtVal(g,g.step),'chip')+btn('goal-log',g.id,'Outro valor','chip')
    return '<article class="goal goalCard'+(complete?' reached':'')+'">'+
     btn('goal-edit',g.id,'<b>'+esc(g.name)+'</b>'+icon('edit',16),'gopen','Editar meta '+g.name)+
@@ -79,7 +80,7 @@ const Goals=(()=>{
  function add(g,n){
   const undo=checkpoint(['goals']),before=pct(g.current,g.target)
   g.current=Math.round((g.current+n)*100)/100;(g.log??=[]).push([day(),n]);if(g.log.length>60)g.log.shift()
-  if(save()){render(false);note(pct(g.current,g.target)>=100&&before<100?'Meta concluída! 🎉':'+'+fmtVal(g,n),undo);Motion.progress(g.id,before,pct(g.current,g.target))}
+  if(save()){render(false);note(pct(g.current,g.target)>=100&&before<100?'Meta concluída! 🎉':'+'+fmtVal(g,n),undo)}
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="goal-"]');if(!b)return
@@ -94,5 +95,5 @@ const Goals=(()=>{
    case 'goal-preset':{const [i,k]=v.split(':').map(Number),[n,t,u,s]=PRESETS[i][k],f=$('#inside form');f.name.value=n;f.target.value=t;f.unit.value=u;f.step.value=s;break}
   }
  })
- return {panel,sync}
+ return {panel,sync,pct}
 })()
