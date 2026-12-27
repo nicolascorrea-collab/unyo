@@ -14,14 +14,34 @@ with sync_playwright() as p:
     t.locator('[data-act="guest"]').last.tap()
     ev('state=seed();date=day();go(0)')
     t.wait_for_timeout(750)
-    # O elástico é o nativo do aparelho, em todas as telas: nada de movimento imitado por cima.
+    # Apenas a mola da Unyo atua, sem somar o elástico nativo.
     for view in (0,1,3,4,5):
         ev('v=>go(v)',view)
-        assert ev("getComputedStyle(document.documentElement).overscrollBehaviorY")=='contain'
+        assert ev("getComputedStyle(document.documentElement).overscrollBehaviorY")=='none'
         assert not ev('main.style.translate')
-    assert ev("getComputedStyle(dlg).overscrollBehaviorY")=='contain'
+    assert ev("getComputedStyle(dlg).overscrollBehaviorY")=='none'
     ev('go(0)');t.wait_for_timeout(600)
-    print('OK · elástico nativo')
+    touch=t.context.new_cdp_session(t)
+    def drag(sign):
+        ev('sign=>scrollTo({top:sign>0?0:document.documentElement.scrollHeight,behavior:"instant"})',sign)
+        t.wait_for_timeout(520)
+        bars='["header","nav"].map(s=>document.querySelector(s).getBoundingClientRect().top)'
+        start=ev(bars)
+        for i in range(6):
+            touch.send('Input.dispatchTouchEvent',{'type':'touchMove' if i else 'touchStart','touchPoints':[{'x':95,'y':410+sign*i*23}]})
+        t.wait_for_timeout(50)
+        distance=ev("parseFloat(main.style.translate.split(' ')[1])||0")
+        assert ev(bars)==start
+        touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        t.wait_for_timeout(420)
+        assert not ev('main.style.translate')
+        return distance
+    for sign in [1,-1]:
+        distance=drag(sign)
+        assert 0<sign*distance<=32,distance
+    assert ev("getComputedStyle(document.querySelector('header .bar'),'::after').bottom")=='8px'
+    print('OK · resistência nas duas pontas, retorno e barras fixas')
+
     t.tap('nav [data-v="3"]')
     assert ev("main.getAnimations().some(a=>a.id==='pageIn')")
     for sign in [1,-1]:

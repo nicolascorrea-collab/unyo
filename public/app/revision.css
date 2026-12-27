@@ -785,10 +785,10 @@ dialog.profileSheet[open]{height:var(--sheet-height,92dvh)}
  @keyframes risePoint{15%,76%{transform:none}28%{transform:translate(-6.78px,4.62px)}49%,60%{transform:translate(8.475px,-5.775px)}}
  @media(max-width:800px){
   body:not(.quiet) header nav::before{
-   transition:left .55s cubic-bezier(.32,.14,.16,1),right .51s cubic-bezier(.23,.38,.16,1)
+   transition:left var(--trail),right var(--lead)
   }
   body:not(.quiet) header nav.reverse::before{
-   transition:left .51s cubic-bezier(.23,.38,.16,1),right .55s cubic-bezier(.32,.14,.16,1)
+   transition:left var(--lead),right var(--trail)
   }
  }
  .tabArt :is(path,rect,circle){transition:fill-opacity .28s,opacity .28s}

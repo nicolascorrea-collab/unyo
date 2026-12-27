@@ -102,6 +102,8 @@ A prévia usa regras e cálculos específicos, sem modelo generativo. As áreas 
 
 ## Continuidade visual e interação
 
+Consulte [o design system](DESIGN_SYSTEM.md) antes de criar novos controles ou animações. Rode também `design_test.py` ao alterar gestos, calendários e painéis.
+
 A tela deve nascer do controle que a pessoa acionou. Ao voltar, recupere o ponto de origem e a posição de leitura. Mantenha texto e botões legíveis durante o movimento.
 
 - No PWA, use `modal()`, `Back`, `Desk.open()` e a navegação dos grupos. Os efeitos de entrada, volta, expansão e seleção ficam em `public/app/continuity.js`. Use `Continuity.dismiss()` para fechar por ação da pessoa.

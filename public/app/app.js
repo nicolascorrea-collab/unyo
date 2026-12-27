@@ -180,19 +180,19 @@ function hero(){
  return '<section class="hero">'+btn('heroToggle',0,icon('collapse',18),'round heroToggle','Compactar topo')+'<div class="intro"><div class="date">'+icon('date',17)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1><p>Como sua equipe pode ajudar hoje?</p>'+'<div class="heroActions">'+btn('chat',6,icon('chat',18)+'Falar com Juno','primary')+btn('summary',0,icon('spark',18)+'Meu resumo','briefBtn')+'</div>'+'</div><div class="pile"><svg viewBox="0 0 500 270" class="deco"><path d="M42 52Q44 76 62 77Q43 79 42 102Q40 79 22 77Q40 76 42 52M455 14Q457 32 470 33Q457 35 455 53Q453 35 440 33Q453 32 455 14"/><path d="M142 52L126 33M160 39L153 18M126 69L105 62" fill="none" stroke="#18181c" stroke-width="5" stroke-linecap="round"/></svg>'+pos.map(([i,x,y,w,r])=>'<button aria-label="Conversar com '+names[i]+'" data-act="chat" data-v="'+i+'" style="left:'+x+'%;top:'+y+'%;width:'+w+'%;--r:'+r+'deg">'+face(i)+'</button>').join('')+'</div></section>'
 }
 function planner(){
- const first=shift(date,-((new Date(date+'T12:00').getDay()+6)%7))
+ const index=(new Date(date+'T12:00').getDay()+6)%7,first=shift(date,-index)
  const days=Array.from({length:7},(_,i)=>{
   const d=shift(first,i),selected=d===date
   const weekday=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'][i]
   const has=state.tasks.some(x=>x.date===d&&!x.done)
-  return btn('jump',d,'<span>'+weekday+'</span><b>'+Number(d.slice(-2))+'</b><i></i>','weekday'+(selected?' current':'')+(has?' planned':'')+(d===day()?' today':''),fmt(d,{dateStyle:'full'}))
+  return btn('jump',d,'<span>'+weekday+'</span><b>'+Number(d.slice(-2))+'</b><i></i>','weekday'+(selected?' current':'')+(has?' planned':'')+(d===day()?' today':''),fmt(d,{dateStyle:'full'})).replace('<button ','<button aria-pressed="'+selected+'" ')
  }).join('')
  const a=tasks(),total=a.length+dueCount(date),done=a.filter(x=>x.done).length+habits(date)
  const pct=total?Math.round(100*done/total):0
  const msg=total?(done===total?'Tudo feito!':done+' de '+total+' concluídos'):'Dia livre'
  const summary=total?'Tarefas '+a.filter(x=>x.done).length+'/'+a.length+' · Hábitos '+habits(date)+'/'+dueCount(date):'Tarefas e hábitos'
  const sub=total?'<div class="track"><i style="width:'+pct+'%"></i></div>':'<span>Planeje sua primeira atividade.</span>'
- return '<div class="planner"><div class="week card"><div class="between">'+btn('shift',-7,icon('left',18),'round','Semana anterior')+btn('date',0,fmt(date,{month:'long',year:'numeric'}),'month')+btn('shift',7,icon('right',18),'round','Próxima semana')+'</div><div class="weekdays">'+days+'</div></div>'+
+ return '<div class="planner"><div class="week card"><div class="between">'+btn('shift',-7,icon('left',18),'round','Semana anterior')+btn('date',0,fmt(date,{month:'long',year:'numeric'}),'month')+btn('shift',7,icon('right',18),'round','Próxima semana')+'</div><div class="weekdays" style="--day-index:'+index+'">'+days+'</div></div>'+
  '<div class="planSummary">'+face(2,78)+'<div><small>'+summary+'</small><strong>'+msg+'</strong>'+sub+'</div>'+btn('editT',-1,icon('plus',23),'round','Nova tarefa')+'</div></div>'
 }
 function stats(highlight,layout){

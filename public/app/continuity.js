@@ -16,7 +16,29 @@ const Continuity=(()=>{
   }
   setTimeout(()=>{if(control===source)source=sourceBox=null},0)
  },true)
- // Toda janela sobe da base e volta para a base: formulário, busca, perfil, detalhe ou confirmação.
+ // O painel inteiro se aproxima do plano da tela. A posição do toque orienta
+ // o pequeno deslocamento, sem uma máscara passando por cima das palavras.
+ function nearControl(b,o){
+  const x=Math.max(-1,Math.min(1,(o.x-b.left)*2/b.width-1))
+  const y=Math.max(-1,Math.min(1,(o.y-b.top)*2/b.height-1))
+  return {transform:'translate('+x*8+'px,'+y*12+'px) scale(.958)',borderBottomLeftRadius:'24px',borderBottomRightRadius:'24px',opacity:0}
+ }
+ function liftPanel(b,target){
+  const start=nearControl(b,target)
+  sheetMotion=dlg.animate([
+   start,{opacity:1,offset:.65},{transform:'translate(0px,0px) scale(1)',opacity:1}
+  ],{id:'sheetIn',duration:320,easing:'cubic-bezier(.26,.62,.21,1)'})
+  const detail=dlg.querySelector('.detective,.pavatar,.noticeTop .face')
+  detail?.animate([{scale:'.92',rotate:'-4deg'},{scale:'1',rotate:'0deg'}],
+   {id:'panelDetail',duration:350,easing:ease})
+ }
+ // O recorte circular percorre até o canto mais distante, sem deformar o conteúdo.
+ function ripple(b,point){
+  const x=Math.max(0,Math.min(b.width,point.x-b.left))
+  const y=Math.max(0,Math.min(b.height,point.y-b.top))
+  const radius=Math.ceil(Math.hypot(Math.max(x,b.width-x),Math.max(y,b.height-y)))+2
+  return [12,radius].map(r=>({clipPath:'circle('+r+'px at '+x+'px '+y+'px)'}))
+ }
  function formMotion(opening,from){
   // A altura do painel define o trajeto, inclusive com o teclado aberto.
   const height=box(dlg).height
@@ -40,7 +62,17 @@ const Continuity=(()=>{
   queueMicrotask(()=>{
    // Um segundo pedido no mesmo quadro invalida a abertura anterior.
    if(version!==revision||!dlg.open||!inside.isConnected||still())return
-   if(!replacing){sheetMotion=formMotion(true);return}
+   if(target&&dlg.matches('.chat')){
+    root={el:source,point:target,ripple:true}
+    sheetMotion=dlg.animate(ripple(box(dlg),target),{id:'sheetIn',duration:420,easing:'cubic-bezier(.24,.52,.22,1)'})
+    return
+   }
+   if(!replacing){
+    root.soft=!!target&&dlg.matches('.finder,.profileSheet,.inboxSheet')
+    if(root.soft)return liftPanel(box(dlg),target)
+    sheetMotion=formMotion(true)
+    return
+   }
    if(!target)return
    {
     const b=box(dlg)
@@ -54,9 +86,21 @@ const Continuity=(()=>{
   if(sheetMotion?.id==='sheetOut'&&sheetMotion.playState==='running')return
   ++revision
   if(still()){dlg.close();return}
-  const from=getComputedStyle(dlg).transform
+  const target=origin(root?.el)||root?.point
+  const css=getComputedStyle(dlg)
+  const from=css.transform,start={clipPath:css.clipPath,opacity:css.opacity,transform:from}
   sheetMotion?.cancel()
   dlg.classList.add('receding')
+  if(root?.ripple&&target&&dlg.matches('.chat')){
+   const [small,full]=ripple(box(dlg),target)
+   const first=start.clipPath.startsWith('circle(')?{clipPath:start.clipPath}:full
+   finishDismiss(dlg.animate([first,small],{id:'sheetOut',duration:275,easing:'cubic-bezier(.38,0,.64,.52)',fill:'forwards'}))
+   return
+  }
+  if(root?.soft&&target&&dlg.matches('.finder,.profileSheet,.inboxSheet')){
+   finishDismiss(dlg.animate([start,nearControl(box(dlg),target)],{id:'sheetOut',duration:215,easing:'cubic-bezier(.36,0,.45,1)',fill:'forwards'}))
+   return
+  }
   finishDismiss(formMotion(false,from))
  }
  function finishDismiss(effect){
@@ -230,8 +274,7 @@ const Continuity=(()=>{
   patch(nav,fragment(dateNav()).querySelector('.dates'),direction)
   const home=view===0,highlight=home?Home.upcoming():null
   const current=main.querySelector(home?'.stats.home':'.planner')
-  const prev=box(current.querySelector('.weekday.current'))
-  const sameWeek=prev&&current.querySelector('[data-act=jump][data-v="'+date+'"]')
+  const finishWeek=calendar(current,direction)
   const first=box(current)
   const settle=home?readings(current,direction):null
   if(home){
@@ -245,12 +288,37 @@ const Continuity=(()=>{
   if(still())return
   const dy=first.top-box(current).top
   if(Math.abs(dy)>1&&Math.abs(dy)<160)current.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:300,easing:ease})
-  if(!prev)return
-  if(!sameWeek)return pulse(current.querySelector('.weekdays'),direction)
-  const active=current.querySelector('.weekday.current')
-  const offset=prev.left-box(active).left
-  active.style.setProperty('--week-from',offset+'px')
-  active.classList.add('movingDay')
+  finishWeek()
+ }
+ // Os alvos permanecem no lugar. Só os números e as siglas que mudaram se deslocam.
+ function calendar(container,direction){
+  const strip=container.querySelector('.weekdays,.dayStrip')
+  if(!strip||still())return ()=>{}
+  const selector='button > b,button > small'
+  strip.querySelectorAll('.weekTrace').forEach(n=>n.remove())
+  const previous=[...strip.querySelectorAll(selector)].map(node=>node.textContent)
+  const index=[...strip.children].findIndex(n=>n.matches('.current'))
+  return ()=>{
+   if(!strip.isConnected)return
+   const next=[...strip.children].findIndex(n=>n.matches('.current'))
+   strip.classList.toggle('reverse',next<index)
+   strip.querySelectorAll(selector).forEach((node,i)=>{
+    if(node.textContent===previous[i])return
+    node.getAnimations().filter(a=>a.id==='weekStep').forEach(a=>a.cancel())
+    const trace=document.createElement('span')
+    trace.className='weekTrace'
+    trace.setAttribute('aria-hidden','true')
+    trace.dataset.value=previous[i]
+    const style=getComputedStyle(node)
+    Object.assign(trace.style,{top:node.offsetTop+'px',font:style.font,color:style.color})
+    node.parentElement.append(trace)
+    const out=trace.animate([{opacity:1},{translate:-direction*10+'px 0',opacity:0}],
+     {id:'weekOut',duration:145,easing:'ease-in',fill:'forwards'})
+    out.onfinish=()=>trace.remove()
+    node.animate([{translate:direction*12+'px 0',opacity:0},{translate:'0 0',opacity:1}],
+     {id:'weekStep',duration:260,delay:90,fill:'backwards',easing:ease})
+   })
+  }
  }
  // Indicador do rodapé, usado em toda troca de aba ou opção: a borda da frente sai antes e a de trás
  // vem depois, então o fundo se estica na direção do toque e assenta na nova casa.
@@ -316,7 +384,7 @@ const Continuity=(()=>{
   const done=()=>{delete form.dataset.saving;busy(b,false)}
   work.then(done,()=>{done();if(form.isConnected)warn('Não foi possível concluir. Tente de novo.')})
  }
- return {present,dismiss,page,enter,patch,patchChildren,changeDay,glide,submit,point:()=>sourceBox}
+ return {present,dismiss,page,enter,patch,patchChildren,changeDay,calendar,glide,submit,point:()=>sourceBox}
 })()
 
 // Atalhos dos formulários. Cada botão modifica só o campo correspondente.

@@ -67,6 +67,16 @@ const Search=(()=>{
    for(const b of dlg.querySelectorAll('.findFilters button'))b.setAttribute('aria-pressed',String(+b.dataset.v===filter))
    dlg.querySelector('[data-act=s-clear]').hidden=!input.value
    const scroll=area.scrollTop
+   const mode=empty?'shortcuts':all.length?'results':'none'
+   const changed=area.dataset.mode&&area.dataset.mode!==mode
+   // Uma busca ainda vazia mantém a mesma ilustração enquanto a pessoa digita.
+   if(mode==='none'&&!changed){
+    const action=area.querySelector('.noMatch button')
+    action.dataset.act=filter?'s-filter':'s-clear'
+    action.textContent=filter?'Buscar em tudo':'Limpar busca'
+    return
+   }
+   area.dataset.mode=mode
    if(empty){
     area.innerHTML='<h3>Por onde começamos?</h3><div class="findQuick">'+[[2,'Nova tarefa','editT'],[1,'Lançamento','editM'],[0,'Água','s-water'],[6,'Meu dia','summary']].map(([i,title,act])=>btn(act,-1,face(i,36)+'<span>'+title+'</span>','findAction').replace('<button ','<button style="--wash:'+colors[i]+'" ')).join('')+'</div><h3>Abrir uma área</h3><div class="findAreas">'+order.map(i=>btn('area',i,face(i,34)+Desk.titles[i]+icon('right',16))).join('')+'</div>'
    }else if(!all.length){
@@ -75,6 +85,7 @@ const Search=(()=>{
     area.innerHTML='<h3 role="status">'+all.length+(all.length===1?' resultado':' resultados')+'</h3>'+all.slice(0,limit).map(x=>btn(x.act,esc(String(x.v)),'<i style="--wash:'+colors[x.agent]+'">'+face(x.agent,31)+'</i><span><small>'+esc(x.kind)+'</small><b>'+snippet(x.label,q)+'</b>'+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>'+icon('right',16),'srow')).join('')+(all.length>limit?btn('s-more',0,'Mostrar mais','link wide'):'')
    }
    area.scrollTop=expand?scroll:0
+   if(changed)Continuity.enter(area.firstElementChild,0,6,'searchState')
   }
   input.oninput=()=>{
    limit=30;draw()

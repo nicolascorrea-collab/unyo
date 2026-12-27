@@ -1,0 +1,31 @@
+# Unyo · toque e movimento
+
+O movimento responde ao gesto e ajuda a acompanhar a mudança. A pessoa pode tocar de novo antes de ele terminar. O conteúdo e a ação já devem estar disponíveis durante a transição.
+
+## Componentes compartilhados
+
+| Situação | Regra | Implementação em public/app |
+| --- | --- | --- |
+| Botão, linha de ação ou resumo expansível | Ajustar a pressão ao tamanho da superfície em 110 ms. Soltar em 320 ms. Preservar o foco por teclado e o espaço do botão. | gestos.js · sink e release |
+| Ação redonda isolada | Reservar 44 px. Em fileiras densas, priorizar a altura e manter espaço entre ações. | studio.css · --tap-size |
+| Seleção em uma faixa | A borda da frente chega em 510 ms e a de trás em 550 ms. Ao inverter, continuar do ponto visível. Usar lilás na navegação e na Rotina. Preservar a cor do agente nas abas internas. | studio.css · --lead, --trail e --selection, continuity.js · glide |
+| Troca de semana | Manter os botões e o foco. Os números anteriores saem em 145 ms. Os novos começam aos 90 ms e chegam em 260 ms. | continuity.js · calendar |
+| Limite da rolagem | O conteúdo cede até 32 px. A resistência aumenta com a distância. Soltar devolve em 370 ms. Preservar digitação, gestos horizontais e edição de widgets. | viewport.js · edgeReturn |
+| Perfil, busca e avisos | Aproximação em 320 ms. Uma abertura por vez. | continuity.js · liftPanel |
+| Conversas e resumo | Revelar desde o toque até o canto mais distante em 420 ms. Recolher em 275 ms. O texto mantém seu tamanho. | continuity.js · ripple |
+| Formulário | Subir pela base conforme a distância, até 360 ms. Voltar em 225 ms. | continuity.js · formMotion |
+| Capa de um agente | Manter a capa fixa durante as trocas. O conteúdo aparece em 340 ms. | areas/core.js · select |
+
+## Ao criar uma tela
+
+- Usar botões nativos, nome acessível e seleção com aria-pressed quando aplicável. Manter ações indisponíveis sem reação de toque.
+- Reservar gestos de personagem para o toque ou a chegada a um estado. Evitar repetir uma apresentação a cada letra digitada.
+- Manter a rolagem nativa no meio da lista. Para um novo painel com rolagem própria, incluir seu seletor em panes e desligar o efeito nativo de borda nesse elemento.
+- Em mudanças de data, preservar a estrutura com Continuity.patch. Para novas abas, manter a barra e usar Continuity.glide. Evitar animar o mesmo painel simultaneamente em CSS e JavaScript.
+- Respeitar Reduzir animações do app e do sistema. Usar Motion.reduced() em JavaScript e a combinação de prefers-reduced-motion e body:not(.quiet) em CSS.
+
+## Como conferir
+
+Com o diretório public servido em localhost na porta 3010 e Playwright disponível, executar python design_test.py, python motion_test.py, python micro_test.py e python period_test.py. Para outra porta, definir UNYO_TEST_URL com o caminho /app/?exemplos=1.
+
+No iPhone, testar também a busca com teclado aberto, rolagem nas duas pontas e mudança de semana com toques seguidos. Confirmar que o cabeçalho e o rodapé permanecem no lugar e que o último dia escolhido corresponde aos dados exibidos.

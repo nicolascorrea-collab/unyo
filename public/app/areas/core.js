@@ -135,7 +135,9 @@ const Desk=(()=>{
   if(search&&(search.value||grid.querySelector('#ledgerFilter').value)){
    fragment.content.querySelector('#entries').replaceWith(grid.querySelector('#entries').cloneNode(true))
   }
+  const finishWeek=Continuity.calendar(grid,direction)
   Continuity.patchChildren(grid,fragment.content,direction)
+  finishWeek()
  }
  function teamPage(){
   const plan=Checkout.current(),badge=plan==='business'?' · Business':plan==='premium'?' · Premium':' · Demonstração'

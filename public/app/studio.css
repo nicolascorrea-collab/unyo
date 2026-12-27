@@ -506,12 +506,9 @@ body.dark{--edge:rgb(242 238 255 / 12%)}
  :is(.findFilters,.deck,.quickbar,.toolbox):is(.fadeStart,.fadeEnd){mask-image:none}
 }
 @media(prefers-reduced-motion:no-preference){
- body:not(.quiet) .weekday.current.movingDay{background:transparent;isolation:isolate}
- body:not(.quiet) .weekday.current.movingDay::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#7043cd;animation:weekGlide .53s cubic-bezier(.28,.26,.16,1)}
  body:not(.quiet) :is(.trendBars i,.dayTrack i,.track i,.tbar i,.columns i,.dial circle+circle){
   transition:height var(--slow) var(--ease),width var(--slow) var(--ease),stroke-dasharray var(--slow) var(--ease)
  }
- @keyframes weekGlide{from{translate:var(--week-from) 0}to{translate:0 0}}
 }
 .oldReading{position:absolute;pointer-events:none;overflow:hidden;text-align:left;z-index:1}
 .oldReading>span::before{content:attr(data-value)}
@@ -633,3 +630,57 @@ a.careCheck,.careCheck[data-act=medNow]{color:var(--sub)}
 /* Pergunta curta dentro do cartão da conversa */
 .careAsk{margin-top:12px;padding-top:10px;border-top:1px solid #19191e1a}#inside .careAsk p{margin:0 0 8px;font-size:15px;font-weight:600;color:inherit}
 .careAsk>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.careAsk .chip{min-height:42px;padding:8px 14px;border-radius:99px;background:#ffffffb8;color:#19191e;font-size:14px;font-weight:550}.careAsk .link{min-height:42px;padding:8px 10px;font-size:14px;color:inherit;opacity:.75}
+
+/* Unyo — uma linguagem de toque, seleção e retorno. */
+:root{
+ --release:245ms cubic-bezier(.22,.78,.24,1);
+ --lead:510ms cubic-bezier(.23,.38,.16,1);
+ --trail:550ms cubic-bezier(.32,.14,.16,1);
+ --tap-size:44px
+}
+body{--selection:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+header nav:not(.noTab)::before{background:var(--selection)}
+:is(.week .round,.dailyDate button,.period .round,#inside>.top .round){
+ min-width:var(--tap-size);min-height:var(--tap-size)
+}
+:is(button,summary,[role=button]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){
+ :is(.round,.chip,.soft,.prow,.dates button,.findAction,.period button):enabled:hover{background-color:var(--selection);color:var(--accent)}
+}
+html,body,dialog,dialog :is(.noticeScroll,#searchres,#brief,.history,.gallery,.studio){overscroll-behavior-y:none}
+.weekdays{
+ --space:6px;--step:calc((100% + var(--space)) / 7);
+ isolation:isolate;position:relative;gap:var(--space);grid-template-columns:repeat(7,minmax(0,1fr))
+}
+.weekdays::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;inset-block:0;
+ left:calc(var(--day-index) * var(--step));right:calc((6 - var(--day-index)) * var(--step));
+ border-radius:16px;background:var(--selection)
+}
+.weekdays .weekday.current{background:transparent}
+.weekdays .weekday.current,.weekdays .weekday.current b{color:var(--accent);font-weight:700}
+.weekdays .current.planned i{background:currentColor}
+.weekdays .weekday b,.dayStrip button b{font-variant-numeric:tabular-nums}
+.dayStrip button{position:relative}
+@media(max-width:365px){
+ .weekdays{--space:3px}
+ .weekdays::before{border-radius:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .weekdays::before{transition:left var(--trail),right var(--lead)}
+ body:not(.quiet) .weekdays.reverse::before{transition:left var(--lead),right var(--trail)}
+ body:not(.quiet) .weekday b{transition:color .2s}
+}
+@media(forced-colors:active){.weekdays .current{outline:2px solid Highlight}}
+.weekTrace{position:absolute;inset-inline:0;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
+.weekTrace::before{content:attr(data-value)}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) :is(.areaTile,.crewbtn,.toolbox button,.prefShortcuts button,.findAction,.thread):active .face{
+  rotate:-5deg;scale:1.055
+ }
+ body:not(.quiet) :is(.areaTile,.crewbtn,.toolbox button,.prefShortcuts button,.findAction,.thread) .face{
+  transition:rotate var(--release),scale var(--release)
+ }
+ body:not(.quiet) :is(.nempty,.noMatch) .face{animation:gentleHello .5s cubic-bezier(.2,.8,.24,1)}
+ @keyframes gentleHello{from{rotate:-7deg;scale:.93}65%{rotate:2deg;scale:1.025}to{rotate:0deg;scale:1}}
+}

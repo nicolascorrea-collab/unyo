@@ -47,6 +47,66 @@
  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
 })()
 
+// Uma única mola para páginas e painéis. O navegador continua dono do scroll.
+;(()=>{
+ const panes='#searchres,.noticeScroll,#brief,.history,.studio,.gallery'
+ const passive={passive:true}
+ const enabled=()=>!Motion.reduced()&&!document.hidden&&!document.body.matches('.gated,.introActive,.arranging')
+ let finger,spring
+ function clear(){
+  spring?.cancel()
+  spring=null
+  if(finger?.offset)finger.layer.style.removeProperty('translate')
+  finger=null
+ }
+ function release(){
+  const last=finger
+  clear()
+  if(!last?.offset||!enabled()||!last.layer.isConnected)return
+  const start=last.offset
+  spring=last.layer.animate([{translate:'0 '+start+'px'},{translate:'0 '+(-start*.045)+'px',offset:.74},{translate:'0 0'}],
+   {id:'edgeReturn',duration:370,easing:'cubic-bezier(.2,.68,.29,1)'})
+ }
+ document.addEventListener('touchstart',e=>{
+  clear()
+  if(e.touches.length!==1||!enabled()||e.target.closest('input,textarea,select,.deck,.quickbar,.hlist,[contenteditable]'))return
+  const pane=e.target.closest(panes)
+  if(dlg.open&&!e.target.closest('#inside'))return
+  if(!dlg.open&&!main.contains(e.target))return
+  const scroll=pane||(dlg.open?dlg:document.scrollingElement)
+  const layer=pane||(dlg.open?dlg.querySelector('#inside'):main)
+  if(!layer||(!pane&&dlg.open&&dlg.querySelector(panes)))return
+  const {clientX:x,clientY:y}=e.touches[0]
+  finger={x,y,last:y,pull:0,offset:0,scroll,layer,modal:dlg.open}
+ },passive)
+ document.addEventListener('touchmove',e=>{
+  if(!finger)return
+  if(e.touches.length!==1||!enabled()||dlg.open!==finger.modal||!finger.layer.isConnected)return clear()
+  const {clientX:x,clientY:y}=e.touches[0]
+  if(!finger.vertical){
+   if(Math.hypot(x-finger.x,y-finger.y)<6)return
+   if(Math.abs(x-finger.x)>Math.abs(y-finger.y))return clear()
+   finger.vertical=true
+  }
+  const {scroll,layer}=finger,step=y-finger.last
+  finger.last=y
+  const end=scroll.scrollHeight-scroll.clientHeight,top=scroll.scrollTop
+  if(top<=1&&(step>0||finger.pull>0))finger.pull=Math.max(0,finger.pull+step)
+  else if(top>=end-1)finger.pull=Math.min(0,finger.pull+step)
+  else finger.pull=0
+  if(!finger.pull&&!finger.offset)return
+  finger.offset=Math.sign(finger.pull)*32*(1-Math.exp(-Math.abs(finger.pull)/92))
+  layer.style.translate=finger.offset?'0 '+finger.offset+'px':''
+ },passive)
+ document.addEventListener('touchend',release,passive)
+ document.addEventListener('touchcancel',release,passive)
+ document.addEventListener('visibilitychange',clear)
+ const observer=new MutationObserver(clear)
+ observer.observe(main,{childList:true})
+ observer.observe(dlg,{attributes:true,attributeFilter:['open']})
+ observer.observe(dlg.querySelector('#inside'),{childList:true})
+})()
+
 // Ao deslizar, o título da tarefa fica legível e os detalhes cedem espaço à ação.
 document.addEventListener('scroll',event=>{
  const row=event.target
