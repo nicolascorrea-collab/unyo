@@ -333,7 +333,7 @@ body .gliding{background:transparent!important;box-shadow:none!important}
 .pgroup summary small{color:var(--sub);display:block;font-size:13px}
 .pgroup summary>.ic:first-child{color:var(--accent);width:23px;height:23px;flex:none}
 .pgroup summary>.ic:last-child{color:var(--sub);transition:rotate var(--slow)}
-.pgroup[open] summary>.ic:last-child{rotate:180deg}
+.pgroup[open]:not([data-closing]) summary>.ic:last-child{rotate:180deg}
 .profileSheet .pgroup>div{margin:0 0 10px;background:none;border-radius:0}
 .profileSheet .pgroup[open]{padding-bottom:1px}
 .profileSheet .prefShortcuts{border-bottom:1px solid var(--line);padding-bottom:6px}
@@ -398,7 +398,7 @@ main .stats.home.hlist>.metric[data-size="1x1"]{padding:23px 12px 20px}
 #inside .moreTask summary{padding:14px 0;gap:10px;margin:0;justify-content:space-between;font-size:16px}
 #inside .moreTask summary small{margin:3px 0 0;line-height:1.3}
 #inside .moreTask summary:after{content:"+";font-size:22px;width:34px;height:34px;display:grid;place-items:center;color:var(--entryInk,var(--accent));border-radius:50%;flex:none;transition:rotate var(--slow)}
-#inside .moreTask[open] summary:after{rotate:135deg}
+#inside .moreTask[open]:not([data-closing]) summary:after{rotate:135deg}
 #inside .moreTask[open] summary small{display:block}
 .dark #inside .moreTask summary:after{color:var(--entryTint,var(--accent))}
 #inside .moreTask summary+.two{margin-top:0}
@@ -549,7 +549,7 @@ a.careCheck,.careCheck[data-act=medNow]{color:var(--sub)}
 .foldy>summary{display:flex;align-items:center;gap:7px;list-style:none;min-height:44px;font-weight:550;cursor:pointer}
 .foldy>summary::-webkit-details-marker{display:none}
 .foldy>summary .ic{margin-left:auto;color:var(--sub);transition:transform var(--fast)}
-.foldy[open]>summary .ic{transform:rotate(90deg)}
+.foldy[open]:not([data-closing])>summary .ic{transform:rotate(90deg)}
 .foldy>summary small,.chipset legend small{color:var(--sub);font-weight:400;font-size:13px}
 #inside .foldy{margin:8px 0!important}
 .workPanel:has(>.foldy:only-child){padding-block:8px}
@@ -647,7 +647,7 @@ header nav:not(.noTab)::before{background:var(--selection)}
 @media(hover:hover) and (pointer:fine){
  :is(.round,.chip,.soft,.prow,.dates button,.findAction,.period button):enabled:hover{background-color:var(--selection);color:var(--accent)}
 }
-html,body,dialog,dialog :is(.noticeScroll,#searchres,#brief,.history,.gallery,.studio){overscroll-behavior-y:none}
+html,body,dialog:not(.inboxSheet),dialog :is(#searchres,#brief,.history,.gallery,.studio){overscroll-behavior-y:none}
 .weekdays{
  --space:6px;--step:calc((100% + var(--space)) / 7);
  isolation:isolate;position:relative;gap:var(--space);grid-template-columns:repeat(7,minmax(0,1fr))

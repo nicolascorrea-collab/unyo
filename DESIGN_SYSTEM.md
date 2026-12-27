@@ -10,11 +10,15 @@ O movimento responde ao gesto e ajuda a acompanhar a mudança. A pessoa pode toc
 | Ação redonda isolada | Reservar 44 px. Em fileiras densas, priorizar a altura e manter espaço entre ações. | studio.css · --tap-size |
 | Seleção em uma faixa | A borda da frente chega em 510 ms e a de trás em 550 ms. Ao inverter, continuar do ponto visível. Usar lilás na navegação e na Rotina. Preservar a cor do agente nas abas internas. | studio.css · --lead, --trail e --selection, continuity.js · glide |
 | Troca de semana | Manter os botões e o foco. Os números anteriores saem em 145 ms. Os novos começam aos 90 ms e chegam em 260 ms. | continuity.js · calendar |
-| Limite da rolagem | O conteúdo cede até 32 px. A resistência aumenta com a distância. Soltar devolve em 370 ms. Preservar digitação, gestos horizontais e edição de widgets. | viewport.js · edgeReturn |
+| Limite da rolagem | O conteúdo cede até 32 px. A resistência aumenta com a distância. Soltar devolve em 370 ms. Preservar digitação, gestos horizontais e edição de widgets. Notificações usa a resistência nativa do aparelho, sem mola adicional. | viewport.js · edgeReturn |
 | Perfil, busca e avisos | Aproximação em 320 ms. Uma abertura por vez. | continuity.js · liftPanel |
 | Conversas e resumo | Revelar desde o toque até o canto mais distante em 420 ms. Recolher em 275 ms. O texto mantém seu tamanho. | continuity.js · ripple |
 | Formulário | Subir pela base conforme a distância, até 360 ms. Voltar em 225 ms. | continuity.js · formMotion |
 | Capa de um agente | Manter a capa fixa durante as trocas. O conteúdo aparece em 340 ms. | areas/core.js · select |
+
+## Edição de widgets
+
+No Início, Family e Business, segurar o corpo por 480 ms abre a grade. Dentro dela, 290 ms levantam o cartão. Um deslize a partir de 8 px antes desse prazo mantém a rolagem. A alça permite mover imediatamente e o canto inferior altera o tamanho. Manter alternativas por botão e espaço para cancelar antes de restaurar.
 
 ## Ao criar uma tela
 
@@ -26,6 +30,6 @@ O movimento responde ao gesto e ajuda a acompanhar a mudança. A pessoa pode toc
 
 ## Como conferir
 
-Com o diretório public servido em localhost na porta 3010 e Playwright disponível, executar python design_test.py, python motion_test.py, python micro_test.py e python period_test.py. Para outra porta, definir UNYO_TEST_URL com o caminho /app/?exemplos=1.
+Com o diretório public servido em localhost na porta 3010 e Playwright disponível, executar python gestures_test.py, python design_test.py, python motion_test.py, python micro_test.py e python period_test.py. Para outra porta, definir UNYO_TEST_URL com o caminho /app/?exemplos=1.
 
 No iPhone, testar também a busca com teclado aberto, rolagem nas duas pontas e mudança de semana com toques seguidos. Confirmar que o cabeçalho e o rodapé permanecem no lugar e que o último dia escolhido corresponde aos dados exibidos.

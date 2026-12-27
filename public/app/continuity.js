@@ -364,12 +364,13 @@ const Continuity=(()=>{
   const opening=previous?!previous.opening:!panel.open
   const start=panel.getBoundingClientRect().height
   previous?.effect.cancel()
+  panel.toggleAttribute('data-closing',!opening)
   panel.open=opening
   const end=panel.getBoundingClientRect().height
   panel.open=true
   const effect=panel.animate([{height:start+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration:opening?390:285,easing:ease,id:'detailsFold'})
   active.set(panel,{effect,opening})
-  effect.onfinish=()=>{panel.open=opening;active.delete(panel)}
+  effect.onfinish=()=>{panel.open=opening;panel.removeAttribute('data-closing');active.delete(panel)}
   if(opening){
    const agent=dlg.querySelector('.entryIcon .face')
    agent?.animate([{rotate:'0deg'},{rotate:'-10deg',scale:'1.09'},{rotate:'0deg'}],{duration:470,easing:ease})

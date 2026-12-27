@@ -71,7 +71,7 @@
   clear()
   if(e.touches.length!==1||!enabled()||e.target.closest('input,textarea,select,.deck,.quickbar,.hlist,[contenteditable]'))return
   const pane=e.target.closest(panes)
-  if(dlg.open&&!e.target.closest('#inside'))return
+  if(dlg.open&&(!e.target.closest('#inside')||dlg.classList.contains('inboxSheet')))return
   if(!dlg.open&&!main.contains(e.target))return
   const scroll=pane||(dlg.open?dlg:document.scrollingElement)
   const layer=pane||(dlg.open?dlg.querySelector('#inside'):main)

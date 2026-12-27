@@ -31,6 +31,10 @@ with sync_playwright() as p:
         distance=el.evaluate("n=>parseFloat(n.style.translate.split(' ')[1])||0")
         touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         print(act,distance)
+        if act=='pending':
+            assert distance==0 and el.evaluate("n=>getComputedStyle(n).overscrollBehaviorY")=="contain"
+            ev('Continuity.dismiss()');t.wait_for_function('!dlg.open')
+            continue
         assert 0<distance<=32,act
         distances.append(distance)
         t.wait_for_timeout(420)

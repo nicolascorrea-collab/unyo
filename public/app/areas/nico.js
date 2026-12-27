@@ -75,7 +75,20 @@
   })
  })
  on('hideMoney',()=>{state.hideMoney=!state.hideMoney;save();render(false)
-  Motion.swapIcon(document.querySelector('[data-act=hideMoney]'))})
+  const button=main.querySelector('[data-act=hideMoney]')
+  if(!button)return
+  button.focus({preventScroll:true})
+  if(Motion.reduced())return
+  // Só a nova representação é animada. Nunca reter uma cópia visível do saldo.
+  const hidden=state.hideMoney
+  const fields=button.closest('.workPanel').querySelectorAll('.workBanner strong,.workScale b')
+  fields.forEach((el,i)=>el.animate([
+   {filter:'blur(6px)',opacity:.12,translate:'0 '+(hidden?-5:5)+'px'},
+   {filter:'blur(0px)',opacity:1,translate:'0 0'}
+  ],{id:'privacyChange',duration:340,delay:i*32,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'}))
+  button.querySelector('svg')?.animate([{scale:'1 1'},{scale:'1 .14',offset:.34},{scale:'1 1'}],
+   {id:'eyeBlink',duration:325,easing:'ease-in-out'})
+ })
  function alerts(f){
   const notes=[]
   f.limits.forEach((n,i)=>{if(n&&f.spent[i]>=n*.8)notes.push(categories[i]+' · '+Math.round(f.spent[i]*100/n)+'% do limite utilizado')})

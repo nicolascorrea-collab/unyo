@@ -77,7 +77,7 @@ fieldset legend{padding-inline:0}
 /* Início: todos os assistentes em uma fileira, para arrastar e escolher */
 .toolbox{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin-inline:0;padding-block:3px}.toolbox::-webkit-scrollbar{display:none}
 .toolbox button{flex:1 0 auto;min-width:118px;scroll-snap-align:start}
-@media(max-width:500px){.toolbox{gap:9px}.toolbox button{flex:0 0 23.6%;min-width:88px;min-height:74px;padding:9px 4px}}
+@media(max-width:500px){.toolbox{gap:9px}.toolbox button{flex:0 0 max-content;min-width:max(88px,23.6%);min-height:74px;padding:9px 13px}}
 .thread .between b i{font-style:normal;font-weight:450;font-size:14px;color:var(--sub);margin-left:7px;letter-spacing:-.02em}
 
 /* Medidas únicas de espaço no celular. Lateral da página 16, entre cartões 16, dentro do cartão 20 (16 nos pequenos),
@@ -108,9 +108,9 @@ fieldset legend{padding-inline:0}
  .goals>.fine{margin-top:0}
  dialog:is(.formSheet,.areaSheet,.daySheet,.confirmSheet):not(.chat,.inboxSheet,.finder,.authSheet) #inside{padding-inline:var(--card)}
 }
-.workPanel>details:not([class])>summary{list-style:none;display:flex;align-items:center;min-height:44px;font-weight:540}.workPanel>details:not([class])>summary::-webkit-details-marker{display:none}
-.workPanel>details:not([class])>summary::after{content:"";width:8px;height:8px;margin:0 5px 0 auto;border:solid var(--sub);border-width:0 1.8px 1.8px 0;rotate:-45deg;transition:rotate var(--slow) var(--ease)}
-.workPanel>details:not([class])[open]>summary::after{rotate:45deg}
+details:not([class])>summary:not(:has(.ic)){list-style:none;display:flex;align-items:center;min-height:44px;font-weight:540}details:not([class])>summary:not(:has(.ic))::-webkit-details-marker{display:none}
+details:not([class])>summary:not(:has(.ic))::after{content:"";width:8px;height:8px;margin:0 5px 0 auto;border:solid var(--sub);border-width:0 1.8px 1.8px 0;rotate:-45deg;transition:rotate var(--slow) var(--ease)}
+details:not([class])[open]:not([data-closing])>summary:not(:has(.ic))::after{rotate:45deg}
 .workPanel>details:not([class]):last-child{margin-bottom:-8px}
 /* Hábito que depende de um número */
 #inside .habitNow p{margin:0 0 12px;font-size:15px;color:var(--sub)}.habitNow b{color:var(--ink)}
@@ -134,3 +134,23 @@ fieldset legend{padding-inline:0}
 /* A janela já tem título: a vitrine dentro dela não repete */
 dialog .showcase h1{display:none}
 .passwordField>button{translate:0 6px}.dailyExtra .chip{background:#ffffffb8;margin-top:2px}.dark .dailyExtra .chip{background:#ffffff1c}
+
+/* O gesto de reposição tem uma linha própria no editor das três grades. */
+.layoutDock .inspector{padding:12px clamp(14px,4vw,22px) calc(16px + env(safe-area-inset-bottom))}
+.layoutDock .layoutHead{min-height:44px;gap:10px;margin-bottom:10px}
+.layoutDock .moveTools{gap:4px}
+.layoutDock .moveTools button{width:36px;height:40px;border-radius:18px}
+.layoutDock .moveTools .link,.layoutDock .resetReady button{width:auto;max-width:none;padding:0 13px;background:var(--pale);font-size:14px;white-space:nowrap}
+.layoutDock .resetReady strong,.layoutDock .resetReady :is([data-act=home-up],[data-act=home-down]){display:none}
+.layoutDock .resetReady .moveTools,.layoutDock .inspector.resetReady{display:flex;gap:10px;width:100%}
+.layoutDock .resetReady button{min-height:44px;flex:1;border-radius:24px}
+.layoutDock .resetReady [data-act=home-reset]{background:var(--ink);color:var(--surface);flex:1.5}
+.hlist .miniWidget .pickWidget{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .miniWidget.lifted{transition:scale .22s var(--ease),box-shadow .22s}
+ body:not(.quiet) details>summary:after,body:not(.quiet) details>summary .ic:last-child{
+  transition:rotate .34s cubic-bezier(.22,.8,.22,1.12),transform .34s cubic-bezier(.22,.8,.22,1.12)
+ }
+ body:not(.quiet) .tmood{transition:opacity .24s,transform .32s var(--ease)}
+}
+body.quiet details>summary:after,body.quiet details>summary .ic:last-child{transition:none}

@@ -44,12 +44,43 @@ const Home=(()=>{
   return '<div class="quickbar" role="toolbar" aria-label="Atalhos">'+items.map(([a,v,ic,l,c])=>btn(a,v,'<span class="qi" style="--c:'+c+'">'+icon(ic,20)+'</span>'+l,'qbtn')).join('')+'</div>'
  }
  // Humor: escolhe a carinha e confirma (ou cancela).
- const redrawMood=()=>{const el=document.querySelector('.t-mood');if(el)el.outerHTML=widget('mood',card('mood'))}
+ function redrawMood(){
+  const el=main.querySelector('.t-mood')
+  if(!el)return
+  const template=document.createElement('template')
+  template.innerHTML=widget('mood',card('mood'))
+  Continuity.patch(el,template.content.firstElementChild,1)
+ }
+ function moodMotion(previous,hadActions){
+  const tile=main.querySelector('.t-mood')
+  if(!tile||Motion.reduced())return
+  const face=tile.querySelector('.tmood.on svg')
+  const actions=tile.querySelector('.tconfirm')
+  const options={duration:340,easing:'cubic-bezier(.2,.8,.2,1)'}
+  const delta=previous-tile.offsetHeight
+  if(delta){
+   if(delta<0)tile.animate([{clipPath:'inset(0 0 '+(-delta)+'px round 22px)'},{clipPath:'inset(0 0 0px round 22px)'}],{...options,id:'moodReveal'})
+   const row=tile.getBoundingClientRect().bottom
+   for(const el of [...tile.parentElement.children,...main.children]){
+    if(el.getBoundingClientRect().top>=row-1)el.animate([{translate:'0 '+delta+'px'},{translate:'0 0'}],{...options,id:'moodSpace'})
+   }
+  }
+  if(actions&&!hadActions)Continuity.enter(actions,0,8,'moodActions')
+  Continuity.enter(tile.querySelector('.tmain strong'),0,4,'moodLabel')
+  if(face){
+   face.getAnimations().filter(a=>a.id==='moodPick').forEach(a=>a.cancel())
+   face.animate([{scale:'.92 .86'},{scale:'1.08',translate:'0 -4px',rotate:'-6deg',offset:.46},
+    {scale:'1',translate:'0 0',rotate:'0deg'}],{id:'moodPick',duration:420,easing:'ease-in-out'})
+  }
+ }
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="quickMood"],[data-act="moodOk"],[data-act="moodCancel"]');if(!b)return
   if(date>day())return warn('Escolha hoje ou um dia anterior.')
+  const tile=b.closest('.t-mood'),height=tile?.offsetHeight,hadActions=!!tile?.querySelector('.tconfirm')
   if(b.dataset.act==='quickMood'){moodDay=date;pendingMood=+b.dataset.v;redrawMood()}
   else if(b.dataset.act==='moodOk'&&pendingMood!=null)setMood(pendingMood)
-  else{pendingMood=null;redrawMood()}})
+  else{pendingMood=null;redrawMood()}
+  if(tile)moodMotion(height,hadActions)
+ })
  function card(k){
   if(moodDay!==date)pendingMood=null
   const e=entry(),h={...(state.profile?.health||{}),goal:state.profile?.health?.goal||2000}
@@ -80,7 +111,7 @@ const Home=(()=>{
   if(k==='mood'){
    const moods=['Muito mal','Mal','Ok','Bem','Ótimo']
    const pick=pendingMood??e.mood
-   return tile(k,'#036853','Humor','heart',pendingMood!=null?moods[pendingMood]+'?':e.mood!=null?moods[e.mood]:'—',pendingMood!=null?'Confirme para salvar':e.mood!=null?(date===day()?'Hoje':fmt(date,{dateStyle:'short'})):'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(pick===i?' on':''),moods[i])).join('')+'</div>'+
+   return tile(k,'#036853','Humor','heart',pendingMood!=null?moods[pendingMood]+'?':e.mood!=null?moods[e.mood]:'—',pendingMood!=null?'Confirme para salvar':e.mood!=null?(date===day()?'Hoje':fmt(date,{dateStyle:'short'})):'Como foi seu dia?','<div class="tmoods">'+[0,1,2,3,4].map(i=>btn('quickMood',i,moodFace(i),'tmood'+(pick===i?' on':''),moods[i]).replace('<button ','<button aria-pressed="'+(pick===i)+'" ')).join('')+'</div>'+
     (pendingMood!=null?'<div class="tconfirm">'+btn('moodOk',0,'Confirmar','tbtn primary')+btn('moodCancel',0,'Cancelar','tbtn')+'</div>':''))
   }
   if(k==='weight'){
@@ -217,6 +248,7 @@ const Home=(()=>{
   const keys=visible(),previous=dock.querySelector('.formats')?.style.getPropertyValue('--choice')
   for(const el of grid.children)el.classList.toggle('chosen',el.dataset.key===chosen)
   const i=keys.indexOf(chosen)
+  dock.querySelector('.inspector').classList.remove('resetReady')
   dock.querySelector('.inspector').innerHTML=(i<0?'':'<div class="layoutHead"><strong>'+library[chosen].title+'</strong><div class="moveTools">'+
     btn('home-up',chosen,icon('collapse',18),'','Mover para cima').replace('<button ',i?'<button ':'<button disabled ')+
     btn('home-down',chosen,icon('down',18),'','Mover para baixo').replace('<button ',i<keys.length-1?'<button ':'<button disabled ')+
@@ -298,8 +330,15 @@ const Home=(()=>{
    case 'home-reset':
     if(b.dataset.held){delete b.dataset.held;return}
     if(!b.dataset.armed){
-     b.dataset.armed='1';b.textContent='Confirmar padrão?'
-     setTimeout(()=>{delete b.dataset.armed;b.textContent='Restaurar'},3500)
+     b.dataset.armed='1'
+     const row=b.closest('.layoutHead')||b.parentElement
+     const cancel=document.createElement('button')
+     cancel.type='button';cancel.className='resetCancel';cancel.textContent='Cancelar'
+     cancel.onclick=()=>inspect()
+     b.before(cancel);b.textContent='Restaurar padrão'
+     row.classList.add('resetReady')
+     Continuity.enter(row,0,5,'resetPrompt')
+     setTimeout(()=>{if(b.isConnected&&b.dataset.armed)inspect()},6000)
      return
     }
     resetLayout();return
@@ -329,6 +368,53 @@ const Home=(()=>{
   b.addEventListener('lostpointercapture',stop)
  })
  // Um toque comum continua abrindo o cartão. Uma rolagem cancela a espera.
+ // O alvo do toque original pode sair do DOM ao abrir o editor.
+ // Acompanhar esse alvo até o fim permite continuar arrastando com o mesmo dedo.
+ function beginEdit(card){
+  const kind=card.closest('.gwgrid')?.dataset.kind,key=card.dataset.widget
+  if(!dock){
+   if(kind)(kind==='family'?Family:Team).group.api.arrange(key)
+   else customize(key)
+  }
+  return dock&&[...grid.children].find(c=>c.dataset.key===key)
+ }
+ document.addEventListener('touchstart',e=>{
+  const target=e.target,card=target.closest('.stats.home [data-widget],.gwgrid [data-widget]')
+  if(!card||e.touches.length!==1||dlg.open||drag||target.closest('.corner,.grip,.takeOff'))return
+  if(dock&&!target.closest('.pickWidget'))return
+  const start=e.touches[0]
+  let gesture
+  const timer=setTimeout(()=>{
+   if(!card.isConnected||drag||dlg.open)return end()
+   const item=beginEdit(card)
+   if(!item)return end()
+   gesture=lift(item,start,true)
+   suppressUntil=performance.now()+600
+  },dock?290:480)
+  function move(ev){
+   if(ev.touches.length!==1)return end()
+   const point=ev.touches[0]
+   if(!gesture){
+    if(Math.hypot(point.clientX-start.clientX,point.clientY-start.clientY)>8)end()
+    return
+   }
+   if(ev.cancelable)ev.preventDefault()
+   gesture.track({clientX:point.clientX,clientY:point.clientY,timeStamp:ev.timeStamp})
+  }
+  function end(ev){
+   clearTimeout(timer)
+   target.removeEventListener('touchmove',move)
+   target.removeEventListener('touchend',end)
+   target.removeEventListener('touchcancel',end)
+   if(gesture){
+    if(ev?.cancelable)ev.preventDefault()
+    gesture.stop({type:ev?.type==='touchend'?'pointerup':'pointercancel'})
+   }
+  }
+  target.addEventListener('touchmove',move,{passive:false})
+  target.addEventListener('touchend',end,{passive:false})
+  target.addEventListener('touchcancel',end)
+ },{capture:true,passive:true})
  let press,suppressUntil=0
  function cancelPress(){clearTimeout(press?.timer);press=null}
  document.addEventListener('pointerdown',e=>{
@@ -336,7 +422,7 @@ const Home=(()=>{
   if(!e.isPrimary||e.button!==0||dlg.open)return
   suppressUntil=0
   const card=e.target.closest('.stats.home [data-widget],.gwgrid [data-widget]')
-  if(!card)return
+  if(!card||e.pointerType==='touch'&&!e.target.closest('.grip,.corner'))return
   if(dock){
    if(e.target.closest('.corner'))resizeWidget(card,e)
    else if(e.target.closest('.grip,.pickWidget'))lift(card,e)
@@ -345,9 +431,8 @@ const Home=(()=>{
   press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
    if(!card.isConnected)return
    suppressUntil=performance.now()+600
-   const kind=card.closest('.gwgrid')?.dataset.kind
-   if(kind)(kind==='family'?Family:Team).group.api.arrange(card.dataset.widget)
-   else customize(card.dataset.widget)
+   const item=beginEdit(card)
+   if(item)lift(item,e,false,true)
    cancelPress()
   },480)}
  })
@@ -409,20 +494,20 @@ const Home=(()=>{
   handle.addEventListener('pointermove',move)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop)
  }
- function lift(el,e){
+ function lift(el,e,touch=false,held=false){
   if(drag)return
-  const handle=e.target.closest('button'),k=el.dataset.key
+  const handle=touch||held?grid:e.target.closest('button'),k=el.dataset.key
   const start=el.getBoundingClientRect(),saved=draft.order.slice()
-  handle.setPointerCapture(e.pointerId)
+  if(!touch)handle.setPointerCapture(e.pointerId)
   drag=el
-  let x=e.clientX,y=e.clientY,frame,active=false,stamp=e.timeStamp,tilt=0,lastX=x,lastY=y,lastSwap=-Infinity
+  let x=e.clientX,y=e.clientY,frame,active=false,stamp=e.timeStamp||performance.now(),tilt=0,lastX=x,lastY=y,lastSwap=-Infinity
   function tick(){
    if(!el.isConnected||!dock)return stop()
    const speed=Math.max(-10,Math.min(10,y<90?(y-90)/7:y>innerHeight-135?(y-innerHeight+135)/7:0))
-   if(speed)scrollBy({top:speed,behavior:'instant'})
+   if(speed&&moved)scrollBy({top:speed,behavior:'instant'})
    const base=grid.getBoundingClientRect()
    if(!Motion.reduced()){el.style.setProperty('--tilt',tilt+'deg');tilt*=.92}
-   if(performance.now()-lastSwap>125&&(speed||Math.hypot(x-lastX,y-lastY)>12)){
+   if(moved&&performance.now()-lastSwap>125&&(speed||Math.hypot(x-lastX,y-lastY)>12)){
     const target=[...grid.children].find(c=>{
      if(c===el)return false
      const left=base.left+c.offsetLeft,top=base.top+c.offsetTop
@@ -440,14 +525,19 @@ const Home=(()=>{
    el.style.translate=(start.x+x-e.clientX-base.left-el.offsetLeft)+'px '+(start.y+y-e.clientY-base.top-el.offsetTop)+'px'
    frame=requestAnimationFrame(tick)
   }
+  let moved=false,stopped=false
+  function engage(){
+   active=true;chosen=k;inspect();el.classList.add('lifted');tick()
+  }
   function track(ev){
    tilt=Math.max(-6,Math.min(6,(ev.clientX-x)*5/Math.max(5,ev.timeStamp-stamp)))
    stamp=ev.timeStamp;x=ev.clientX;y=ev.clientY
-   if(!active&&Math.hypot(x-e.clientX,y-e.clientY)>6){
-    active=true;chosen=k;inspect();el.classList.add('lifted');tick()
-   }
+   if(Math.hypot(x-e.clientX,y-e.clientY)>6)moved=true
+   if(!active&&moved)engage()
   }
   function stop(ev){
+   if(stopped)return
+   stopped=true
    cancelAnimationFrame(frame)
    handle.removeEventListener('pointermove',track)
    for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.removeEventListener(type,stop)
@@ -462,6 +552,8 @@ const Home=(()=>{
    for(const c of nodes)c.style.order=''
    grid.append(...nodes);inspect();settle(old)
   }
+  if(touch||held)engage()
+  if(touch)return {track,stop}
   handle.addEventListener('pointermove',track)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop)
  }

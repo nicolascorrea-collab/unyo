@@ -3,6 +3,7 @@
 Rodar com public/ em localhost:3010:  python groups_test.py
 """
 import json, os, uuid
+from widget_gestures import drag_body
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
@@ -129,11 +130,14 @@ with sync_playwright() as p:
     print('assinatura de teste fora do extrato OK', flush=True)
 
     def check_dashboard(kind, api):
+        t.wait_for_timeout(520)
+        if t.locator('[data-act=onb-skip]').is_visible():close()
         ev(api+".open('home')")
         before = ev('JSON.stringify('+api+'.P())')
         key = t.locator('.gw').first.get_attribute('data-widget')
         click('[data-act=grp-arrange]')
         assert ev("!dlg.open && document.body.classList.contains('arranging')")
+        drag_body(t,'.hlist .miniWidget')
         click('[data-act=home-size][data-v="2x2"]')
         click('[data-act=home-save]')
         assert ev("state.dashboards."+kind+".sizes."+key) == '2x2'

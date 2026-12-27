@@ -131,7 +131,7 @@
 .pieList summary{display:flex;align-items:center;justify-content:center;gap:5px;list-style:none;padding:13px 0 3px;color:var(--sub);font-size:14px;font-weight:500;cursor:pointer}
 .pieList summary::-webkit-details-marker{display:none}
 .pieList summary .ic{transform:rotate(90deg);transition:transform var(--fast)}
-.pieList details[open] summary .ic{transform:rotate(-90deg)}
+.pieList details[open]:not([data-closing]) summary .ic{transform:rotate(-90deg)}
 @keyframes chartIn{from{opacity:0;transform:rotate(-45deg) scale(.78)}}
 .timelineRow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
 .timelineRow .workRow{border:0}
