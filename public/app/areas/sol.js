@@ -20,37 +20,113 @@
   if(tab===0)body+=line('Orçamento total de '+money(p.limit)+' · '+p.people+(p.people===1?' pessoa':' pessoas'))+buttons(link('addStop',i,'Adicionar parada'),link('section',1,'Ver roteiro','soft'))
   if(tab===1)body+=buttons(link('addStop',i,'Nova parada'),link('section',2,'Ver divisão','soft'))+
     (a.map(x=>'<div class="pathStop">'+row('editT',state.tasks.indexOf(x),x.name,[x.time,short(x.date),money(x.cost)].filter(Boolean).join(' · '),icon(x.done?'circle':'edit',17))+(x.place?'<a class="mapLink" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.place)+'" target="_blank" rel="noopener noreferrer">'+esc(x.place)+' · Abrir no Maps</a>':'')+'</div>').join('')||line('Adicione a primeira parada para montar o roteiro na rotina.'))
+  if(tab===1&&a.length){
+   const invite=[p.name,...a.map(x=>[short(x.date),x.time,x.name,x.place].filter(Boolean).join(' · '))].join('\n')
+   body+='<a class="mapLink" href="https://wa.me/?text='+encodeURIComponent(invite)+'" target="_blank" rel="noopener noreferrer">Convidar pelo WhatsApp ↗</a>'
+  }
   return panel(esc(p.name),body,link('trip',i,'Editar','soft'))
  }
+ // Sugestões locais. Os valores são tetos de planejamento, nunca cotações.
  const ideas=[
-  ['Fim de tarde ao ar livre','Caminhada no parque','Ver o pôr do sol','16:00','17:30'],
-  ['Um dia de cultura','Exposição ou museu','Café e leitura','10:00','11:30'],
-  ['Pausa em casa','Preparar um lanche','Sessão de cinema','18:00','19:00']
+  ['Natureza','Safari de bolso','Caminhe e fotografe três cores','Escolha sua foto favorita',30,0,'parques'],
+  ['Música','Um disco inteiro','Escolha um álbum que nunca ouviu','Monte uma playlist com as favoritas',60,0],
+  ['Comer fora','Café sem pressa','Explore uma rua diferente','Pare numa cafeteria',60,2500,'cafeterias'],
+  ['Filmes e séries','Cinema no sofá','Prepare a sala e escolha um filme','Dê o play',120,0],
+  ['Leitura','Entre estantes','Descubra uma biblioteca','Leia o primeiro capítulo',60,0,'bibliotecas públicas'],
+  ['Jogos','Campeonato em casa','Escolha um jogo de cartas','Jogue uma melhor de três',60,0],
+  ['Esporte','Uma volta diferente','Faça uma caminhada leve','Pare para descansar e beber água',30,0,'praças'],
+  ['Viagens','Turista na sua cidade','Explore o centro histórico','Faça uma pausa para um lanche',120,3000,'centro histórico'],
+  ['Leitura','Pausa de leitura','Separe um conto','Leia longe das telas',30,0],
+  ['Música','Palco aberto','Explore um centro cultural','Veja uma apresentação gratuita',120,0,'centros culturais'],
+  ['Comer fora','Um sabor novo','Visite a feira do bairro','Prove uma fruta da estação',30,1500,'feiras livres'],
+  ['Natureza','Piquenique no parque','Monte o piquenique','Explore uma trilha curta',120,2000,'parques']
  ]
+ let minutes=0,free=false,position=0
+ const favorites=()=>state.solFavorites||[]
+ function available(){
+  const pref=state.profile?.leisure||{}
+  const spent=state.money.filter(x=>x.category==='Lazer'&&x.amount<0&&x.date?.slice(0,7)===day().slice(0,7)&&x.date<=day()).reduce((sum,x)=>sum-x.amount,0)
+  const left=pref.budget==null||state.hideMoney?null:Math.max(0,Math.round(pref.budget*100)-spent)
+  const options=ideas.map(([tag,title,,,duration,cost],id)=>({id,tag,title,duration,cost,liked:pref.likes?.includes(tag)}))
+   .filter(x=>(!minutes||x.duration<=minutes)&&(!free||!x.cost)&&(left==null||x.cost<=left))
+   .sort((a,b)=>Number(!!b.liked)-Number(!!a.liked))
+  return {options,left}
+ }
+ function slot(duration){
+  for(let n=0;n<7;n++){
+   const date=shift(day(),n),time=Desk.modules[2].suggest(date,duration)
+   if(time)return {date,time}
+  }
+  return {date:shift(day(),1),time:''}
+ }
+ const maps=q=>'<a class="mapLink" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q)+'">Buscar '+esc(q)+' no Maps ↗</a>'
+ function discover(){
+  const {options,left}=available(),pick=options[position%options.length]
+  const {id,title,tag,duration,cost,liked}=pick
+  const when=slot(duration),saved=favorites().includes(id)
+  const chips=[0,30,60,120].map((v,i)=>'<button type="button" data-act="solTime" data-v="'+v+'" aria-pressed="'+(v===minutes)+'">'+['Tudo','30 min','1 h','2 h'][i]+'</button>').join('')
+  return '<div class="workTitle"><h2>O que cabe no seu dia?</h2></div><div class="solFilters">'+chips+'<button type="button" data-act="solFree" aria-pressed="'+free+'">Grátis</button></div>'+
+   '<div class="solTicket"><small>'+esc(tag)+(liked?' · Do seu jeito':'')+'</small>'+btn('solStar',id,icon('heart',20),'solHeart'+(saved?' kept':''),saved?'Remover dos salvos':'Salvar ideia')+
+   '<h3>'+esc(title)+'</h3><b>'+duration+' min · '+(cost?'Até '+money(cost)+' por pessoa':'Sem gasto previsto')+'</b>'+
+   '<p>'+esc(ideas[id][2])+'</p></div>'+
+   line(when.time?'Lume encontrou espaço '+(when.date===day()?'hoje':'em '+short(when.date))+' às '+when.time+'.':'Escolha um horário ao planejar.')+
+   (left!=null?line('Nico · '+money(left)+' livres da meta mensal de lazer, pelo extrato.'):'')+
+   buttons(link('tripIdea',id,'Planejar'),link('solNext','','Outra ideia','soft'))
+ }
+ function redraw(){
+  const el=document.getElementById('solDiscover')
+  if(!el)return
+  el.innerHTML=discover()
+  if(!Motion.reduced())el.querySelector('.solTicket').animate([{opacity:.65,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:280,easing:'ease-out'})
+ }
+ on('solNext',()=>{position++;redraw()})
+ on('solTime',v=>{minutes=+v;position=0;redraw()})
+ on('solFree',()=>{free=!free;position=0;redraw()})
+ on('solStar',v=>{
+  const old=favorites(),id=+v
+  state.solFavorites=old.includes(id)?old.filter(n=>n!==id):[id,...old]
+  if(!save()){state.solFavorites=old;return}
+  redraw()
+  document.getElementById('solSaved').innerHTML=savedList()
+ })
+ function savedList(){
+  return favorites().filter(i=>ideas[i]).map(i=>row('tripIdea',i,ideas[i][1],ideas[i][0]+' · '+ideas[i][4]+' min',icon('right',18))).join('')||line('Toque no coração para guardar uma ideia aqui.')
+ }
  function page(tab){
-  const prefs=state.profile?.leisure||{}
-  const intro=tab===0?panel('Planejar passeio',line([prefs.likes?.join(' · '),prefs.budget?'Orçamento mensal '+money(prefs.budget*100):''].filter(Boolean).join(' · '))+buttons(link('splitQuick','','Dividir conta','soft'),link('trip',-1,'Novo roteiro'),link('quickOuting','','Simular passeio','soft'))):
-   tab===1?panel('Itinerário',line('Cada parada aparece na agenda. Toque no nome para editar os horários.')+buttons(link('trip',-1,'Novo roteiro'))):
-   panel('Divisão de gastos',line('Os custos das paradas são divididos pelas pessoas do passeio. Simule um orçamento sem salvar ou crie um roteiro.')+buttons(link('quickOuting','','Simular'),link('trip',-1,'Novo roteiro','soft')))
-  const ideasPanel=panel('Ideias para começar',ideas.map(([title,a,b],i)=>row('tripIdea',i,title,a+' · '+b)).join(''))
   const routes=plans().map((p,i)=>({p,i})).filter(({p})=>!p.standalone).sort((a,b)=>Number(a.p.date<day())-Number(b.p.date<day())||a.p.date.localeCompare(b.p.date))
-  const cards=routes.map(({p,i})=>planCard(p,i,tab))
-  const next=tab===0&&routes[0]?.p.date>=day()?cards.shift():''
-  return next+intro+cards.join('')+(tab===0||!routes.length?ideasPanel:'')
+  if(tab===1)return panel('Meus roteiros',line('As paradas entram na sua rotina.')+buttons(link('trip',-1,'Novo roteiro')))+routes.map(({p,i})=>planCard(p,i,tab)).join('')
+  const next=routes.find(x=>x.p.date>=day())
+  return '<section class="workPanel" id="solDiscover">'+discover()+'</section>'+
+   panel('Já tem planos?',buttons(link('trip',-1,'Novo roteiro'),link('splitQuick','','Dividir conta','soft'))+link('quickOuting','','Simular orçamento','link')+
+    '<h3>Ideias salvas</h3><div id="solSaved">'+savedList()+'</div>')+
+   (next?planCard(next.p,next.i,0):'')
  }
  on('tripIdea',i=>{
-  const [name,first,second,start,end]=ideas[i]
-  form(name,Desk.dateField('Data',shift(day(),1))+line(start+' · '+first)+line(end+' · '+second)+
-   line('Cria duas atividades na sua rotina, sem reservas ou pagamentos. Confira o funcionamento dos locais.'),'Criar roteiro',d=>{
-   if([start,end].some(time=>Desk.modules[2].busy(d.date,time)))return note('Horário ocupado. Escolha outro dia.')
-   const id=crypto.randomUUID()
-   change(()=>{
-    ;(state.outings??=[]).push({id,name,date:d.date,people:1,limit:0})
-    for(const [title,time] of [[first,start],[second,end]])state.tasks.push({name:title,date:d.date,time,agent:5,trip:id,cost:0,done:false})
-   },'Atividades na agenda')
-   Desk.select(1)
-  })
+  const [tag,name,first,second,duration,cost,search]=ideas[i],when=slot(duration)
+  const firstMinutes=duration===120?30:duration/2
+  form(esc(name),line(first+' · '+second)+(search?maps(search):'')+
+   Desk.dateField('Dia',when.date)+field('Início','time',when.time,'time','required')+
+   field('Pessoas','people',1,'number','required min="1" max="100"')+
+   field('Onde? (opcional)','place','','text','maxlength="100"')+
+   moneyField('Previsão por pessoa', 'amount',cost)+check('budget','Prever minha parte em Finanças')+
+   line(duration+' minutos na rotina. Valor sugerido, sem reserva ou pagamento. Confira preços e horários.'),'Criar roteiro',d=>{
+   const start=+d.time.slice(0,2)*60+ +d.time.slice(3),mid=start+firstMinutes,price=amountOf(d.amount)
+   if(d.date<day()||d.date===day()&&d.time<new Date().toTimeString().slice(0,5))return warn('Escolha um horário futuro.')
+   if(start+duration>1440||Desk.modules[2].busy(d.date,d.time,duration))return warn('Esse passeio não cabe nesse horário. Tente outro.')
+   if(!price&&!/^0([,.]00?)?$/.test(d.amount.trim()))return warn('Confira o valor por pessoa.')
+   const id=crypto.randomUUID(),limit=price*Number(d.people)
+   const task={date:d.date,place:d.place,agent:5,trip:id,done:false}
+   const last={...task,name:second,time:pad(Math.floor(mid/60))+':'+pad(mid%60),duration:duration-firstMinutes,cost:limit}
+   if(change(()=>{
+    ;(state.outings??=[]).push({id,name,date:d.date,people:+d.people,limit})
+    state.tasks.push({...task,name:first,time:d.time,duration:firstMinutes,cost:0},last)
+    if(d.budget&&price)Desk.attachBill(last,price,'Lazer')
+   },'Roteiro na agenda'))Desk.select(1)
+  },favorites().includes(+i)?link('solUnsave',i,'Remover dos salvos','link'):'')
+  const formEl=dlg.querySelector('form')
+  formEl.elements.date.onchange=()=>{formEl.elements.time.value=Desk.modules[2].suggest(formEl.elements.date.value,duration)}
  })
+ on('solUnsave',i=>{dlg.close();if(favorites().includes(+i))Desk.run('solStar',i)})
  on('quickOuting',outing)
  on('trip',v=>{
   const current=plans()[v]
@@ -84,8 +160,16 @@
    },'Parada adicionada à rotina')
   })
  })
- Desk.register(5,{tabs:['Passeios','Roteiro'],page,summary,plans,totals,
-  query:q=>/quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Bora planejar! Comece pelas paradas do roteiro: o Lume confere os horários e o Nico calcula quanto fica para cada um.'):null})
+ Desk.register(5,{tabs:['Passeios','Roteiro'],page,summary,plans,totals,available,slot,
+  query:q=>{
+   if(/o que fazer|ideia de passeio|tempo livre|sugira um passeio|quero sair/.test(q)){
+    const m=q.match(/(\d+)\s*(min|h)/),limit=m?+m[1]*(m[2]==='h'?60:1):Infinity
+    const pick=available().options.find(x=>x.duration<=limit&&(!/gratis|sem gastar/.test(q)||!x.cost))
+    if(!pick)return response(5,'Que tal uma pausa para ouvir uma música? Meus roteiros começam em 30 minutos.')
+    const when=slot(pick.duration)
+    return response(5,pick.title+' · '+pick.duration+' min. '+ideas[pick.id][2]+'. '+(when.time?'O Lume encontrou espaço em '+short(when.date)+' às '+when.time+'. ':'')+'Abra Lazer para planejar.')
+   }
+   return /quero viajar|planejar (um )?passeio|roteiro|dividir gastos/.test(q)?response(5,'Bora planejar! Comece pelas paradas do roteiro: o Lume confere os horários e o Nico calcula quanto fica para cada um.'):null}})
 })()
 
 // The settlement uses actual expenses and transfers, independent from planned stops.
@@ -102,7 +186,10 @@
    if(x.to!=null){balances[x.to]-=x.amount;continue}
    paid[x.from]+=x.amount
    total+=x.amount
-   Desk.modules[1].shares(x.amount,p.people).forEach((n,i)=>{balances[i]-=n;share[i]+=n})
+   const participants=x.participants?.length?x.participants:Array.from({length:p.people},(_,i)=>i)
+   Desk.modules[1].shares(x.amount,participants.length).forEach((n,j)=>{
+    const i=participants[j];balances[i]-=n;share[i]+=n
+   })
   }
   const rest=balances.slice(),moves=[]
   let to=0
@@ -117,7 +204,7 @@
   return {balances,share,paid,total,moves}
  }
  function page(){
-  const info=line('Informe quem pagou cada gasto. O Sol divide igualmente e sugere como acertar. As paradas planejadas e o saldo do Nico ficam separados.')
+  const info=line('Informe quem pagou cada gasto. O Sol divide entre quem participou e sugere os acertos. As paradas planejadas e o saldo do Nico ficam separados.')
   if(!plans().length)return panel('Acertos em grupo',artStat('arrows','Depois do passeio','Quem paga quem?','Registre os gastos e divida os centavos entre amigos.')+buttons(link('splitQuick','','Dividir conta'),link('trip',-1,'Criar roteiro','soft'))+info)
   return plans().map((p,i)=>{
    const group=names(p),f=split(p),my=f.balances[0]
@@ -130,7 +217,7 @@
     (f.moves.length?'<h3>Quem paga quem</h3>'+f.moves.map((m,j)=>row('settle',i+','+j,group[m.from]+' → '+group[m.to],'Registrar acerto','<b>'+money(m.amount)+'</b>')).join(''):line(records(p).length?'Todos os acertos em dia.':'Insira o primeiro gasto para ver os acertos.'))+
     wa+(plan.cost?'<details><summary>Divisão das paradas previstas</summary>'+group.map((n,j)=>line(n+' · '+money(plan.shares[j]))).join('')+'</details>':'')+
     '<details><summary>Por pessoa</summary>'+group.map((n,j)=>line(n+' · pagou '+money(f.paid[j])+' · parte '+money(f.share[j]))).join('')+'</details>'+
-    '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?'':' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,p.standalone?link('removeTrip',i,'Excluir','soft'):link('trip',i,'Editar','soft'))
+    '<details><summary>Histórico · '+records(p).length+'</summary>'+records(p).map((x,j)=>row('eraseCost',i+','+j,x.to==null?x.name:'Acerto',group[x.from]+(x.to==null?(x.participants?.length?' · Para '+x.participants.map(j=>group[j]).join(', '):''):' → '+group[x.to])+' · '+short(x.date),'<b>'+money(x.amount)+'</b>')).reverse().join('')+'</details>'+info,p.standalone?link('removeTrip',i,'Excluir','soft'):link('trip',i,'Editar','soft'))
   }).join('')+panel('Outro grupo',buttons(link('splitQuick','','Dividir outra conta'),link('trip',-1,'Novo roteiro','soft')))
  }
  on('splitQuick',()=>{
@@ -158,10 +245,12 @@
   const p=plans()[i]
   form('Gasto do grupo',field('Descrição','name','','text','required maxlength="52"')+moneyField('Total em reais','amount')+
    option('Quem pagou?','from',names(p),0)+field('Data','date',day(),'date','min="1900-01-01" required max="'+day()+'"')+
-   line('Divisão entre '+p.people+(p.people===1?' pessoa':' pessoas')+'. Os primeiros pagam um centavo a mais quando há sobra.'),'Dividir gasto',d=>{
+   '<details class="moreTask"><summary>Quem divide? · Todos por padrão</summary>'+names(p).map((name,j)=>Desk.check('part'+j,name,true)).join('')+'</details>','Dividir gasto',d=>{
    const amount=amountOf(d.amount)
    if(!amount)return note('Confira o valor.')
-   change(()=>{(p.expenses??=[]).push({name:d.name,date:d.date,amount,from:+d.from})})
+   const participants=names(p).map((_,j)=>j).filter(j=>d['part'+j])
+   if(!participants.length)return warn('Selecione quem participou deste gasto.')
+   change(()=>{(p.expenses??=[]).push({name:d.name,date:d.date,amount,from:+d.from,participants})})
   })
  })
  on('settle',v=>{
