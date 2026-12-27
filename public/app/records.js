@@ -173,9 +173,9 @@ function summaryExtras(d){
  const open=d===day()&&DayClose.questions(d).length
  return group('Bem-estar',metrics.filter(Boolean),'habit',open?btn('dayClose',d,'Completar o dia','chip'):'')+group('Atrasadas',late.map(x=>x.name))+group('Contas do dia',bills.map(b=>b.name+' '+money(b.amount)),'cash')+group('Metas em andamento',goals.map(g=>g.name+' '+Math.round(100*g.current/g.target)+'%'))
 }
-function habitDetail(h){
- const n=h.days.includes(date)?h.target:h.progress?.[date]||0
- let d=date>day()?day():date,k=0
+function habitDetail(h,when=date){
+ const n=h.days.includes(when)?h.target:h.progress?.[when]||0
+ let d=when>day()?day():when,k=0
  if(!h.days.includes(d))d=shift(d,-1)
  for(let i=0;i<=7*(h.days.length+1);i++,d=shift(d,-1)){
   if(!dueOn(h,d))continue
@@ -184,9 +184,9 @@ function habitDetail(h){
  }
  return [h.target?localNum(n)+'/'+localNum(h.target)+' '+(UNITS[h.unit]||''):'',k?k+(k===1?' dia seguido':' dias seguidos'):''].filter(Boolean).join(' · ')
 }
-function rowExtras(x,h,i){
+function rowExtras(x,h,i,when=date){
  if(!h)return (x.subs||[]).map((s,j)=>btn('sub-toggle',i+','+j,icon(s.done?'circle':'check',16)+esc(s.t),'subCheck'+(s.done?' done':''))).join('')
- return date<=day()&&x.target?btn('progress-habit',i,habitDetail(x)+' · Atualizar','subCheck'):''
+ return when<=day()&&x.target?btn('progress-habit',i,habitDetail(x,when)+' · Atualizar','subCheck'):''
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return
@@ -198,7 +198,7 @@ document.addEventListener('click',e=>{
   if(save()){render(false);note('Checklist atualizado',undo)}
  }
  if(a==='progress-habit'){
-  const h=state.habits[i],d=date
+  const h=state.habits[i],d=b.closest('[data-habit-day]')?.dataset.habitDay||date
   Desk.form('Andamento de hoje',field(esc(h.name)+' · '+(UNITS[h.unit]||''),'n',h.days.includes(d)?h.target:h.progress?.[d]||0,'number','min="0" max="100000" inputmode="decimal" required'),'Salvar',data=>{
    const undo=checkpoint(['habits'])
    ;(h.progress??={})[d]=+data.n
