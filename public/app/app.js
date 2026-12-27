@@ -293,7 +293,7 @@ function switchTheme(source,dark){
  save()
  Motion.paintTheme(source,()=>render(false))
 }
-function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Checkout.tick())save();
+function render(motion=true){Categorize.upgrade();syncHabits();if(typeof Checkout!=='undefined'&&Checkout.tick())save();
  Goals.sync()
  document.body.classList.toggle('dark',state.dark);document.body.classList.toggle('quiet',state.quiet)
  const systemTheme=state.dark?'dark':'light'
@@ -487,9 +487,9 @@ function edit(kind,id,message,fromDay){
    if(d.rule&&d.category){
     const k=ruleKey(x.name)
     if(k){
-     state.catRules=(state.catRules||[]).filter(r=>r.k!==k)
-     state.catRules.push({k,c:d.category})
-     for(const m of state.money)if(m!==obj&&ruleKey(m.name)===k)m.category=d.category
+     const same=Categorize.key(x.name)
+     Categorize.teach(x.name,d.category)
+     for(const m of state.money)if(m!==obj&&(ruleKey(m.name)===k||same&&Categorize.key(m.name)===same)&&m.amount<0===x.amount<0)m.category=d.category
     }
    }
   }else Object.assign(x,{agent:obj?.agent??2,time:d.time,done:obj?.done||false},kind==='tasks'?{place:(d.place||'').trim()||undefined,notes:(d.notes||'').trim()||undefined,...taskExtras(d,obj)}:{})

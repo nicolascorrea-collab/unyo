@@ -83,11 +83,39 @@ with sync_playwright() as p:
  t.check('#ofxBalance')
  action('stmt-save')
  test('balance(day())===15050&&Desk.modules[1].finances("2026-05").out===6070')
+ # Reconhecimento de categorias: nomes de banco, lojas brasileiras e pessoas que não podem virar categoria.
+ ev('state=fresh("Alex")')
+ names={"Alimentação": ["99 Food Ltda", "Pagamento Pix 99 Food Ltda", "Culinaria Tok Oriental Cambuci", "Docelandia", "Ifood.com Agencia de Restaurantes Online", "IFD*Sushi Leblon", "UBER *EATS", "Comida Rodoviária", "Mercado", "Almoço", "Café", "Pao de Acucar-1234", "Padaria São José", "COMPRA CARTAO MC DONALDS 332", "Lanche na escola", "Pizza com a Ana", "ATACADAO 501", "Supermercado Dia", "Churrascaria Gaúcha", "Burger King", "Acai da Praia", "Cozinha da Vó", "Restaurante do Hotel", "Feira", "Água de coco", "Zé Delivery", "Bar do Zé", "mercadinho da esquina", "Hamburgueria X", "almoço no shopping"],
+  "Transporte": ["99 Tecnologia Ltda", "99", "99*", "Uber do Brasil Tecnologia Ltda.", "UBER* TRIP", "Outlet de Passagens", "Quero Passagem Viagens E Turismo Ltda", "Posto Ipiranga", "AUTO POSTO BANDEIRANTES", "Gasolina", "Sem Parar", "Estacionamento Shopping", "Passagem", "Metrô", "IPVA 2026", "Buser Brasil", "LATAM AIRLINES", "Abastecimento Shell Box"],
+  "Saúde": ["Drogarias Cristal", "DROGASIL 1234", "Farmácia", "Consulta", "Dentista", "Smart Fit", "Unimed", "Laboratório Sabin", "Posto de saúde", "Raia Drogasil SA", "Ultrafarma", "Clinica Dr Pedro"],
+  "Assinaturas": ["Ebn*helphbomaxcom", "HBO Max", "NETFLIX.COM", "Spotify", "DL*GOOGLE YouTubePremium", "APPLE.COM/BILL", "OpenAI ChatGPT", "Amazon Prime", "Amazon Prime Video", "Unyo assinatura", "Disney Plus"],
+  "Lazer": ["Cinemark Brasil", "Cinema", "Show", "Hotel", "Airbnb", "Steam", "Ingresso.com", "Viagem", "Praia"],
+  "Pets": ["W3 PF 00 Comercio de Produtos Veterinari", "Petz", "Ração do Romeu", "Pet shop", "Loja de ração", "Clínica Veterinária", "Cobasi"],
+  "Moradia": ["Aluguel", "Condomínio", "Conta de luz", "Luz", "Luz janeiro", "Água", "ENEL SP", "Internet", "Vivo Fibra", "Sabesp", "IPTU", "Leroy Merlin", "Faxina", "Aluguel da loja"],
+  "Compras": ["Amazon Marketplace", "Mercado Livre", "MERCADOLIVRE*3PRODUTOS", "Shopee", "Roupa", "Shopping", "Lojas Renner", "Magalu", "Presente"],
+  "Educação": ["Escola", "Curso de inglês", "Faculdade", "Udemy", "Livro", "Papelaria", "Curso de culinária"],
+  "Cuidados": ["Cabelo", "Barbearia", "O Boticário", "Salão da Rê"],
+  "Investimentos": ["Tesouro", "Investimento", "Aplicação CDB"],
+  "Tarifas": ["Tarifa", "Anuidade cartão", "Taxa bancária", "IOF", "DARF", "Multa"],
+  "Outros": ["Yasmin Collyer Carvalho", "William Silva Carvalho", "Juliana Silva Pereira Freitas", "Emmerson Da Silva Rodrigues", "Enrico Gonçalves de Castilho", "Rodrigo Faria Goncalves", "Maria da Luz", "Ana Leite Salgado", "João Costa Lima", "Rosa Venancio", "Pedro Brenner", "Marcos Saraiva", "Claudia Mercadante", "Gtc Digital Ltda", "Suitpay Sistemas Ltda", "Neo Play Tecnologia Ltda", "Novus Solucoes Digitais Ltda", "Cartão", "José Pinheiro Barros", "Luz Maria Souza", "Vera Cruz", "Tim Santos", "Marina Praxedes", "Petronio Alves", "Comercio Silva", "Pix enviado Maria", "Mercado Pago", "Consultoria Alfa", "Amazonas Lima", "Farias Metroviche"]}
+ wrong=ev('t=>Object.entries(t).flatMap(([c,l])=>l.filter(x=>category(x)!==c).map(x=>[x,c,category(x)]))',names)
+ assert not wrong,wrong
+ # A melhoria do reconhecimento revê só o que estava em Outros, uma vez.
+ ev("""state=fresh("Alex");state.money=[{name:'Drogarias Cristal',category:'Outros',amount:-1000,date:day()},{name:'Uber',category:'Lazer',amount:-1000,date:day()},{name:'Devolução Uber',category:'Outras receitas',amount:500,date:day()},{name:'Ana',category:'Outros',amount:-100,date:day()}];render()""")
+ test('state.money.map(x=>x.category).join()==="Saúde,Lazer,Reembolso,Outros"')
+ ev("state.money[0].category='Outros';render()")
+ test('state.money[0].category==="Outros"')
+ # Corrigir uma loja na importação vale para as repetidas e fica aprendido.
+ ev('state=fresh("Alex")')
+ ev('s=>Statement.preview(Statement.read(s),"x.csv")','Data;Descrição;Valor\n01/05/2026;Pagamento Pix Gtc Digital;-26,06\n02/05/2026;Gtc Digital Ltda;-33,00\n03/05/2026;Ana;-20,00')
+ t.locator('.stmtlist select').first.select_option(label='Lazer')
+ action('stmt-save')
+ test('state.money.map(x=>x.category).join()==="Lazer,Lazer,Outros"&&category("GTC DIGITAL")==="Lazer"')
  ev('state=fresh("Alex")')
  ev('s=>Statement.preview(Statement.read(s),"pix.csv")','Data;Descrição;Valor\n01/05/2026;Recebimento Devolução Pix Cinema;75,74\n02/05/2026;Pix recebido Ana;50,00\n03/05/2026;Devolucao Pix Ana;-20,00')
  action('stmt-save')
  test('state.money.map(x=>x.category).join()==="Reembolso,Outras receitas,Outros"')
- test('incomeCategory("Estorno loja")==="Reembolso"&&incomeCategory("Salário")==="Outras receitas"')
+ test('incomeCategory("Estorno loja")==="Reembolso"&&incomeCategory("Salário")==="Salário"&&incomeCategory("Ana")==="Outras receitas"')
  ev("""m=>{state=fresh("Alex");date=day();state.money=m}""",[
   dict(name='Cinema',category='Lazer',amount=-7574,date='2026-05-01'),
   dict(name='Recebimento Devolução Pix Cinema',category='Reembolso',amount=7574,date='2026-05-02'),

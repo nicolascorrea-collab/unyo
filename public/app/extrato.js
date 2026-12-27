@@ -110,8 +110,16 @@ const Statement=(()=>{
    (dup?'<p class="fine">Já registrados ou repetidos · '+dup+'</p>':'')+
    (ledger?'<label class="toggle stmtbal"><input type="checkbox" id="ofxBalance"><span>Ajustar saldo para '+money(ledger.value)+'<small>Saldo do banco em '+fmt(ledger.date,{day:'numeric',month:'short'})+'</small></span></label>':'')+
    btn('stmt-save',0,'Importar','primary wide'))
-  $('#inside').onchange=e=>{const cat=e.target.closest('.stmtcat');if(cat)cat.style.setProperty('--dot',dot(e.target.value));totals()}
+  $('#inside').onchange=e=>{const cat=e.target.closest('.stmtcat');if(cat)same(e.target);totals()}
   totals()
+ }
+ // Trocar a categoria de uma loja vale para todos os lançamentos dela nesta lista.
+ function same(select){
+  const at=el=>found[el.closest('.stmtrow').querySelector('[data-include]').dataset.include],x=at(select),k=Categorize.key(x.name)
+  for(const el of document.querySelectorAll('.stmtcat select')){
+   const y=at(el)
+   if(el===select||k&&Categorize.key(y.name)===k&&y.amount<0===x.amount<0){el.value=select.value;el.parentElement.style.setProperty('--dot',dot(el.value))}
+  }
  }
  function selected(){return [...document.querySelectorAll('[data-include]:checked')].map(el=>({...found[el.dataset.include],category:el.parentElement.querySelector('select').value}))}
  function totals(){
@@ -136,7 +144,9 @@ const Statement=(()=>{
  }
  function commit(){
   if(owner!==state)return
-  const a=selected(),batch=crypto.randomUUID(),undo=checkpoint(['money'])
+  const a=selected(),batch=crypto.randomUUID(),undo=checkpoint(['money','catRules'])
+  // O que a pessoa corrigiu aqui fica aprendido para os próximos extratos.
+  for(const x of a)if(x.amount<0&&x.category&&x.category!==category(x.name))Categorize.teach(x.name,x.category)
   for(const x of a)state.money.push({name:x.name,category:x.category||category(x.name),amount:x.amount,date:x.date,imp:imp(x),batch})
   if($('#ofxBalance')?.checked)adjustBalance(ledger.value,ledger.date,batch)
   if(save()){found=[];owner=null;dlg.close();render(false);note('Extrato importado · '+a.length,undo)}

@@ -3,17 +3,8 @@ const categories=['Alimentação','Moradia','Transporte','Saúde','Educação','
 const incomes=['Salário','Freelance','Vendas','Reembolso','Rendimentos','Outras receitas']
 // Uma cor por categoria, na mesma ordem: gráfico do Nico e lista do extrato.
 const categoryColors=['#ff752e','#4067ef','#31b9c2','#00a97e','#ed4386','#f7b21f','#8d54e6','#80879b','#bc6e45','#008c99','#aa58b2','#27744a','#664ad6']
-// Regras da pessoa: "sempre que aparecer X, é categoria Y" (criadas ao corrigir um lançamento).
+// Regras da pessoa (usadas em categorias.js): "sempre que aparecer X, é categoria Y" (criadas ao corrigir um lançamento).
 const ruleKey=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()
-function category(name){
- const rk=ruleKey(name),rule=(state.catRules||[]).find(r=>r.k&&rk===r.k);if(rule&&categories.includes(rule.c))return rule.c
- const s=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
- const i=[/almoco|jantar|mercado|restaurante|ifood|padaria|comida|cafe|lanche|pizza/,/aluguel|condominio|energia|luz|agua|internet|iptu/,/uber|gasolina|taxi|transporte|onibus|metro|combustivel/,/medic|farmacia|hospital|consulta|exame|terapia|saude|dentista/,/escola|curso|livro|faculdade/,/cinema|viagem|show|praia/,/netflix|spotify|assinatura|streaming/].findIndex(r=>r.test(s))
- if(i>=0)return categories[i]
- return categories[8+[/shopping|roupa|amazon|loja/,/\bpet|veterinar|racao/,/cabelo|salao|barbear/,/aplicacao|investimento|tesouro/,/tarifa|anuidade|taxa bancaria/].findIndex(r=>r.test(s))]
-}
-// Dinheiro que voltou (devolução de Pix, estorno) é reembolso, não renda nova.
-function incomeCategory(name){return /\b(?:devoluc|devolvid|reembols|estorn)/.test(ruleKey(name))?'Reembolso':'Outras receitas'}
 function categoryField(selected){
  return '<label>Categoria<select name="category"><option value="">Identificar pela descrição</option>'+categories.concat(incomes).map(c=>'<option '+(selected===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'
 }
@@ -184,7 +175,7 @@ function setBalanceBR(raw){
 // O saldo não muda; só os totais de gastos e entradas. Sem original encontrado, o lançamento fica como está.
 const isRefund=x=>!x.adjustment&&!x.cardId&&(x.amount>0&&x.category==='Reembolso'||
  incomeCategory(x.name)==='Reembolso'&&['','Outras receitas','Outros'].includes(x.category||''))
-const refundKey=name=>ruleKey(name).replace(/\b(?:recebimento|recebid[oa]|enviad[oa]|pagamento|compra|cartao|debito|credito|pix|devoluc\w*|devolvid\w*|reembols\w*|estorn\w*|de|do|da|no|na|em)\b/g,' ').replace(/\s+/g,' ').trim()
+const refundKey=name=>Categorize.key(name)
 function netMoney(){
  const list=state.money||[],refunds=list.filter(isRefund)
  if(!refunds.length)return list
