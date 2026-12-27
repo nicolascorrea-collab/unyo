@@ -467,7 +467,10 @@ button:active{transform:scale(.955)}
  .hero.slim{display:grid;grid-template-columns:1fr;gap:10px;padding:14px 16px}
  .hero.slim .heroActions{justify-content:start}
  .hero.slim .heroToggle{margin-left:auto}
- .workspace .subnav{top:calc(66px + env(safe-area-inset-top));box-shadow:0 -6px var(--bg),0 4px 10px #16122b08}
+ /* Respiro abaixo do cabeçalho; ::before esconde o que passa por trás dos cantos, ::after é o fundo da barra. */
+ .workspace .subnav{top:calc(76px + env(safe-area-inset-top));background:transparent;border-color:transparent;box-shadow:none}
+ .workspace .subnav::before{content:"";position:absolute;z-index:-2;inset:-11px -2px 50%;background:var(--bg);pointer-events:none}
+ .workspace .subnav::after{content:"";position:absolute;z-index:-1;inset:-1px;border:1px solid var(--edge,var(--line));border-radius:inherit;background:var(--surface);box-shadow:0 4px 10px #16122b08;pointer-events:none}
  .areaTile>.face{width:56px!important}
  .areasGrid .areaTile{padding:14px;gap:13px;min-height:100px}
  .areasGrid .areaTile b{font-size:22px}
