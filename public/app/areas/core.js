@@ -82,16 +82,65 @@ const Desk=(()=>{
   const old=tab
   tab=n
   history.replaceState(null,'','#'+ids[current]+'/'+n)
-  render(false);window.scrollTo(0,0)
+  const area=main.querySelector('.workspace')
+  if(!area||!area.querySelector('.subnav'))return render(false)
+  const controls=area.querySelector('.subnav')
+  const next=asElement(teamPage())
+  for(const b of controls.querySelectorAll('[data-act=section]')){
+   const selected=+b.dataset.v===tab
+   b.classList.toggle('active',selected)
+   b.setAttribute('aria-pressed',String(selected))
+  }
+  controls.querySelector('.slidingFill')?.remove()
+  area.className=next.className
+  // A barra de seções e o seletor do assistente continuam montados.
+  const currentNav=area.querySelector('.workNav')
+  const nextNav=next.querySelector('.workNav')
+  const talk=currentNav.querySelector('.areaTalk')
+  if(!tab)talk?.remove()
+  else if(!talk)currentNav.append(nextNav.querySelector('.areaTalk'))
+  area.querySelector(':scope > .workHero')?.remove()
+  const hero=next.querySelector(':scope > .workHero')
+  if(hero)controls.before(hero)
+  while(controls.nextSibling)controls.nextSibling.remove()
+  const content=next.querySelector('.subnav')
+  while(content.nextSibling)area.append(content.nextSibling)
+  if(window.scrollY)window.scrollTo({top:0,behavior:Motion.reduced()?'instant':'smooth'})
   Continuity.enter(main.querySelector('.workGrid'),Math.sign(n-old)*16,3,'sectionIn')
   Continuity.glide($('.subnav')?.children[old],$('.subnav .active'))
-  $('.subnav .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
+
  }
  on('section',v=>select(+v))
  on('tool',v=>{
   const i=+v
   if(modules[i]?.tool)open(i,'pushState',day(),modules[i].tool.tab)
  })
+ function asElement(html){
+  const t=document.createElement('template')
+  t.innerHTML=html
+  return t.content.firstElementChild
+ }
+ function sectionContent(m){
+  return m.tool.tab===tab?m.tool.page():m.page(tab)
+ }
+ function refreshPeriod(direction){
+  const area=main.querySelector('.workspace'),m=modules[current]
+  if(!area||!m)return
+  const grid=area.querySelector('.workGrid')
+  if(!grid)return
+  const period=area.querySelector(':scope > .period')
+  if(period&&m.before)Continuity.patch(period,asElement(m.before(tab)),direction)
+  const summary=area.querySelector('.workHero p')
+  if(summary){const text=m.summary();if(summary.textContent!==text)summary.textContent=text}
+  const fragment=document.createElement('template')
+  fragment.innerHTML=sectionContent(m)
+  // O filtro do extrato vale para todos os meses.
+  const search=grid.querySelector('#ledgerSearch')
+  if(search&&(search.value||grid.querySelector('#ledgerFilter').value)){
+   fragment.content.querySelector('#entries').replaceWith(grid.querySelector('#entries').cloneNode(true))
+  }
+  Continuity.patchChildren(grid,fragment.content,direction)
+ }
  function teamPage(){
   const plan=Checkout.current(),badge=plan==='business'?' · Business':plan==='premium'?' · Premium':' · Demonstração'
   if(current===-1)return '<div class="teamTitle"><h1>Equipe</h1>'+btn('go',2,icon('chat',18)+'Conversas','soft')+'</div><div class="areasGrid">'+order.map(i=>{
@@ -108,7 +157,7 @@ const Desk=(()=>{
    (tab?'':
    '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+Desk.prop(i)+'</aside></section>')+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
-   (m.tool.tab===tab?m.tool.page():m.page(tab))+
+   sectionContent(m)+'<!--end-period-->'+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.
    (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(i===3&&tab===0&&typeof Team!=='undefined'?Team.panel():'')+(i!==4&&tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
  }
@@ -156,7 +205,7 @@ const Desk=(()=>{
    if(answer)return answer
   }
  }
- return {addTool,select,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
+ return {addTool,select,refreshPeriod,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
 })()
 Desk.buttons=(...items)=>'<div class="workBtns">'+items.join('')+'</div>'
 Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(title)+'</small><strong>'+esc(number)+'</strong>'+Desk.line(text)+extra+'</div>'
@@ -197,7 +246,7 @@ Desk.period=(act,label,canNext=true)=>'<div class="period">'+btn(act,-1,icon('le
 Desk.on('weekShift',v=>{
  const next=+v?shift(date,7*Number(v)):day()
  if(next<'1900-01-01'||next>'2200-12-31')return
- date=next;render(false)
+ Continuity.changeDay(next)
 })
 Desk.weekHeader=(pastOnly=false)=>{
  const days=Desk.week(date)

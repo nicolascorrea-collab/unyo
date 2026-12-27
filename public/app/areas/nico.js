@@ -139,7 +139,7 @@
   const d=new Date(month()+'-01T12:00')
   d.setMonth(d.getMonth()+(+v)+1,0)
   if(day(d)>'2200-12-31'||day(d)<'1900-01-01')return
-  date=+v?day(d):day();render(false)
+  Continuity.changeDay(+v?day(d):day())
  })
  function query(q){
   const f=finances(day().slice(0,7))

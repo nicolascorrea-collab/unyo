@@ -123,7 +123,7 @@ const Inbox=(()=>{
       send('Sugira por onde começar em três passos curtos, em tom '+tones[prefs().tone]+', sem inventar detalhes. Quantidade de avisos por assunto: '+totals)
      }
     }else if(x.act==='review'){dlg.close();Desk.open(4,'pushState',day(),2)}
-    else if(x.act==='bill'){Desk.open(1,'pushState',x.v.when,x.v.cardId?Desk.modules[1].tool.tab:2)}else if(x.act==='jump'){date=x.v;dlg.close();go(3)}else if(x.act==='area'){dlg.close();Desk.open(+x.v,'pushState',day(),3)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
+    else if(x.act==='bill'){Desk.open(1,'pushState',x.v.when,x.v.cardId?Desk.modules[1].tool.tab:2)}else if(x.act==='jump'){dlg.close();if(view===3)Continuity.changeDay(x.v);else{date=x.v;go(3)}}else if(x.act==='area'){dlg.close();Desk.open(+x.v,'pushState',day(),3)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
     break}
    case 'inbox-done':case 'inbox-today':quickTask(+v,b.dataset.act==='inbox-done');break
    case 'inbox-sip':{const undo=checkpoint(['diary']),n=Tracker.cup();Tracker.water(n);if(save()){render(false);open();note('+'+n+' ml de água',undo)}}

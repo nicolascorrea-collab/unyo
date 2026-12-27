@@ -670,9 +670,14 @@ function showMode(d){
  const box=$('#brief')
  box.hidden=!d
  if(d){
-  box.innerHTML=summaryHTML(d)
-  Continuity.dayChange(before,d,box)
-  box.scrollTop=0
+  if(before&&before!==d){
+   const template=document.createElement('template')
+   template.innerHTML=summaryHTML(d)
+   Continuity.patchChildren(box,template.content,d>before?1:-1)
+  }else{
+   box.innerHTML=summaryHTML(d)
+   box.scrollTop=0
+  }
  }else{
   box.replaceChildren()
   const area=$('.history')

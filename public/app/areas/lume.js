@@ -104,7 +104,7 @@
   $('[name=date]').onchange=e=>{if(e.target.value)$('[name=time]').value=suggest(e.target.value,+$('[name=duration]').value)}
  })
  on('chooseDay',d=>Continuity.changeDay(d))
- on('lumeDate',v=>{date=+v?shift(date,+v):day();render(false)})
+ on('lumeDate',v=>Continuity.changeDay(+v?shift(date,+v):day()))
  Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,
   before:tab=>tab===0?'<div class="period">'+link('lumeDate',-1,icon('left'),'')+link('lumeDate',0,date===day()?'Hoje':short(date),'')+link('lumeDate',1,icon('right'),'')+'</div>':'',
   query:q=>/horario livre|tempo livre|preciso de foco|prioridades|pendencias/.test(q)?(n=>response(2,(n?'Você tem '+n+(n>1?' pendências':' pendência')+' até hoje. ':'Agenda em dia! ')+(suggest(day())?'Tem um horário livre às '+suggest(day())+' para focar no mais importante.':'Hoje não sobrou janela livre até as 20h. Amanhã cedo é uma boa hora para começar.')))(pendingTasks().length):null})

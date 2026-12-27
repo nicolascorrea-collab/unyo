@@ -309,6 +309,8 @@ dialog.finder[open]{height:min(690px,var(--sheet-height,86dvh));overflow:hidden}
 }
 /* Continuidade entre o botão, a superfície aberta e a volta. */
 body:not(.quiet) dialog:not(.opening)[open]{animation:none;opacity:1;translate:none;transition:none}
+body:not(.quiet) dialog:is(.finder,.profileSheet,.inboxSheet)[open]:not(.receding)::backdrop{transition-duration:.1s}
+body:not(.quiet) dialog.receding:not(.opening)[open]::backdrop{opacity:0;transition:opacity .21s ease-in-out}
 body:not(.quiet) dialog.folded:not([open]){transition:none;opacity:0}
 .pageTrace{position:fixed;inset:0;overflow:hidden;z-index:3;pointer-events:none;background:var(--bg)}
 .subnav,.modes,.findFilters{isolation:isolate}
@@ -503,4 +505,12 @@ body.dark{--edge:rgb(242 238 255 / 12%)}
 .deck.fadeEnd{--end:9%}
 @media(forced-colors:active){
  :is(.findFilters,.deck,.quickbar):is(.fadeStart,.fadeEnd){mask-image:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .weekday.current.movingDay{background:transparent;isolation:isolate}
+ body:not(.quiet) .weekday.current.movingDay::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#7043cd;animation:weekGlide .27s cubic-bezier(.23,.78,.22,1)}
+ body:not(.quiet) :is(.trendBars i,.dayTrack i,.track i,.tbar i,.columns i,.dial circle+circle){
+  transition:height .34s cubic-bezier(.23,.78,.22,1),width .34s cubic-bezier(.23,.78,.22,1),stroke-dasharray .34s cubic-bezier(.23,.78,.22,1)
+ }
+ @keyframes weekGlide{from{translate:var(--week-from) 0}to{translate:0 0}}
 }

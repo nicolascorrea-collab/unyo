@@ -38,12 +38,14 @@ with sync_playwright() as p:
     assert ev("main.getAnimations().some(a=>a.id==='pageIn')")
     for sign in [1,-1]:
         t.tap(f'[data-act=shift][data-v="{sign}"]')
-        assert ev("""s=>main.getAnimations({subtree:true}).some(a=>a.id==='dateStep'&&s*parseFloat(a.effect.getKeyframes()[0].translate)>0)""",sign)
+        assert ev("""s=>main.getAnimations({subtree:true}).some(a=>a.id==='dateLabel'&&s*parseFloat(a.effect.getKeyframes()[0].translate)>0)""",sign)
     assert ev('date===day()')
     t.wait_for_timeout(400)
-    for act in ['profile','s-open']:
+    for act in ['profile','pending','s-open']:
         t.tap(f'#tools [data-act="{act}"]')
-        assert ev("dlg.getAnimations().some(a=>a.id==='unfold'&&a.effect.getKeyframes()[0].clipPath.startsWith('ellipse'))")
+        assert ev("""dlg.getAnimations().some(a=>a.id==='unfold'&&
+            a.effect.getKeyframes().every(k=>!k.clipPath)&&a.effect.getTiming().duration<=350)
+            &&getComputedStyle(dlg).clipPath==='none'""")
         t.wait_for_timeout(530)
         if act=='s-open':
             ev("document.querySelector('.findFilters').style.width='220px'")
@@ -52,6 +54,10 @@ with sync_playwright() as p:
             t.wait_for_selector('.findFilters.fadeStart:not(.fadeEnd)')
         t.tap('dialog [data-act=close]')
         t.wait_for_function('!dlg.open')
+    ev('''()=>{document.querySelector('#tools [data-act="s-open"]').click()
+        queueMicrotask(()=>{const a=dlg.getAnimations().find(a=>a.id==='unfold')
+          a.pause();a.currentTime=95;Continuity.dismiss()})}''')
+    t.wait_for_function('!dlg.open')
     print('OK · Rotina, direção das datas, perfil, busca e máscaras de rolagem')
     ev("state.tasks=[{name:'Trocar lâmpada',date:day(),done:false}];render(false)")
     track=t.locator('.dayLists .swipeTrack').first

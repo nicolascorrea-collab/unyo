@@ -48,8 +48,8 @@
    buttons(add,link('section',2,'Evolução','soft')))+
    panel('Hábitos',value(habits(day())+' de '+dueCount(day()),'Toque em um hábito para marcar ou desmarcar.')+habitList,link('editH',-1,'Novo','soft'))+agenda
  }
- on('wellWeek',n=>{offset=Math.min(0,offset+ +n);render(false)})
- document.addEventListener('change',e=>{if(e.target.id==='wellMonth'){month=e.target.value;render(false)}})
+ on('wellWeek',n=>{const prev=offset;offset=Math.min(0,offset+ +n);if(prev!==offset)Desk.refreshPeriod(Math.sign(offset-prev))})
+ document.addEventListener('change',e=>{if(e.target.id==='wellMonth'){const prev=month;month=e.target.value;Desk.refreshPeriod(month>prev?1:-1)}})
  on('sip',ml=>Tracker.waterSheet(+ml))
  on('setupHealth',()=>Setup.run(0))
  on('logSleep',()=>Tracker.sleepForm())
