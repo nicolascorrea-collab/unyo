@@ -231,3 +231,38 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 .workspace[data-id="0"] .workPanel .link{color:var(--tone)}
 .dark .workspace[data-id="0"] .workPanel .link{color:var(--tint)}
 .workspace[data-id="0"] .workPanel .soft.wide{margin-top:10px}
+
+/* Toque sem o retângulo nativo. O foco do teclado continua visível. */
+:where(button,label,summary,a,[role=button],[data-act],.moodStrip,.chipset),:where(label,summary,button,.moodStrip,.chipset) *{-webkit-tap-highlight-color:transparent}
+.chipset label,.moodStrip.pick label{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.chipset .slidingFill{z-index:3;overflow:hidden;font-style:normal}
+.chipset .choiceInk,.chipset .choiceInk b{position:absolute;display:grid;place-items:center;white-space:nowrap;color:inherit}
+.chipset.sliding input[type=radio]:checked+span.gliding{color:var(--ink);border-color:var(--line);transition:none!important}
+.chipset input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
+.sliding:not(.chipset)>button:not(.gliding){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.sliding>.gliding{border-color:transparent!important}
+.moodStrip.pick label:active{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .moodStrip.pick input:checked+svg{animation:moodNod .46s cubic-bezier(.22,.8,.25,1)}
+ body:not(.quiet) .moodStrip.pick input:checked~span{animation:moodCaption .3s var(--ease)}
+}
+@keyframes moodNod{0%{transform:scale(.95)}25%{transform:translateY(2px) scale(1.06,.91)}60%{transform:translateY(-4px) rotate(-5deg) scale(1.15)}100%{transform:scale(1.12)}}
+@keyframes moodCaption{from{translate:0 3px;opacity:.6}}
+.workspace .period.careWeek{background:var(--card,var(--bg));border:1px solid var(--line);border-radius:22px;padding:7px;justify-content:space-between;gap:3px}
+.careWeek button:first-child,.careWeek button:last-child{border-radius:16px;background:var(--tint);color:var(--tone);width:44px}
+.careWeek button:nth-child(2){display:grid;align-content:center;gap:2px;line-height:1.25;flex:1;padding:4px}
+.careWeek small{color:var(--sub);font-size:13px;font-weight:450}
+.breathe.waiting i{animation:none}
+.breathe.waiting{height:175px}
+.breathe b{max-width:200px}
+.labHistory summary{cursor:pointer;display:grid;gap:5px;padding:14px 0;list-style:none}
+.labHistory summary::-webkit-details-marker{display:none}
+.labHistory summary b{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.labHistory summary small,.labHistory .labRow small{color:var(--sub);font-size:14px}
+.labHistory summary strong{color:var(--tone);font-size:22px}
+.labHistory,.labReview{border-top:1px solid var(--line);overflow-wrap:anywhere}
+.labHistory .labRow,.labReview{display:grid;gap:6px;padding-block:12px}
+.labReview label{display:flex;align-items:start;gap:10px;margin:0}
+.labReview input[type=checkbox]{width:22px;min-height:22px;flex:none;accent-color:var(--tone)}
+.labReview span{display:grid;gap:4px}
+.labReview small{font-weight:400}
