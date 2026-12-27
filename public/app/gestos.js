@@ -11,7 +11,7 @@ const Gestos=(()=>{
  const inside=()=>document.querySelector('#inside')
 
  // ---------- 1. Toque
- const HIT='button,a[href],summary,[role=button],.chipset label,.mcheck,label.toggle'
+ const HIT='button,a[href],summary,[role=button],.mcheck,label.toggle'
  const SURFACE='.metric,.miniWidget,.goalCard,.areaTile,.agent,.row,.trow,.zcard,.gwidget,.gw,.ncard,.note,.plancard,.habcard'
  let press=null
  // Quando o botão ocupa quase todo o cartão, quem afunda é o cartão.
@@ -195,19 +195,48 @@ const Gestos=(()=>{
  }
  document.addEventListener('click',remember,true)
  document.addEventListener('submit',remember,true)
- // Opções de formulário: a marca desliza entre elas do mesmo jeito.
+ // Capture a opção, não os pixels de um layout que pode mudar entre toques.
+ const previousChoice=new WeakMap()
+ function rememberChoice(e){
+  const set=e.target.closest?.('.chipset')
+  if(!set)return
+  const on=set.querySelector('input[type=radio]:checked')
+  if(on)previousChoice.set(set,on)
+  else previousChoice.delete(set)
+ }
+ document.addEventListener('pointerdown',rememberChoice,true)
+ document.addEventListener('keydown',rememberChoice,true)
+ document.addEventListener('click',e=>{if(!e.target.matches('input'))rememberChoice(e)},true)
  document.addEventListener('change',e=>{
-  const input=e.target;if(!input.matches?.('.chipset input[type=radio]')||still())return
-  const set=input.closest('.chipset'),next=input.nextElementSibling,old=set.dataset.at&&JSON.parse(set.dataset.at)
-  set.classList.add('glideHost')
-  if(old)Continuity.glide(old,next,set)
+  const input=e.target
+  if(!input.matches?.('.chipset input[type=radio]'))return
+  const set=input.closest('.chipset'),old=previousChoice.get(set)
+  previousChoice.set(set,input)
+  if(!old?.isConnected||old.name!==input.name||old===input||still())return
+  const next=input.nextElementSibling
+  Continuity.glide(old.nextElementSibling,next,set)
+  const fill=set.querySelector(':scope>.slidingFill')
+  if(!fill)return
+  // A máscara está acima das bordas. Só rótulos de opções ficam na camada visível.
+  fill.setAttribute('aria-hidden','true')
+  const ink=document.createElement('i')
+  ink.className='choiceInk'
+  ink.style.color='var(--bg)'
+  for(const el of set.querySelectorAll('label>input[type=radio]+span')){
+   const copy=document.createElement('b'),css=getComputedStyle(el)
+   copy.textContent=el.textContent
+   copy.style.cssText='left:'+el.offsetLeft+'px;top:'+el.offsetTop+'px;width:'+el.offsetWidth+'px;height:'+el.offsetHeight+'px;font:'+css.font+';letter-spacing:'+css.letterSpacing
+   ink.append(copy)
+  }
+  fill.append(ink)
+  // Mesma linha do tempo, inclusive se uma nova escolha interromper a anterior.
+  for(const motion of fill.getAnimations()){
+   const frames=motion.effect.getKeyframes(),prop='left' in frames[0]?'left':'top' in frames[0]?'top':null
+   if(!prop)continue
+   const counter=ink.animate(frames.map(k=>({[prop]:-parseFloat(k[prop])+'px'})),{...motion.effect.getTiming(),fill:'forwards'})
+   if(motion.startTime!=null)counter.startTime=motion.startTime
+  }
  })
- document.addEventListener('click',e=>{
-  const set=e.target.closest?.('.chipset');if(!set||e.target.matches('input'))return
-  const on=set.querySelector('input[type=radio]:checked')?.nextElementSibling
-  set.classList.add('glideHost')
-  if(on)set.dataset.at=JSON.stringify({x:on.offsetLeft,y:on.offsetTop,w:on.offsetWidth,h:on.offsetHeight});else delete set.dataset.at
- },true)
 
  // ---------- 5. Arrastar para o lado e apagar
  // O que cada linha apaga. Sem botão de apagar próprio, vale o do formulário dela.
