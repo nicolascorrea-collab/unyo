@@ -248,18 +248,19 @@ function dropItem(v){
  dlg.close();render(false);if(money)finance();note('Excluído',undo)
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
-function rows(h=false,short=false){
- let a=h?state.habits.filter(x=>dueOn(x,date)):tasks()
+function rows(h=false,short=false,when=date){
+ let a=h?state.habits.filter(x=>dueOn(x,when)):tasks()
  if(short){let pending=0;a=a.filter(x=>x.done||++pending<=3)}
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
- let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
+ let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(when):x.done
  const swipe=btn('delete',(h?'habits':'tasks')+','+id,icon('trash',21)+'Excluir','swipeDanger','Excluir '+x.name)
- return '<div class="swipeTrack"><div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+swipe+'</div>'+rowExtras(x,h,id)
+ return '<div class="swipeTrack"><div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,when)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x,when)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(when,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+swipe+'</div>'+rowExtras(x,h,id,when)
  }).join('')
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
-function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Tarefas do dia':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().filter(x=>!x.done).length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
+function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Tarefas do dia':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().filter(x=>!x.done).length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+habitCard(date)+'</div>'}
+function habitCard(when){return '<section class="card list" id="habits" data-habit-day="'+when+'">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true,false,when)+'</section>'}
 function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('gear',17),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+'<span class="dateText">'+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'}))+'</span>')+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
@@ -1274,7 +1275,7 @@ document.addEventListener('click',e=>{
  break}
  case 'remove':dropItem(v);break
  case 'task':case 'habit':{
- const done=toggleRoutine(act,i,date)
+ const done=toggleRoutine(act,i,b.closest('[data-habit-day]')?.dataset.habitDay||date)
  if(done===null)break
  const y=scrollY;render(false);scrollTo(0,y)
  if(done)markComplete(main.querySelector('[data-act="'+act+'"][data-v="'+i+'"]'))
