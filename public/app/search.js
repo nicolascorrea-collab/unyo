@@ -59,6 +59,7 @@ const Search=(()=>{
   const filters=tabs.map((t,j)=>!j||data.some(x=>x.tab===j)?btn('s-filter',j,t,''): '').join('')
   modal('Buscar','<div class="findBox">'+icon('search',21)+'<input type="search" id="searchq" autocorrect="off" spellcheck="false" autocapitalize="none" inputmode="search" placeholder="Nome, valor ou mensagem" aria-label="Buscar" enterkeyhint="search" autocomplete="off" maxlength="140">'+btn('s-clear',0,icon('x',16),'','Limpar busca')+'</div><div class="findFilters">'+filters+'</div><div id="searchres"></div>')
   dlg.classList.add('finder')
+  Motion.softEdges(dlg.querySelector('.findFilters'))
   const input=$('#searchq'),area=$('#searchres'),head=dlg.querySelector('.top')
   head.insertAdjacentHTML('afterbegin','<div class="detective">'+face(6,43)+icon('search',22)+'</div>')
   function draw(expand=false){

@@ -521,7 +521,7 @@ dialog.chat .chips button{scroll-snap-align:start;min-height:42px}
 .moneyKind legend{position:absolute;clip-path:inset(50%);height:1px;width:1px}
 .moneyKind label{flex:1;position:relative;margin:0}
 .entrySheet .moneyKind input{position:absolute;inset:0;opacity:0;margin:0;min-height:0;width:100%;height:100%;cursor:pointer}
-.moneyKind span{display:grid;place-items:center;border-radius:13px;min-height:44px;color:var(--sub);transition:color .2s,background .2s}
+.moneyKind span{display:grid;place-items:center;border-radius:12px;min-height:44px;color:var(--sub);transition:color .2s,background .2s}
 .moneyKind input:checked+span{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #16132917}
 .moneyKind input:focus-visible+span{outline:2px solid var(--accent)}
 .entrySheet .wday span{font-size:13px;letter-spacing:-.03em;height:44px;border-radius:12px}

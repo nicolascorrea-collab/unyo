@@ -26,6 +26,15 @@ const Continuity=(()=>{
   return {clipPath:'inset('+inset+' round '+Math.min(w,h,48)/2+'px)',transform:'translate('+dx+'px,'+dy+'px)',opacity:.75}
  }
  const expanded={clipPath:'inset(0px 0px 0px 0px round 0px)',transform:'translate(0px,0px)',opacity:1}
+ // O painel revela seu conteúdo a partir do ícone, sem esticar letras ou rostos.
+ function spread(b,o){
+  const x=o.x-b.left,y=o.y-b.top
+  const dx=Math.max(-x,x-b.width,0),dy=Math.max(-y,y-b.height,0)
+  const start=Math.hypot(dx,dy)+Math.min(o.w,o.h)/2
+  const w=Math.max(Math.abs(x),Math.abs(b.width-x)),h=Math.max(Math.abs(y),Math.abs(b.height-y))
+  const shape=(a,c)=>({clipPath:'ellipse('+a+'px '+c+'px at '+x+'px '+y+'px)'})
+  return [shape(start,start),{...shape(w*.86,Math.max(start,h*.53)),offset:.48},shape(w*1.43,h*1.43)]
+ }
  function present(replacing){
   const inside=$('#inside'),target=sourceBox
   inside.getAnimations().filter(a=>a.id==='fadeInside').forEach(a=>a.cancel())
@@ -35,9 +44,16 @@ const Continuity=(()=>{
   const back=replacing&&['profile','inbox-return','back','onb-back'].includes(source?.dataset.act)
   queueMicrotask(()=>{
    if(!dlg.open||!inside.isConnected||still())return
+   if(dlg.classList.contains('confirmSheet')){
+    sheetMotion=dlg.animate([{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],
+     {id:'confirmIn',duration:295,easing:'cubic-bezier(.18,.82,.24,1)'})
+    return
+   }
    const b=box(dlg)
    if(!replacing){
-    sheetMotion=dlg.animate([fold(b,target),expanded],{id:'unfold',duration:440,easing:'cubic-bezier(.24,.1,.12,1)'})
+    root.spread=dlg.matches('.finder,.profileSheet')
+    const frames=root.spread?spread(b,target):[fold(b,target),expanded]
+    sheetMotion=dlg.animate(frames,{id:'unfold',duration:root.spread?480:420,easing:'cubic-bezier(.27,.08,.17,1)'})
     inside.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{delay:65,fill:'backwards',duration:325,easing:ease})
    }else{
     const x=Math.min(b.width,Math.max(0,target.x-b.left)),y=Math.max(0,Math.min(target.y-b.top,b.height))
@@ -53,16 +69,23 @@ const Continuity=(()=>{
   const css=getComputedStyle(dlg)
   const start={clipPath:css.clipPath==='none'?expanded.clipPath:css.clipPath,transform:css.transform,opacity:css.opacity}
   sheetMotion?.cancel()
-  const effect=sheetMotion=dlg.animate([start,fold(box(dlg),target)],{id:'fold',duration:320,easing:'cubic-bezier(.48,0,.28,1)',fill:'forwards'})
-  $('#inside').animate([{opacity:1},{opacity:0}],{duration:230,fill:'forwards',id:'fadeInside'})
+  const confirm=dlg.classList.contains('confirmSheet')
+  const frames=confirm?[{opacity:start.opacity,translate:'0 0'},{opacity:0,translate:'0 20px'}]:
+   root.spread?spread(box(dlg),target).reverse():[start,fold(box(dlg),target)]
+  if(!confirm&&root.spread){
+   frames[1].offset=.52
+   if(start.clipPath.startsWith('ellipse'))frames.splice(0,2,start)
+  }
+  const effect=sheetMotion=dlg.animate(frames,{id:'fold',duration:confirm?195:320,easing:'cubic-bezier(.48,0,.28,1)',fill:'forwards'})
+  if(!confirm)$('#inside').animate([{opacity:1},{opacity:0}],{duration:230,fill:'forwards',id:'fadeInside'})
   effect.onfinish=()=>{if(sheetMotion===effect){dlg.classList.add('folded');dlg.close()}}
  }
  dlg.addEventListener('cancel',e=>{if(dlg.open){e.preventDefault();dismiss()}})
  dlg.addEventListener('close',()=>{if(!dlg.open){sheetMotion?.cancel();root=null}})
- // A tela anterior fica visível até a nova cobrir a região do toque.
+ // Só o conteúdo acompanha a direção da navegação. As barras permanecem no lugar.
  function page(back=false,point=null){
-  const from=point||sourceBox
-  if(!from||still()||dlg.open||document.body.classList.contains('gated'))return
+  if(still()||dlg.open||document.body.classList.contains('gated'))return
+  const was=view,from=point||sourceBox
   previousPage?.remove()
   const old=main.cloneNode(true),r=box(main)
   old.removeAttribute('id')
@@ -83,17 +106,90 @@ const Continuity=(()=>{
   const shell=document.createElement('div')
   shell.className=document.body.className
   shell.append(old);shadow.append(shell);document.body.append(layer);previousPage=layer
-  const x=from.x,y=from.y,reach=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y))
-  const circle='circle('+Math.max(17,from.h/2)+'px at '+x+'px '+y+'px)',full='circle('+reach+'px at '+x+'px '+y+'px)'
-  const options={duration:430,easing:ease,id:'pageTravel'}
-  if(back)layer.animate([{clipPath:full},{clipPath:circle,opacity:0}],options)
-  else{
-   // A máscara encolhe a parte antiga a partir da borda do botão.
-   const path=radius=>'path(evenodd, "M0 0 H'+innerWidth+' V'+innerHeight+' H0 Z M'+(x-radius)+' '+y+' a'+radius+' '+radius+' 0 1 0 '+(radius*2)+' 0 a'+radius+' '+radius+' 0 1 0 '+(-2*radius)+' 0 Z")'
-   const mask=CSS.supports('clip-path',path(5))
-   layer.animate([{clipPath:mask?path(4):'none',opacity:1},{clipPath:mask?path(reach):'none',opacity:0}],options)
+  queueMicrotask(()=>{
+   if(previousPage!==layer||!layer.isConnected)return
+   const tabs=[0,1,4,5,3]
+   const direction=was!==view&&tabs.includes(was)&&tabs.includes(view)
+    ?Math.sign(tabs.indexOf(view)-tabs.indexOf(was)):back?-1:1
+   const x=direction*14,y=from&&from.y<innerHeight*.45?3:7
+   const exit=layer.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:-x+'px 0'}],{id:'pageTravel',duration:220,easing:'ease-out'})
+   const remove=()=>{layer.remove();if(previousPage===layer)previousPage=null}
+   exit.finished.then(remove,remove)
+   if(still())return
+   enter(main,x,y,'pageIn')
+   if(view===1)main.querySelectorAll('.areaTile .face').forEach((el,i)=>{
+    if(box(el).top<innerHeight)el.animate([{rotate:(i%2?4:-4)+'deg',scale:'.95'},{rotate:'0deg',scale:'1'}],{duration:390,delay:i*24,fill:'backwards',easing:ease})
+   })
+  })
+ }
+ function enter(el,x,y,id,delay=0){
+  if(!el||still())return
+  el.getAnimations().filter(a=>a.id===id).forEach(a=>a.cancel())
+  el.animate([{translate:x+'px '+y+'px',opacity:.48},{translate:'0 0',opacity:1}],
+   {id,duration:340,delay,easing:ease,fill:'backwards'})
+ }
+ function dayChange(before,after,root=main){
+  if(!before||!after||before===after||still())return
+  const x=after>before?1:-1
+  const label=root.querySelector('.dates [data-act=date],.dailyDate [data-act=browse][data-v="0"],.dayStrip')
+  enter(label,x*13,0,'dateLabel')
+  const sections=root===main?'.day ~ .planner,.day ~ .dayFocus,.day ~ .lateTasks,.day ~ .stats,.day ~ .dayLists,.workspace .workGrid':'.dailyBlock,.dailyLead'
+  let i=0
+  for(const el of root.querySelectorAll(sections)){
+   const r=box(el)
+   if(r.top<innerHeight&&r.bottom>0)enter(el,x*19,0,'dateStep',Math.min(i++*24,65))
   }
-  layer.getAnimations()[0].finished.then(()=>layer.remove(),()=>layer.remove())
+ }
+ function changeDay(next){
+  const before=date
+  if(next===date)return
+  const selected=main.querySelector('.weekday.current')
+  const prev=box(selected),sameWeek=selected&&[...main.querySelectorAll('.weekday')].some(el=>el.dataset.v===next)
+  const first=box(main.querySelector('.stats.home'))
+  date=next;render(false);dayChange(before,next)
+  const stats=main.querySelector('.stats.home')
+  if(first&&stats&&!still()){
+   const dy=first.top-box(stats).top
+   if(Math.abs(dy)>1&&Math.abs(dy)<160)stats.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:340,easing:ease})
+  }
+  if(prev&&sameWeek&&!still()){
+   const active=main.querySelector('.weekday.current')
+   if(!active)return
+   const offset=prev.left-active.getBoundingClientRect().left
+   const highlight=document.createElement('span')
+   highlight.setAttribute('aria-hidden','true')
+   highlight.style.cssText='position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:'+getComputedStyle(active).backgroundColor
+   active.style.isolation='isolate'
+   active.style.backgroundColor='transparent'
+   active.append(highlight)
+   highlight.animate([{transform:'translateX('+offset+'px)'},{transform:'none'}],{id:'weekdayIn',duration:300,easing:ease}).onfinish=()=>{
+    highlight.remove();active.style.backgroundColor='';active.style.isolation=''
+   }
+  }
+ }
+ // A exclusão já foi salva. Fecha o espaço na lista sem atrasar a ação ou o Desfazer.
+ function removing(value){
+  const row=[...main.querySelectorAll('.swipeDanger')].find(b=>b.dataset.v===value)?.closest('.swipeTrack')
+  if(!row||still())return ()=>{}
+  const list=row.closest('.list'),index=[...list.children].indexOf(row)
+  const target=list.id==='habits'?'#habits':'.dayLists>.list'
+  const height=row.offsetHeight
+  return ()=>{
+   const next=main.querySelector(target)
+   if(!next||row.isConnected||still())return
+   const ghost=document.createElement('div')
+   ghost.inert=true
+   ghost.style.overflow='hidden'
+   ghost.className='removedRow'
+   row.querySelectorAll('[data-act]').forEach(b=>b.removeAttribute('data-act'))
+   row.classList.replace('swipeTrack','retired')
+   row.lastElementChild.remove()
+   ghost.append(row)
+   next.insertBefore(ghost,next.children[index]||null)
+   const effect=ghost.animate([{height:height+'px',opacity:.8},{height:'0px',opacity:0}],
+    {duration:280,easing:'cubic-bezier(.32,0,.18,1)'})
+   effect.onfinish=()=>ghost.remove()
+  }
  }
  function glide(old,next){
   if(!old||!next||old===next||still())return
@@ -136,7 +232,7 @@ const Continuity=(()=>{
   const done=()=>{delete form.dataset.saving;busy(b,false)}
   work.then(done,()=>{done();if(form.isConnected)warn('Não foi possível concluir. Tente de novo.')})
  }
- return {present,dismiss,page,glide,submit,point:()=>sourceBox}
+ return {present,dismiss,page,enter,removing,dayChange,changeDay,glide,submit,point:()=>sourceBox}
 })()
 
 // Atalhos dos formulários. Cada botão modifica só o campo correspondente.

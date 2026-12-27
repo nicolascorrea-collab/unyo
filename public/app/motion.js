@@ -340,5 +340,25 @@ function draw(t){
   if(y<24||travel<-18||reduced())nav.classList.remove('cruise')
   else if(y>72&&travel>36)nav.classList.add('cruise')
  },{passive:true})
- return {paintTheme,start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
+ // Mostra a borda esmaecida só no lado com conteúdo fora de vista.
+ function softEdges(strip){
+  if(!strip)return
+  function sync(){
+   const end=strip.scrollWidth-strip.clientWidth
+   strip.classList.toggle('fadeStart',strip.scrollLeft>1)
+   strip.classList.toggle('fadeEnd',end-strip.scrollLeft>1)
+  }
+  strip.addEventListener('scroll',sync,{passive:true})
+  const observer=new ResizeObserver(sync)
+  observer.observe(strip)
+  for(const child of strip.children)observer.observe(child)
+ }
+ function swapIcon(button){
+  if(reduced())return
+  button?.querySelector('svg')?.animate([
+   {filter:'blur(2px)',opacity:.32,scale:'.8'},
+   {filter:'blur(0px)',opacity:1,scale:'1'}
+  ],{id:'iconSwap',duration:235,easing:'cubic-bezier(.18,.74,.2,1)'})
+ }
+ return {softEdges,swapIcon,paintTheme,start,opening,homeArrival,goalChanges,forget,reduced,syncScene,tabIcon,updateMeters}
 })()

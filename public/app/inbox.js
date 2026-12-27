@@ -74,7 +74,7 @@ const Inbox=(()=>{
  function open(){
   const all=items(),fresh=all.filter(x=>x.unread),old=all.filter(x=>!x.unread)
   const card=x=>{
-   const toggle=btn('inbox-read',esc(x.id),icon(x.unread?'check':'bell',16)+(x.unread?'Marcar como lida':'Marcar como nova'),'readToggle')
+   const toggle=btn('inbox-read',esc(x.id),icon(x.unread?'check':'bell',21)+(x.unread?'Lida':'Reabrir'),'readToggle',x.unread?'Marcar como lida':'Marcar como nova')
    return '<div class="swipeTrack notice" style="--wash:'+colors[x.agent]+'"><div class="ncard'+(x.unread?' new':'')+'">'+
     '<button type="button" class="nmain" data-act="inbox-go" data-v="'+esc(x.id)+'"><span class="agentDot">'+face(x.agent,37)+'</span><span><small>'+names[x.agent]+' · '+esc(x.when)+'</small><b>'+esc(x.title)+'</b><span>'+esc(x.text)+'</span></span>'+icon('right',16)+'</button>'+
     '<div class="nact">'+x.extra+btn('inbox-read',esc(x.id),icon(x.unread?'check':'bell',15)+(x.unread?'Lida':'Reabrir'),'chip readChip',x.unread?'Marcar como lida':'Marcar como nova')+'</div></div>'+toggle+'</div>'

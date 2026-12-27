@@ -103,7 +103,7 @@
   })
   $('[name=date]').onchange=e=>{if(e.target.value)$('[name=time]').value=suggest(e.target.value,+$('[name=duration]').value)}
  })
- on('chooseDay',d=>{date=d;render(false)})
+ on('chooseDay',d=>Continuity.changeDay(d))
  on('lumeDate',v=>{date=+v?shift(date,+v):day();render(false)})
  Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,
   before:tab=>tab===0?'<div class="period">'+link('lumeDate',-1,icon('left'),'')+link('lumeDate',0,date===day()?'Hoje':short(date),'')+link('lumeDate',1,icon('right'),'')+'</div>':'',

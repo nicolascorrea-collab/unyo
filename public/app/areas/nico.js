@@ -64,7 +64,8 @@
    state.bills=state.bills.filter(b=>b.purchaseId!==id||state.money.some(x=>x.ref===b.id+':'+b.date.slice(0,7)))
   })
  })
- on('hideMoney',()=>{state.hideMoney=!state.hideMoney;save();render(false)})
+ on('hideMoney',()=>{state.hideMoney=!state.hideMoney;save();render(false)
+  Motion.swapIcon(document.querySelector('[data-act=hideMoney]'))})
  function alerts(f){
   const notes=[]
   f.limits.forEach((n,i)=>{if(n&&f.spent[i]>=n*.8)notes.push(categories[i]+' · '+Math.round(f.spent[i]*100/n)+'% do limite utilizado')})

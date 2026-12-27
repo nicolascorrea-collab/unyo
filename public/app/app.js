@@ -238,7 +238,7 @@ function rows(h=false,short=false){
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
- const swipe=btn('delete',(h?'habits':'tasks')+','+id,icon('trash',17)+'Excluir','swipeDanger','Excluir '+x.name)
+ const swipe=btn('delete',(h?'habits':'tasks')+','+id,icon('trash',21)+'Excluir','swipeDanger','Excluir '+x.name)
  return '<div class="swipeTrack"><div class="row '+(done?'done':'')+'" style="--j:'+j+'">'+btn(h?'habit':'task',id,icon('check',16),'check',done?'Desmarcar '+x.name:'Concluir '+x.name)+btn(h?'editH':'editT',id,(!h&&(x.priority||x.prio)?'<i class="prioDot" aria-label="Prioridade alta"></i>':'')+esc(x.name)+(!h&&(x.place||x.subs||x.repeat)?'<em class="rowPlace">'+esc([x.subs?x.subs.filter(s=>s.done).length+'/'+x.subs.length+' itens':'',x.repeat?'↻ '+REPEAT[x.repeat]:'',x.place||''].filter(Boolean).join(' · '))+'</em>':'')+(h&&habitLink(x)?'<em class="rowPlace">'+esc(progressLabel(habitProgress(x,date)))+'</em>':h&&(x.freq||x.time||x.target)?'<em class="rowPlace">'+esc(habitMeta(x)+(x.target?'':' · '+habitDetail(x)).replace(/ · $/,''))+'</em>':''),'rowTitle')+(h?'<span class="days">'+Array.from({length:7},(_,k)=>'<i class="'+(x.days.includes(shift(date,k-6))?'hit':'')+'"></i>').join('')+'</span>':'<small>'+esc(x.time||'')+'</small>'+face(x.agent??2,34))+'</div>'+swipe+'</div>'+rowExtras(x,h,id)
  }).join('')
 }
@@ -313,6 +313,7 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  const old=view===0&&!motion?$('.hero'):null
  main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
+ Motion.softEdges(main.querySelector('.quickbar'))
  Motion.homeArrival(view)
  Motion.syncScene(main)
  Motion.goalChanges()
@@ -659,6 +660,7 @@ function summaryControls(){
   '<div id="brief" hidden></div>'
 }
 function showMode(d){
+ const before=summaryDay
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
  $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
@@ -669,6 +671,7 @@ function showMode(d){
  box.hidden=!d
  if(d){
   box.innerHTML=summaryHTML(d)
+  Continuity.dayChange(before,d,box)
   box.scrollTop=0
  }else{
   box.replaceChildren()
@@ -1139,7 +1142,7 @@ document.addEventListener('click',e=>{
  case 'profile':profile();break
  case 'showPass':{
   const input=$('[name=password]');input.type=input.type==='text'?'password':'text'
-  b.setAttribute('aria-label',input.type==='password'?'Mostrar senha':'Ocultar senha');b.innerHTML=eyeMarkup(input.type==='password')+' senha';break}
+  b.setAttribute('aria-label',input.type==='password'?'Mostrar senha':'Ocultar senha');b.innerHTML=eyeMarkup(input.type==='password')+' senha';Motion.swapIcon(b);break}
  case 'password':newPassword();break
  case 'emailChange':changeEmail();break
  case 'help':helpPage();break
@@ -1162,27 +1165,35 @@ document.addEventListener('click',e=>{
  case 'opening':dlg.close();go(0);Motion.opening();break
  case 'theme':switchTheme(b,!state.dark);break
  case 'pending':Inbox.open();break
- case 'jump':date=v;if(dlg.open)dlg.close();if(view===3)render(false);else go(3);break
- case 'shift':date=shift(date,i);render(false);break
- case 'date':modal('Escolher dia','<form>'+field('Data','date',date,'date','required min="1900-01-01" max="2200-12-31"')+submit('Ver rotina')+'</form>'+btn('today',0,'Voltar para hoje','link'),d=>{date=d.date;dlg.close();render(false)});break
- case 'today':date=day();dlg.close();render(false);break
+ case 'jump':if(dlg.open)dlg.close();if(view===3)Continuity.changeDay(v);else{date=v;go(3)}break
+ case 'shift':Continuity.changeDay(shift(date,i));break
+ case 'date':modal('Escolher dia','<form>'+field('Data','date',date,'date','required min="1900-01-01" max="2200-12-31"')+submit('Ver rotina')+'</form>'+btn('today',0,'Voltar para hoje','link'),d=>{dlg.close();Continuity.changeDay(d.date)});break
+ case 'today':dlg.close();Continuity.changeDay(day());break
  case 'stat':if(i===2)finance(b.classList.contains('detail')?1:0);else{go(3);$(i?'#habits':'.panels').scrollIntoView({block:'nearest'})}break
  case 'editM':edit('money',i);break
  case 'editT':edit('tasks',i);break
  case 'editH':edit('habits',i);break
  case 'delete':{
  const [key,k]=v.split(','),x=state[key][k]
- modal('Excluir este item?',btn('remove',v,x.series?'Só esta':'Excluir','primary wide')+(x.series?btn('remove',v+',series','Esta e as próximas','danger'):''))
+ if(!x)break
+ const title={tasks:'Excluir tarefa?',habits:'Excluir hábito?',money:'Excluir lançamento?'}[key]
+ const agent=key==='habits'?0:key==='money'?1:2
+ modal(title,'<div class="removeItem">'+face(agent,42)+'<strong>'+esc(x.name)+'</strong></div>'+
+  '<div class="removeChoices">'+btn('close',0,'Cancelar','soft')+btn('remove',v,x.series?'Só esta':'Excluir','erase')+'</div>'+
+  (x.series?btn('remove',v+',series','Esta e as próximas','danger'):''))
+ dlg.classList.add('confirmSheet')
+ b.closest('.swipeTrack')?.scrollTo({left:0,behavior:Motion.reduced()?'instant':'smooth'})
  break}
  case 'remove':{
  const [k,n,series]=v.split(','),undo=checkpoint(),x=state[k][n]
+ const settle=Continuity.removing(v)
  if(x.series&&!series&&!x.done)spawnNext(x)
  state[k]=state[k].filter(t=>{
   if(t!==x&&!(series&&x.series&&t.series===x.series&&t.date>=x.date))return true
   if(k==='tasks')Desk.unlink(t)
   return false
  })
- update();if(k==='money')finance();note('Excluído',undo);break}
+ update();if(k==='money')finance();else settle();note('Excluído',undo);break}
  case 'task':case 'habit':{
  const done=toggleRoutine(act,i,date)
  if(done===null)break

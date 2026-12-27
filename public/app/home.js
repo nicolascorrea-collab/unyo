@@ -246,6 +246,7 @@ const Home=(()=>{
    return btn('home-add',k,face(a.agent,74)+'<b>'+a.title+'</b><span>'+a.hint+'</span><strong>'+icon(draft.on.includes(k)?'edit':'plus',16)+(draft.on.includes(k)?'Ajustar':'Adicionar')+'</strong>','deckCard').replace('<button ','<button style="'+tint(k)+'" ')
   }).join('')+'</div><div class="widgetIndex">'+keys.map(k=>btn('home-add',k,icon(library[k].symbol,17)+'<span>'+library[k].title+'</span>'+icon(draft.on.includes(k)?'check':'plus',17))).join('')+'</div>'
   const deck=box.querySelector('.deck')
+  Motion.softEdges(deck)
   function depth(){
    if(Motion.reduced())return
    const center=deck.scrollLeft+deck.clientWidth/2

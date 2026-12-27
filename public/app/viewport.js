@@ -46,3 +46,64 @@
  for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventListener(g,e=>e.preventDefault(),{passive:false})
  document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false})
 })()
+
+// Resistência apenas no conteúdo do Início. Mantém a rolagem e os gestos nativos.
+;(()=>{
+ let finger=null,offset=0,spring
+ const enabled=()=>view===0&&!dlg.open&&!Motion.reduced()&&!document.hidden&&
+  !document.body.matches('.gated,.introActive,.arranging')&&main.querySelector('.hero')
+ function release(){
+  finger=null
+  if(!offset)return
+  const start=offset
+  offset=0
+  main.style.removeProperty('translate')
+  if(!enabled())return
+  spring=main.animate([{translate:'0 '+start+'px'},{translate:'0 '+(-start*.045)+'px',offset:.74},{translate:'0 0'}],
+   {id:'edgeReturn',duration:370,easing:'cubic-bezier(.2,.68,.29,1)'})
+ }
+ function clear(){
+  finger=null;offset=0;spring?.cancel();main.style.removeProperty('translate')
+ }
+ const passive={passive:true}
+ main.addEventListener('touchstart',e=>{
+  clear()
+  if(e.touches.length!==1||!enabled()||e.target.closest('input,textarea,select,.deck,.quickbar,.hlist'))return
+  const {clientX:x,clientY:y}=e.touches[0]
+  finger={x,y,last:y,pull:0}
+ },passive)
+ main.addEventListener('touchmove',e=>{
+  if(!finger)return
+  if(e.touches.length!==1||!enabled())return clear()
+  const {clientX:x,clientY:y}=e.touches[0]
+  if(!finger.vertical){
+   if(Math.hypot(x-finger.x,y-finger.y)<6)return
+   if(Math.abs(x-finger.x)>Math.abs(y-finger.y))return clear()
+   finger.vertical=true
+  }
+  const step=y-finger.last
+  finger.last=y
+  const end=document.documentElement.scrollHeight-innerHeight
+  if(scrollY<=1)finger.pull=Math.max(0,finger.pull+step)
+  else if(scrollY>=end-1)finger.pull=Math.min(0,finger.pull+step)
+  else finger.pull=0
+  if(!finger.pull&&!offset)return
+  offset=Math.sign(finger.pull)*32*(1-Math.exp(-Math.abs(finger.pull)/92))
+  main.style.translate=offset?'0 '+offset+'px':''
+ },passive)
+ main.addEventListener('touchend',release,passive)
+ main.addEventListener('touchcancel',release,passive)
+ document.addEventListener('visibilitychange',clear)
+ new MutationObserver(()=>{if(finger||offset||spring?.playState==='running')clear()}).observe(main,{childList:true})
+})()
+
+// Ao deslizar, o título da tarefa fica legível e os detalhes cedem espaço à ação.
+document.addEventListener('scroll',event=>{
+ const row=event.target
+ if(!row.matches?.('.swipeTrack'))return
+ const distance=Math.max(0,row.scrollLeft)
+ if(row.classList.contains('notice')){
+  row.classList.toggle('revealing',distance>0)
+  row.style.setProperty('--reveal',distance+'px')
+ }else row.style.setProperty('--detailOpacity',String(Math.max(0,1-distance/36)))
+},{capture:true,passive:true})

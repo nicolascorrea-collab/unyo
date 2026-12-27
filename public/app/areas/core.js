@@ -51,7 +51,9 @@ const Desk=(()=>{
   return true
  }
  function remove(title,text,fn){
-  form(title,line(text),'Confirmar exclusão',()=>{const undo=checkpoint();if(change(fn))note('Excluído',undo)})
+  modal(title,'<form>'+line(text)+'<div class="removeChoices">'+btn('close',0,'Cancelar','soft')+
+   '<button class="erase">Excluir</button></div></form>',()=>{const undo=checkpoint();if(change(fn))note('Excluído',undo)})
+  dlg.classList.add('confirmSheet')
  }
  function open(i,historyMode='pushState',when=day(),section=0){
   if(dlg.open)dlg.close()
@@ -81,6 +83,7 @@ const Desk=(()=>{
   tab=n
   history.replaceState(null,'','#'+ids[current]+'/'+n)
   render(false);window.scrollTo(0,0)
+  Continuity.enter(main.querySelector('.workGrid'),Math.sign(n-old)*16,3,'sectionIn')
   Continuity.glide($('.subnav')?.children[old],$('.subnav .active'))
   $('.subnav .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
  }
