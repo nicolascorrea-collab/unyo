@@ -329,7 +329,7 @@ function render(motion=true){Categorize.upgrade();syncHabits();if(typeof Checkou
  const highlight=view===0?Home.upcoming():null
  const old=view===0&&!motion?$('.hero'):null
  const strips=Object.fromEntries(['.toolbox','.quickbar'].map(k=>[k,view===0&&main.querySelector(k)?.scrollLeft||0]))
- main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox" role="group" aria-label="Áreas">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox" role="group" aria-label="Áreas">'+topAreas().map(i=>i===3?btn('go',5,face(i,32)+'Business'):btn('area',i,face(i,32)+Desk.titles[i])).join('')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
  for(const k of ['.toolbox','.quickbar']){const el=main.querySelector(k);if(el&&strips[k])el.scrollLeft=strips[k];Motion.softEdges(el)}
  Motion.homeArrival(view)
