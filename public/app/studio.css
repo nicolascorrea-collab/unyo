@@ -514,3 +514,12 @@ body.dark{--edge:rgb(242 238 255 / 12%)}
  }
  @keyframes weekGlide{from{translate:var(--week-from) 0}to{translate:0 0}}
 }
+.oldReading{position:absolute;pointer-events:none;overflow:hidden;text-align:left;z-index:1}
+.oldReading>span::before{content:attr(data-value)}
+.dates button{min-height:40px}
+.dates [data-act=shift]{min-width:36px}
+.dates .dateText{white-space:nowrap}
+@media(max-width:365px){.day .dates [data-act=shift]{min-width:30px}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .widgetWeek i{transition:height .34s cubic-bezier(.23,.78,.22,1)}
+}

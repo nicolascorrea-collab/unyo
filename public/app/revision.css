@@ -385,19 +385,12 @@ header nav button:disabled:active{transform:none;scale:1}
  .entrySheet :is(input,select,textarea,.nativePicker>span,.entryMoney,.chip){transition:background-color .23s,border-color .23s,box-shadow .23s,color .23s,transform .22s}
  .entrySheet .waterbar i{transform-origin:left;animation:groupMeter .65s cubic-bezier(.22,.8,.23,1) both}
  @keyframes entryHello{0%{rotate:-10deg;translate:0 3px}60%{rotate:5deg;translate:0 -2px}100%{rotate:0deg;translate:0}}
- body:not(.quiet) dialog:not(.opening)[open]{animation:sheetIn .34s cubic-bezier(.18,.82,.22,1)}
- @keyframes sheetIn{from{opacity:0;translate:0 28px}}
+ /* A abertura e o fechamento do painel pertencem ao Continuity. */
  @supports (transition-behavior: allow-discrete){
-  body:not(.quiet) dialog:not(.opening){
-   opacity:0;translate:0 24px;transition:opacity .17s,translate .22s,overlay .23s allow-discrete,display .23s allow-discrete
-  }
-  body:not(.quiet) dialog:not(.opening)[open]{opacity:1;translate:none;animation:none;transition:opacity .22s,translate .36s cubic-bezier(.18,.82,.22,1)}
-  body:not(.quiet) dialog:not(.opening):not([open]){pointer-events:none}
   body:not(.quiet) dialog:not(.opening)::backdrop{opacity:0;transition:opacity .22s,overlay .23s allow-discrete,display .23s allow-discrete}
   body:not(.quiet) dialog:not(.opening)[open]::backdrop{opacity:1}
   body:not(.quiet) dialog:not(.opening):not([open])::backdrop{pointer-events:none}
   @starting-style{
-   body:not(.quiet) dialog:not(.opening)[open]{opacity:0;translate:0 32px}
    body:not(.quiet) dialog:not(.opening)[open]::backdrop{opacity:0}
   }
  }

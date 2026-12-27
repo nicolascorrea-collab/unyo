@@ -1,8 +1,8 @@
-// Regra de navegação: expandir a partir do controle acionado e recolher ao mesmo ponto.
+// Perfil e busca mantêm a origem do toque. Formulários entram pela base.
 // O estado e o foco mudam no toque. Os efeitos são opcionais, nunca bloqueiam o salvamento.
 const Continuity=(()=>{
  const ease='cubic-bezier(.2,.8,.2,1)',still=()=>Motion.reduced()||document.hidden
- let sheets
+ let sheets,revision=0
  let source,root,sheetMotion,sourceBox,previousPage
  const box=el=>el?.getBoundingClientRect()
  function origin(el){
@@ -42,26 +42,45 @@ const Continuity=(()=>{
   detail?.animate([{scale:'.92',rotate:'-4deg'},{scale:'1',rotate:'0deg'}],
    {id:'panelDetail',duration:350,easing:ease})
  }
+ function formMotion(opening,from){
+  // A altura do painel define o trajeto, inclusive com o teclado aberto.
+  const height=box(dlg).height
+  const distance=Math.max(height,innerHeight-dlg.offsetTop)+14
+  const below={transform:'translateY('+distance+'px)'}
+  const frames=opening?[below,{transform:'translateY(0px)'}]:[{transform:from},below]
+  return dlg.animate(frames,{
+   id:opening?'formRise':'fold',fill:opening?'backwards':'forwards',
+   duration:opening?Math.min(360,235+height*.16):225,
+   easing:opening?'cubic-bezier(.19,.78,.23,1)':'cubic-bezier(.42,0,.77,.36)'
+  })
+ }
  function present(replacing){
-  const inside=$('#inside'),target=sourceBox
-  inside.getAnimations().filter(a=>a.id==='fadeInside').forEach(a=>a.cancel())
+  const inside=$('#inside'),target=sourceBox,version=++revision
+  inside.getAnimations().filter(a=>['fadeInside','sheetStep','sheetContent'].includes(a.id)).forEach(a=>a.cancel())
   sheetMotion?.cancel()
-  if(!replacing)root={el:source,point:target}
-  if(still()||!target)return
+  sheetMotion=null
+  if(!replacing||!root)root={el:source,point:target}
+  if(still())return
   const back=replacing&&['profile','inbox-return','back','onb-back'].includes(source?.dataset.act)
   queueMicrotask(()=>{
-   if(!dlg.open||!inside.isConnected||still())return
+   // Um segundo pedido no mesmo quadro invalida a abertura anterior.
+   if(version!==revision||!dlg.open||!inside.isConnected||still())return
    if(dlg.classList.contains('confirmSheet')){
     sheetMotion=dlg.animate([{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],
      {id:'confirmIn',duration:295,easing:'cubic-bezier(.18,.82,.24,1)'})
     return
    }
+   if(dlg.matches('.formSheet:not(.authSheet)')){
+    sheetMotion=formMotion(true)
+    return
+   }
+   if(!target)return
    const b=box(dlg)
    if(!replacing){
     root.soft=dlg.matches('.finder,.profileSheet,.inboxSheet')
     if(root.soft)return liftPanel(b,target)
     sheetMotion=dlg.animate([fold(b,target),expanded],{id:'unfold',duration:420,easing:'cubic-bezier(.27,.08,.17,1)'})
-    inside.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{delay:65,fill:'backwards',duration:325,easing:ease})
+    inside.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{id:'sheetContent',delay:65,fill:'backwards',duration:325,easing:ease})
    }else{
     const x=Math.min(b.width,Math.max(0,target.x-b.left)),y=Math.max(0,Math.min(target.y-b.top,b.height))
     inside.animate([{opacity:.45,scale:back?'1.035':'.94',transformOrigin:x+'px '+(y+dlg.scrollTop)+'px'},{opacity:1,scale:'1'}],{id:'sheetStep',duration:300,easing:ease})
@@ -70,13 +89,20 @@ const Continuity=(()=>{
  }
  function dismiss(){
   if(!dlg.open)return
-  const target=origin(root?.el)||root?.point
-  if(!target||still()){dlg.close();return}
   if(sheetMotion?.id==='fold'&&sheetMotion.playState==='running')return
+  ++revision
+  const target=origin(root?.el)||root?.point
+  const form=dlg.matches('.formSheet:not(.authSheet,.confirmSheet)')
+  if((!form&&!target)||still()){dlg.close();return}
   const css=getComputedStyle(dlg)
   const start={clipPath:css.clipPath==='none'?expanded.clipPath:css.clipPath,transform:css.transform,opacity:css.opacity}
   sheetMotion?.cancel()
   const confirm=dlg.classList.contains('confirmSheet')
+  if(form){
+   dlg.classList.add('receding')
+   finishDismiss(formMotion(false,start.transform))
+   return
+  }
   const soft=root.soft&&!confirm
   const frames=confirm?[{opacity:start.opacity,translate:'0 0'},{opacity:0,translate:'0 20px'}]:
    soft?[{opacity:start.opacity,transform:start.transform},nearControl(box(dlg),target)]:
@@ -85,10 +111,14 @@ const Continuity=(()=>{
   const effect=sheetMotion=dlg.animate(frames,{id:'fold',duration:confirm?195:soft?215:320,
    easing:soft?'cubic-bezier(.36,0,.45,1)':'cubic-bezier(.48,0,.28,1)',fill:'forwards'})
   if(!confirm&&!soft)$('#inside').animate([{opacity:1},{opacity:0}],{duration:230,fill:'forwards',id:'fadeInside'})
+  finishDismiss(effect)
+ }
+ function finishDismiss(effect){
+  sheetMotion=effect
   effect.onfinish=()=>{if(sheetMotion===effect){dlg.classList.add('folded');dlg.close()}}
  }
  dlg.addEventListener('cancel',e=>{if(dlg.open){e.preventDefault();dismiss()}})
- dlg.addEventListener('close',()=>{if(!dlg.open){sheetMotion?.cancel();root=null}})
+ dlg.addEventListener('close',()=>{if(!dlg.open){++revision;sheetMotion?.cancel();sheetMotion=null;root=null}})
  // Só o conteúdo acompanha a direção da navegação. As barras permanecem no lugar.
  function page(back=false,point=null){
   if(still()||dlg.open||document.body.classList.contains('gated'))return
@@ -138,8 +168,8 @@ const Continuity=(()=>{
  // Atualizações locais da agenda. Preserva o foco, as listas abertas e os
  // elementos que não mudaram. Os painéis extras ficam após o marcador.
  function pulse(el,direction){
-  if(!el||still())return
-  const label=el.matches('.dates button,.dailyDate button,.period button,.month')
+  if(!el||still()||el.closest('.stats.home'))return
+  const label=el.matches('.dateText,.dates button,.dailyDate button,.period button,.month')
   const id=label?'dateLabel':'dateStep'
   el.getAnimations().filter(a=>a.id===id).forEach(a=>a.cancel())
   el.animate([{translate:direction*(label?7:5)+'px 0',opacity:.5},{translate:'0 0',opacity:1}],
@@ -189,6 +219,60 @@ const Continuity=(()=>{
   template.innerHTML=html
   return template.content
  }
+ // Troca apenas os valores visíveis. A leitura antiga sai antes de a nova
+ // se acomodar, sem movimentar os controles ou inventar números intermediários.
+ function readings(grid,direction){
+  grid.querySelectorAll('.oldReading').forEach(el=>el.remove())
+  for(const a of grid.getAnimations({subtree:true}))if(a.id==='readingIn')a.cancel()
+  if(still())return ()=>{}
+  const visible=[]
+  for(const card of grid.querySelectorAll('[data-widget]')){
+   const r=box(card)
+   if(r.bottom<0||r.top>innerHeight)continue
+   const fields=['strong','.hint'].map(selector=>{
+    const find=()=>card.querySelector(':is(.measure,.tmain) > '+selector)
+    const el=find(),rect=box(el)
+    if(!rect?.height)return {find}
+    const css=getComputedStyle(el)
+    const ghost=document.createElement('span')
+    ghost.className='oldReading'
+    ghost.setAttribute('aria-hidden','true')
+    ghost.dataset.value=el.textContent
+    // Preserva a tipografia do complemento, como o "de 2 L" da água.
+    for(const node of el.childNodes){
+     const piece=document.createElement('span')
+     piece.dataset.value=node.textContent
+     if(node.nodeType===1){
+      const child=getComputedStyle(node)
+      for(const key of ['fontSize','fontWeight','letterSpacing','lineHeight','color','opacity'])piece.style[key]=child[key]
+     }
+     ghost.append(piece)
+    }
+    Object.assign(ghost.style,{left:rect.left-r.left+'px',top:rect.top-r.top+'px',
+     width:rect.width+'px',height:rect.height+'px',fontSize:css.fontSize,fontWeight:css.fontWeight,
+     letterSpacing:css.letterSpacing,lineHeight:css.lineHeight,color:css.color,opacity:css.opacity})
+    return {find,ghost}
+   })
+   visible.push({card,fields})
+  }
+  return ()=>{
+   for(const {card,fields} of visible){
+    fields.forEach(({find,ghost},i)=>{
+     const current=find()
+     if(ghost?.dataset.value===current?.textContent)return
+     const travel=direction*(i?6:11)
+     if(ghost){
+      card.append(ghost)
+      const out=ghost.animate([{transform:'none'},{transform:'translateY('+(-travel)+'px)',opacity:0}],
+       {id:'readingOut',duration:150,easing:'ease-in',fill:'forwards'})
+      out.onfinish=()=>ghost.remove()
+     }
+     current?.animate([{transform:'translateY('+travel+'px)',opacity:0},{transform:'translateY(0)'}],
+      {id:'readingIn',duration:245,delay:ghost?92+i*18:25,fill:'backwards',easing:'cubic-bezier(.19,.74,.2,1)'})
+    })
+   }
+  }
+ }
  function changeDay(next){
   const before=date
   if(next===before||next<'1900-01-01'||next>'2200-12-31')return
@@ -203,12 +287,14 @@ const Continuity=(()=>{
   const prev=box(current.querySelector('.weekday.current'))
   const sameWeek=prev&&current.querySelector('[data-act=jump][data-v="'+date+'"]')
   const first=box(current)
+  const settle=home?readings(current,direction):null
   if(home){
    const focus=main.querySelector('.dayFocus'),html=Home.focus(new Date(),highlight)
    if(focus&&!html)focus.remove()
    if(!focus&&html)main.querySelector('.day').insertAdjacentHTML('afterend',html)
   }
   patch(current,fragment(stats(highlight)).firstElementChild,direction)
+  settle?.()
   patch(main.querySelector('.dayLists'),fragment(agenda(home)).firstElementChild,direction)
   if(still())return
   const dy=first.top-box(current).top

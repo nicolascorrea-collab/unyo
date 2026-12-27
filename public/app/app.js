@@ -244,7 +244,7 @@ function rows(h=false,short=false){
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
 function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Tarefas do dia':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().filter(x=>!x.done).length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
-function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('edit',16),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
+function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('edit',16),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+'<span class="dateText">'+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'}))+'</span>')+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
@@ -366,16 +366,17 @@ function prepareEntry(agent){
   footer.append(saveButton)
  }
 }
-function modal(title,html,submit,agent){
+function modal(title,html,submit,agent,panelClass=''){
  delete dlg.dataset.tour
  const backToProfile=dlg.open&&(dlg.classList.contains('profileSheet')||dlg.hasAttribute('data-from-profile'))&&title!=='Meu perfil'
  dlg.toggleAttribute('data-from-profile',backToProfile)
  const replacing=dlg.open
  $('#inside').classList.remove('entrySheet')
- play.pause();talk=-1;summaryDay=null;dlg.className=''
+ play.pause();talk=-1;summaryDay=null;dlg.className=panelClass
  $('#inside').onchange=null;$('#inside').onclick=null
  $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
  const form=$('#inside form')
+ if(form&&submit)dlg.classList.add('formSheet')
  const marker=form?.dataset.entry
  if(marker!==undefined)agent=Number(marker)
  if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
@@ -997,22 +998,18 @@ function profile(){
   '<label class="prefSearch">'+icon('search',19)+'<input type="search" placeholder="Buscar no perfil" aria-label="Buscar no perfil" autocomplete="off"></label>'+
   '<div class="prefShortcuts">'+btn('homeEdit',0,face(2,34)+'Início')+btn('setupTeam',0,face(0,34)+'Equipe')+btn('help',0,face(5,34)+'Ajuda')+'</div>'+
   '<p class="noPrefs" role="status" hidden>Nenhum ajuste encontrado. Tente “senha” ou “tema”.</p>'+
+  group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+
+   '<label class="prow"><span class="pic">'+icon('moon',18)+'</span><span class="plabel">Tema escuro</span><input type="checkbox" class="switch" data-pref="dark" '+(state.dark?'checked':'')+'></label>'+row('opening',0,icon('spark',18),'Rever abertura')+row('install',0,icon('download',18),'Instalar Unyo'))+
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
   group('Notificações',row('inbox-settings','profile',icon('bell',18),'Meus avisos','Personalizar')+(user?row('reminders',0,icon('bell',18),'No celular',Push.on()?'Ligados':'Desligados'):'')+row('setupHealth',0,icon('water',18),'Água e "Como foi seu dia?"',h?.goal?Setup.liters(h.goal)+' por dia':'Configurar'))+
   group('Premium e Business',row('go',4,icon('heart',18),'Family','Casa organizada junto')+row('go',5,icon('chart',18),'Empresa','Equipe, tarefas e números')+row('report',0,icon('chart',18),'Relatório do mês',Plans.has('report')?'':'Premium')+row('themes',0,icon('spark',18),'Temas de cor',Plans.has('themes')?'':'Premium'))+
   (user?group('Integrações',row('calendar',0,icon('date',18),'Agenda do celular','iPhone, Google Agenda, Outlook')):'')+
   group('Equipe',row('memory',0,icon('spark',18),'Memória da equipe',(state.memory?.notes.length||0)+'')+row('onboard',0,icon('spark',18),'Configurar meu app')+row('setupTeam',0,icon('team',18),'Configurar assistentes'))+
-  group('Ajustes','<label class="prow"><span class="pic">'+icon('activity',18)+'</span><span class="plabel">Reduzir animações</span><input type="checkbox" class="switch" data-pref="quiet" '+(state.quiet?'checked':'')+'></label>'+
-   '<label class="prow"><span class="pic">'+icon('moon',18)+'</span><span class="plabel">Tema escuro</span><input type="checkbox" class="switch" data-pref="dark" '+(state.dark?'checked':'')+'></label>'+row('opening',0,icon('spark',18),'Rever abertura')+row('install',0,icon('download',18),'Instalar Unyo'))+
   group('Suporte',row('help',0,icon('book',18),'Ajuda','Versão 0.55')+row('feedback',0,icon('chat',18),'Enviar sugestão'))+
   group('Privacidade e dados',row('export',0,icon('download',18),'Exportar meus dados')+'<a class="prow" href="privacidade.html" target="_blank" rel="noopener"><span class="pic">'+icon('book',18)+'</span><span class="plabel">Política de privacidade</span>'+icon('right',16)+'</a>'+
    (state.seed?row('examples',0,icon('trash',18),'Remover dados de exemplo'):'')+(user?row('erase',0,icon('trash',18),'Excluir minha conta'):row('reset',0,icon('trash',18),'Apagar dados locais')))+
-  (user?btn('logout',0,'Sair da conta','wide link'):''))
- dlg.classList.add('profileSheet')
- const options=[...dlg.querySelectorAll('.pgroup')]
- const shortcuts=dlg.querySelector('.prefShortcuts')
- shortcuts.after(options.find(x=>x.querySelector('[data-pref=dark]')))
+  (user?btn('logout',0,'Sair da conta','wide link'):''),null,null,'profileSheet')
  const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  const search=dlg.querySelector('.prefSearch input')
  search.oninput=()=>{
@@ -1144,7 +1141,7 @@ document.addEventListener('click',e=>{
  case 'calendar':calendarLink();break
  case 'calNew':calendarLink(true);note('Link novo gerado. Assine de novo no calendário.');break
  case 'calCopy':navigator.clipboard?.writeText($('#inside').dataset.cal).then(()=>note('Link copiado'),()=>note('Não foi possível copiar.'));break
- case 'profile':profile();break
+ case 'profile':if(!dlg.open||!dlg.classList.contains('profileSheet'))profile();break
  case 'showPass':{
   const input=$('[name=password]');input.type=input.type==='text'?'password':'text'
   b.setAttribute('aria-label',input.type==='password'?'Mostrar senha':'Ocultar senha');b.innerHTML=eyeMarkup(input.type==='password')+' senha';Motion.swapIcon(b);break}

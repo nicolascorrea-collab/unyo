@@ -91,7 +91,7 @@ small{font-size:14px;color:var(--sub);font-weight:450}
 .agent>.ic{position:absolute;top:20px;right:22px}
 .ag0{background:#d6f7e9}.ag1{background:#dceaff}.ag2{background:#ffe3cf}.ag3{background:#eee3ff}.ag4{background:#ffdfef}.ag5{background:#fff0cb}.ag6{background:#e6e0ff}
 dialog{border:0;border-radius:30px;padding:0;background:var(--surface);color:var(--ink);width:min(94%,510px);max-height:92dvh;overscroll-behavior:contain;box-shadow:0 20px 90px #120a281a}
-dialog[open]{animation:open .37s cubic-bezier(.2,.9,.29,1.1)}
+dialog:not(.opening)[open]{animation:none}
 dialog::backdrop{background:#19152565;backdrop-filter:blur(6px)}
 body:has(dialog[open]){overflow:hidden}
 #inside{padding:25px}
