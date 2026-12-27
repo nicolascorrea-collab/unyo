@@ -1,6 +1,24 @@
 <!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#fafaf8"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+ // O iOS monta a barra de status antes de carregar a conta e o canvas.
+ function applySystemTheme(dark){
+  const root=document.documentElement,color=dark?'#151519':'#fafaf8'
+  root.style.backgroundColor=color
+  root.dataset.theme=dark?'dark':'light'
+  root.style.colorScheme=dark?'dark':'light'
+  document.querySelector('meta[name=theme-color]').content=color
+  document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content=dark?'black-translucent':'default'
+ }
+ try{
+  const last=localStorage.getItem('unyo.theme')
+  const dark=last?last==='dark':JSON.parse(localStorage.getItem('junto.app.v1')||'null')?.dark
+  applySystemTheme(dark??matchMedia('(prefers-color-scheme:dark)').matches)
+ }catch{applySystemTheme(matchMedia('(prefers-color-scheme:dark)').matches)}
+</script>
+<style>html[data-theme=dark] body:not(.dark),html[data-theme=dark] body:not(.dark) header{background:#151519}</style>
 <meta name="apple-mobile-web-app-title" content="Unyo">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preload" href="./abertura.m4a" as="audio" type="audio/mp4">

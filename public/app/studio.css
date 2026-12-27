@@ -351,11 +351,11 @@ body.gated header .bar{justify-content:center}
 
 /* Ações de formulário e cabeçalho */
 header{--progress:0}
-header.reading{box-shadow:0 6px 22px #1715370b;background:color-mix(in srgb,var(--surface) 96%,transparent)}
-header.reading .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);transform-origin:left;scale:var(--progress) 1;opacity:.55;pointer-events:none}
+header.pageScrolled{box-shadow:0 6px 22px #1715370b;background:color-mix(in srgb,var(--surface) 96%,transparent)}
+header.pageScrolled .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);transform-origin:left;scale:var(--progress) 1;opacity:.55;pointer-events:none}
 .bar{position:relative}
-header.reading #tools{color:var(--ink)}
-header.reading #logo .face{rotate:7deg;scale:1.06}
+header.pageScrolled #tools{color:var(--ink)}
+header.pageScrolled #logo .face{rotate:7deg;scale:1.06}
 .hlist .miniWidget .grip{right:0}
 main .hlist .miniWidget{padding-top:22px;padding-bottom:20px}
 main .stats.home.hlist>.metric[data-size="1x1"]{padding:23px 12px 20px}

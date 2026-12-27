@@ -56,7 +56,7 @@ const pi=Math.PI, sin=Math.sin,cos=Math.cos
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>x*x*(3-2*x),mix=(a,b,x)=>a+(b-a)*x
 function draw(t){
  const u=(a,b)=>clamp((t-a)/(b-a)), e=(a,b)=>ease(u(a,b)),out=(a,b)=>1-(1-u(a,b))**4
- const ink=palette[6],paper=state.dark?'#151519':'#faf9f6'
+ const ink=palette[6],paper=state.dark?'#151519':'#fafaf8'
  const c=ctx
  const w=canvas.width,h=canvas.height,k=Math.min(w/1080,h/1100);c.setTransform(k,0,0,k,w/2,h/2)
  c.clearRect(-w/k,-h/k,2*w/k,2*h/k)
@@ -334,7 +334,7 @@ function draw(t){
   const nav=document.querySelector('header nav')
   if(!nav||dlg.open)return
   const header=nav.closest('header')
-  header.classList.toggle('reading',y>12)
+  header.classList.toggle('pageScrolled',y>12)
   if(!reduced())header.style.setProperty('--progress',String(y/Math.max(1,document.documentElement.scrollHeight-innerHeight)))
   travel=delta*travel<0?delta:travel+delta
   if(y<24||travel<-18||reduced())nav.classList.remove('cruise')
