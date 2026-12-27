@@ -236,10 +236,11 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 :where(button,label,summary,a,[role=button],[data-act],.moodStrip,.chipset),:where(label,summary,button,.moodStrip,.chipset) *{-webkit-tap-highlight-color:transparent}
 .chipset label,.moodStrip.pick label{-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .chipset .slidingFill{z-index:3;overflow:hidden;font-style:normal}
-.chipset .choiceInk,.chipset .choiceInk b{position:absolute;display:grid;place-items:center;white-space:nowrap;color:inherit}
+.chipset .choiceInk,.chipset .choiceInk b{font-style:normal;position:absolute;display:grid;place-items:center;white-space:nowrap;color:inherit}
+.chipset.sliding input[type=radio]+span{transition:none!important}
 .chipset.sliding input[type=radio]:checked+span.gliding{color:var(--ink);border-color:var(--line);transition:none!important}
 .chipset input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
-.sliding:not(.chipset)>button:not(.gliding){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.sliding:not(.chipset):has(>.slidingFill)>button:not(.gliding){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
 .sliding>.gliding{border-color:transparent!important}
 .moodStrip.pick label:active{background:transparent}
 @media(prefers-reduced-motion:no-preference){
@@ -248,7 +249,7 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 }
 @keyframes moodNod{0%{transform:scale(.95)}25%{transform:translateY(2px) scale(1.06,.91)}60%{transform:translateY(-4px) rotate(-5deg) scale(1.15)}100%{transform:scale(1.12)}}
 @keyframes moodCaption{from{translate:0 3px;opacity:.6}}
-.workspace .period.careWeek{background:var(--card,var(--bg));border:1px solid var(--line);border-radius:22px;padding:7px;justify-content:space-between;gap:3px}
+.workspace .period.careWeek{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:7px;justify-content:space-between;gap:3px}
 .careWeek button:first-child,.careWeek button:last-child{border-radius:16px;background:var(--tint);color:var(--tone);width:44px}
 .careWeek button:nth-child(2){display:grid;align-content:center;gap:2px;line-height:1.25;flex:1;padding:4px}
 .careWeek small{color:var(--sub);font-size:13px;font-weight:450}
