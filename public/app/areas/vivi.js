@@ -620,7 +620,7 @@ const Care=(()=>{
  })
  function examsPage(){
   return panel('Meus exames',line('Compare dois laudos da mesma pessoa. A Vivi mostra a variação dos resultados com as referências do laboratório.')+
-   buttons(user?link('labCompare','','Ler dois laudos com IA'):'',link('labManual','','Digitar resultados','soft'))+line('Leve os laudos ao profissional que os solicitou. A leitura não substitui uma consulta.')+link('visit',0,'Planejar consulta','soft'))
+   buttons(user?link('labCompare','','Comparar dois PDFs'):'',link('labManual','','Digitar resultados','soft'))+line('Leve os laudos ao profissional que os solicitou. A leitura não substitui uma consulta.')+link('visit',0,'Planejar consulta','soft'))
  }
  const page=tab=>tab===5?cyclePage():tab===6?metricPage():tab===7?examsPage():tab===1?medicines():tab===2?evolution():tab===3?appointments():today()
  const weekAverage=k=>{const a=nums(Array.from({length:7},(_,i)=>C.entry(shift(day(),-i))?.[k]));return a.length?mean(a):null}
