@@ -154,3 +154,30 @@ dialog .showcase h1{display:none}
  body:not(.quiet) .tmood{transition:opacity .24s,transform .32s var(--ease)}
 }
 body.quiet details>summary:after,body.quiet details>summary .ic:last-child{transition:none}
+
+/* A barra interna fica acima das abas, mas sempre atrás do cabeçalho e do rodapé. */
+.workspace .workNav{z-index:3}
+.workspace[data-id="0"] .subnav{display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:6px;background:var(--surface);border:1px solid var(--line);box-shadow:0 5px 16px #14142708}
+.workspace[data-id="0"] .subnav::-webkit-scrollbar{display:none}
+.workspace[data-id="0"] .subnav::after,.workspace[data-id="0"] .subnav::before{display:none}
+.workspace[data-id="0"] .subnav button{flex:1 0 auto;min-width:68px;padding-inline:10px}
+.solFilters,.metricPick{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.solFilters button,.metricPick button{background:var(--pale);border-radius:30px;min-height:38px;padding:7px 11px;font-size:14px;color:var(--ink);transition:background .22s,color .22s}
+.solFilters [aria-pressed=true],.metricPick .chosen{background:var(--tint);color:var(--tone)}
+.solTicket{color:#302215;border-radius:21px;background:radial-gradient(circle at 90% 108%,#ffac19 0 16%,transparent 16.4%),radial-gradient(ellipse at 30% 160%,#ffce77 0 43%,transparent 43.5%),linear-gradient(140deg,#fff2c6,#ffdeae);position:relative;margin:15px 0;padding:18px 17px 29px;isolation:isolate}
+.solTicket h3{font-size:clamp(23px,5vw,32px);letter-spacing:-.055em;margin:17px 0 8px;line-height:1.07}
+.solTicket small,.solTicket b{display:block;font-size:14px}
+.solTicket small{margin-right:36px}
+.solTicket p{font-size:15px;margin:6px 15% 0 0}
+.solHeart{position:absolute;top:9px;right:9px;display:grid;place-items:center;background:#fff9;color:#6f4211;height:42px;width:42px;border-radius:50%}
+.solHeart.kept svg{fill:#cc305e;color:#cc305e}
+.cycleBoard{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;margin-block:12px}
+.cycleBoard button{background:var(--pale);border-radius:12px;min-height:37px;font-size:14px;color:var(--ink);padding:0}
+.cycleBoard button:disabled{opacity:.52}
+.cycleBoard .bleed{color:#6a1535;background:#ffd4e5}
+.cycleBoard .estimate{border:2px dashed #cd6397;opacity:1}
+.cycleBoard .symptom{ text-decoration:underline;text-underline-offset:4px }
+.cycleBoard [aria-current=date]{box-shadow:inset 0 0 0 2px var(--accent)}
+.labRow{padding:15px;border-radius:18px;background:var(--pale);margin:12px 0;overflow-wrap:anywhere}
+.labRow strong{font-size:19px;display:block;margin:6px 0}
+.labRow small{color:var(--sub)}
