@@ -99,11 +99,15 @@ const Statement=(()=>{
   }).sort((a,b)=>a.date.localeCompare(b.date))
   const dup=list.length-found.length
   if(!list.length&&!ledger)return modal('Importar extrato','<p>Nenhum lançamento reconhecido em “'+esc(fileName)+'”. Confira o formato OFX ou CSV.</p>'+btn('stmt-pick',0,'Escolher outro arquivo','primary wide'))
-  const rows=found.map((x,i)=>'<div><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><span><b>'+esc(x.name)+'</b><small>'+fmt(x.date,{dateStyle:'short'})+'</small>'+categoryField(x.amount>0?incomeCategory(x.name):category(x.name))+'</span><em>'+money(x.amount)+'</em></div>').join('')
-  modal('Importar extrato','<p class="fine">Revise os valores e as categorias. Saldos, aplicações e pagamentos de fatura reconhecidos ficam de fora.</p>'+
+  const row=(x,i)=>{
+   const mine=x.amount>0?incomeCategory(x.name):category(x.name)
+   return '<div class="stmtrow"><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><b>'+esc(x.name)+'</b><em'+(x.amount>0?' class="gain"':'')+'>'+money(x.amount)+'</em><select aria-label="Categoria de '+esc(x.name)+'">'+(x.amount>0?incomes:categories).map(c=>'<option'+(c===mine?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
+  }
+  const rows=found.map((x,i)=>(x.date!==found[i-1]?.date?'<h3>'+fmt(x.date,{weekday:'long',day:'numeric',month:'short'})+'</h3>':'')+row(x,i)).join('')
+  modal('Importar extrato','<p class="fine">Toque na categoria para trocar. Saldos, aplicações e pagamentos de fatura ficam de fora.</p>'+
    '<div class="stmtsum"></div><div class="stmtlist">'+rows+'</div>'+
    (dup?'<p class="fine">Já registrados ou repetidos · '+dup+'</p>':'')+
-   (ledger?'<label class="toggle"><input type="checkbox" id="ofxBalance">Ajustar saldo para '+money(ledger.value)+' em '+fmt(ledger.date,{dateStyle:'short'})+' conforme o OFX</label>':'')+
+   (ledger?'<label class="toggle stmtbal"><input type="checkbox" id="ofxBalance"><span>Ajustar saldo para '+money(ledger.value)+'<small>Saldo do banco em '+fmt(ledger.date,{day:'numeric',month:'short'})+'</small></span></label>':'')+
    btn('stmt-save',0,'Importar','primary wide'))
   $('#inside').onchange=totals
   totals()
