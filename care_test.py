@@ -82,6 +82,17 @@ with sync_playwright() as p:
  ev("state.money=[{name:'A',amount:58272,date:day()},{name:'B',amount:75000,date:shift(day(),1)},{name:'C',amount:-74117,date:shift(day(),1)}];state.bills=[];date=day();Desk.open(1)")
  assert 'No fim do mês deve ficar' in t.inner_text('.workBanner')
  t.locator('.bannerLink').tap();assert '591,55' in t.inner_text('dialog .total');ev("dlg.close()")
+ # Compra de fim de semana que o banco data para segunda já conta hoje; conta futura digitada à mão não
+ ev("state.money=[{name:'Banco',amount:58272,date:day(),adjustment:true},{name:'Pix',amount:75000,date:shift(day(),1),imp:'ofx:1',batch:'b'},{name:'Mercado',amount:-74117,date:shift(day(),1),imp:'ofx:2',batch:'b'}]");test("balance(day())===59155&&balance(shift(day(),1))===59155&&balance(shift(day(),-1))===0")
+ ev("state.money.push({name:'Aluguel',amount:-10000,date:shift(day(),1)})");test("balance(day())===59155&&balance(shift(day(),1))===49155");ev("state.money=[]")
+ # Hábito com número: tocar pergunta quanto foi, abaixo da meta não fecha, na meta fecha sozinho
+ ev("dlg.open&&dlg.close();state.diary={};state.habits=[{name:'Beber 4 L de água',days:[]},{name:'Dormir 8 horas',days:[]},{name:'Ler',days:[]}];date=day();go(3)")
+ test("habitLink(state.habits[0]).goal===4000")
+ t.locator('#habits .check').nth(0).tap();test("dlg.open&&!state.habits[0].days.length");t.locator('.dayPick').nth(1).tap();test("state.diary[day()].water===2000&&!state.habits[0].days.length")
+ t.locator('#habits .check').nth(0).tap();t.locator('[data-act=habitSet]').first.tap();test("state.diary[day()].water===4000&&state.habits[0].days.includes(day())")
+ t.locator('#habits .check').nth(1).tap();t.fill('.habitOther input','6,5');t.locator('.habitOther button').tap();test("state.diary[day()].sleep===6.5&&!state.habits[1].days.length")
+ t.locator('#habits .check').nth(0).tap();t.locator('.dayPick').first.tap();test("state.diary[day()].water===1000&&!state.habits[0].days.length")
+ t.locator('#habits .check').nth(2).tap();test("state.habits[2].days.includes(day())&&!dlg.open");ev("state.habits=[];state.diary={}")
  # Conversa: frases simples no aparelho, IA com autorização, cartões, editar e desfazer
  ev("dlg.open&&dlg.close();state.logs={};state.meds=[{id:'x',name:'Losartana',times:['08:00','20:00'],start:day()}];state.doses={};state.measures=[];state.diary={};state.menu=null;state.memory={notes:[],share:false};chat(0)")
  def say(text):ev("x=>send(x)",text)

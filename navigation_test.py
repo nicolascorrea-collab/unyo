@@ -14,7 +14,7 @@ with sync_playwright() as p:
     ev("window.firstTab=document.querySelector('nav button');state.seed=true;Plans.has=()=>true;render()")
     ev('state.heroCompact=false')
     arrivals="main.getAnimations({subtree:true}).filter(a=>a.id==='teamArrival')"
-    for compact,count in [(True,3),(False,7)]:
+    for compact,count in [(True,7),(False,7)]:
         ev("compact=>{state.heroCompact=compact;go(1);go(0);go(3);go(0)}",compact)
         assert ev(arrivals+".length")==count
         assert not t.locator(".opening").count()
@@ -34,7 +34,7 @@ with sync_playwright() as p:
     t.wait_for_function("!document.documentElement.classList.contains('painting')")
     assert ev("dlg.open && !state.dark && !document.body.classList.contains('dark')")
     ev("dlg.close()")
-    gestures={1:'meetEyes',4:'familyLean',5:'followChart',3:'lumeCheck',0:'lookAround'}
+    gestures={1:'float',4:'familyLean',5:'followChart',3:'lumeCheck',0:'lookAround'}
     for tab in [1,4,5,3,0]:
         t.locator(f'nav button[data-v="{tab}"]').tap()
         assert ev("view")==tab

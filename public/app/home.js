@@ -99,7 +99,7 @@ const Home=(()=>{
    if(k==='tasks')data=tasks().map(x=>[x.name,x.done?'Concluída':x.time||'Pendente'])
    if(k==='habits')data=state.habits.filter(x=>dueOn(x,date)).map(x=>[x.name,x.days.includes(date)?'Feito':'Pendente'])
    if(k==='goals')data=(state.goals||[]).map(x=>[x.name,Goals.pct(x.current,x.target)+'%'])
-   if(k==='money')data=state.money.filter(x=>x.date<=date).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>[x.name,money(x.amount)])
+   if(k==='money')data=state.money.filter(x=>paidOn(x)<=date).sort((a,b)=>b.date.localeCompare(a.date)).map(x=>[x.name,money(x.amount)])
    if(k==='spend'){
     const by=new Map()
     for(const x of spendingItems(date.slice(0,7),date))if(x.amount<0)by.set(x.category||'Outros',(by.get(x.category||'Outros')||0)-x.amount)

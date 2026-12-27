@@ -252,17 +252,40 @@ const Continuity=(()=>{
   active.style.setProperty('--week-from',offset+'px')
   active.classList.add('movingDay')
  }
- function glide(old,next){
+ // Indicador do rodapé, usado em toda troca de aba ou opção: a borda da frente sai antes e a de trás
+ // vem depois, então o fundo se estica na direção do toque e assenta na nova casa.
+ const LEAD='cubic-bezier(.23,.38,.16,1)',TRAIL='cubic-bezier(.32,.14,.16,1)'
+ function spot(el,host){
+  const a=box(el),h=box(host)
+  // offsetLeft ignora o encolhimento do toque.
+  return el.offsetParent===host?{x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}:
+   {x:a.left-h.left+host.scrollLeft-host.clientLeft,y:a.top-h.top+host.scrollTop-host.clientTop,w:a.width,h:a.height}
+ }
+ function glide(old,next,host=next?.parentElement){
   if(!old||!next||old===next||still())return
-  const parent=next.parentElement,a=box(old),b=box(next)
-  if(!a.width||!b.width)return
-  const pill=document.createElement('i')
+  if(getComputedStyle(host).position==='static')host.classList.add('glideHost')
+  host.style.isolation='isolate'
+  // No meio de outra troca, parte de onde o fundo está agora.
+  const moving=host.querySelector(':scope>.slidingFill')
+  let from=old instanceof Element?spot(old,host):old
+  if(moving){const m=box(moving),h=box(host);from={x:m.left-h.left+host.scrollLeft-host.clientLeft,y:m.top-h.top+host.scrollTop-host.clientTop,w:m.width,h:m.height};moving.remove()}
+  host.querySelectorAll('.gliding').forEach(el=>el.classList.remove('gliding'))
+  // Sem a transição de fundo dos botões, a cor lida já é a final e nada pisca na chegada.
+  host.classList.add('sliding')
+  const to=spot(next,host);if(!from.w||!to.w)return host.classList.remove('sliding')
+  const css=getComputedStyle(next),pill=document.createElement('i'),W=host.clientWidth,right=o=>W-o.x-o.w+'px'
   pill.className='slidingFill'
-  pill.style.cssText='left:'+next.offsetLeft+'px;top:'+next.offsetTop+'px;width:'+b.width+'px;height:'+b.height+'px;background:'+getComputedStyle(next).backgroundColor+';border-radius:'+getComputedStyle(next).borderRadius
-  parent.querySelector('.slidingFill')?.remove()
-  parent.append(pill);next.classList.add('gliding')
-  const done=()=>{next.classList.remove('gliding');pill.remove()}
-  pill.animate([{transform:'translateX('+(a.left-b.left)+'px) scaleX('+a.width/b.width+')'},{transform:'none'}],{duration:355,easing:ease}).finished.then(done,done)
+  pill.style.cssText='left:'+to.x+'px;right:'+right(to)+';top:'+to.y+'px;height:'+to.h+'px;background:'+css.backgroundColor+';border-radius:'+css.borderRadius+';box-shadow:'+css.boxShadow
+  host.append(pill);next.classList.add('gliding')
+  const ahead=to.x>=from.x
+  const all=[
+   pill.animate([{left:from.x+'px'},{left:to.x+'px'}],{id:'choice',duration:ahead?550:510,easing:ahead?TRAIL:LEAD}),
+   pill.animate([{right:right(from)},{right:right(to)}],{id:'choice',duration:ahead?510:550,easing:ahead?LEAD:TRAIL}),
+   pill.animate([{top:from.y+'px',height:from.h+'px'},{top:to.y+'px',height:to.h+'px'}],{id:'choice',duration:530,easing:LEAD})]
+  const sign=ahead?1:-1
+  next.querySelector('svg')?.animate([{rotate:-9*sign+'deg',translate:-3*sign+'px 0'},{rotate:3*sign+'deg',translate:'0 -3px',offset:.4},{rotate:'0deg',translate:'0 0'}],{id:'choiceIcon',duration:480,easing:'cubic-bezier(.22,.7,.24,1)'})
+  const done=()=>{if(!pill.isConnected)return;next.classList.remove('gliding');pill.remove();void next.offsetWidth;host.classList.remove('sliding')}
+  Promise.all(all.map(a=>a.finished)).then(done,done)
  }
  const active=new WeakMap()
  document.addEventListener('click',e=>{

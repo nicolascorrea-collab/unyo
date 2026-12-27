@@ -33,7 +33,7 @@ p{font-size:18px;letter-spacing:-.025em;color:var(--sub);margin:10px 0 23px}
 .primary{border-radius:44px;color:white;background:#19191e;padding:0 24px;min-height:52px;font-weight:560}
 .dark .primary:not(.hero .primary){background:#e9e3ff;color:#18181c}
 .pile{position:absolute;width:50%;right:2.1%;bottom:-2%;aspect-ratio:500/270}
-.pile button{position:absolute;rotate:var(--r);transition:translate var(--slow) var(--ease)}
+.pile button{position:absolute;rotate:var(--r);transition:translate .42s cubic-bezier(.18,.85,.32,1.7)}
 .pile button:hover,.pile button:focus-visible{translate:0 -11%;z-index:2}
 .pile button .face{width:100%!important}
 .pile .face,.stage .face,.agent .face{animation:float var(--t) ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.71s)}
@@ -118,7 +118,7 @@ input,select{display:block;font-size:16px;width:100%;border:1px solid var(--line
 .chips{display:flex;gap:7px;overflow:auto;margin:10px 0;scrollbar-width:none}
 .chips button{background:var(--pale);border-radius:40px;padding:10px 15px;font-size:14px;flex:none}
 .compose{gap:9px}.compose input{margin:0;border-radius:30px;padding-left:19px}.compose button{width:52px;flex:none}
-#toast{position:fixed;z-index:8;bottom:calc(30px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,25px);opacity:0;color:white;background:#19191e;border:1px solid #555;border-radius:25px;padding:12px 22px;pointer-events:none;transition:var(--slow);width:max-content;max-width:90%;text-align:center}
+#toast{position:fixed;z-index:8;bottom:calc(30px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,25px);opacity:0;color:white;background:#19191e;border:1px solid #555;border-radius:25px;padding:12px 22px;pointer-events:none;transition:.3s;width:max-content;max-width:90%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .confetti{position:fixed;width:8px;height:11px;border-radius:4px;pointer-events:none;z-index:4}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
@@ -442,9 +442,10 @@ button{-webkit-tap-highlight-color:transparent}
 
 /* Optical baseline: center the lowercase letters against Juno's eyes. */
 #logo img{transform:translateY(10%)}
-html,body{overscroll-behavior:none;overflow-x:clip}
+/* contain mantém o elástico nativo do aparelho e só impede o puxar para recarregar */
+html,body{overscroll-behavior:none contain;overflow-x:clip}
 html:has(dialog[open]){overflow:hidden}
-dialog{overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;scroll-padding-block:18px}
+dialog{overflow-x:hidden;overflow-y:auto;overscroll-behavior:none contain;scroll-padding-block:18px}
 #inside,#inside form,#inside label,#inside input,#inside select{min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
 #inside input:is([type=date],[type=time]){
  -webkit-appearance:none;appearance:none;display:block;inline-size:100%;height:52px;

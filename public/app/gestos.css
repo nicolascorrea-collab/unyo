@@ -70,3 +70,49 @@ fieldset legend{padding-inline:0}
 .dark .entrySheet .entrySave button.primary{background:var(--entryTint);color:#19191e}
 .workspace .inlineLink{color:var(--tone)}.dark .workspace .inlineLink{color:var(--tint)}
 .workPanel>.workTitle~.workRow:last-child{margin-bottom:-10px}
+/* O fundo das abas internas fica acima da barra e abaixo do texto, como no rodapé */
+.workspace .subnav::before{z-index:-3}.workspace .subnav::after{z-index:-2}
+.sliding>*,.sliding>label>span{transition-property:color!important}
+:is(.chips,.flowchips,.carePick,.careSpan,.modes,.findFilters,.quickdays,.wchips,.cupChoices,.chipset){position:relative;isolation:isolate}
+/* Início: todos os assistentes em uma fileira, para arrastar e escolher */
+.toolbox{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;margin-inline:0;padding-block:3px}.toolbox::-webkit-scrollbar{display:none}
+.toolbox button{flex:1 0 auto;min-width:118px;scroll-snap-align:start}
+@media(max-width:500px){.toolbox{gap:9px}.toolbox button{flex:0 0 23.6%;min-width:88px;min-height:74px;padding:9px 4px}}
+.thread .between b i{font-style:normal;font-weight:450;font-size:14px;color:var(--sub);margin-left:7px;letter-spacing:-.02em}
+
+/* Medidas únicas de espaço no celular. Lateral da página 16, entre cartões 16, dentro do cartão 20 (16 nos pequenos),
+   entre seções 24, título até o conteúdo 12, canto 22. Nenhuma tela define as suas. */
+@media(max-width:800px){
+ :root{--page:16px;--gap:16px;--card:20px;--tile:16px;--section:24px;--head:12px;--corner:22px}
+ main.wrap,header .wrap.bar{width:auto;margin-inline:var(--page)}
+ main.wrap{--space:var(--gap);--inset:var(--card)}
+ main :is(.workGrid,.goals,.goalCards,.careTiles,.panels,.dayLists,.gwgrid),main .stats.home:not(.hlist),.workspace .workGrid,.grp .grpsec .workGrid{gap:var(--gap)}
+ main :is(.panels,.dayLists){margin-top:var(--gap)}
+ .workspace .workPanel,main .card.list,.grp .grpsec .workPanel,main .metric,main .workBanner{padding:var(--card);border-radius:var(--corner)}
+ .workspace .workPanel:has(>.foldy:only-child){padding-block:8px}.workspace .workPanel:is(:has(>.workRow:only-child),.careSoon){padding-block:4px}
+ .workspace .workPanel.goals:has(.goalCards),#grp-family .workPanel:has(.goalCards){padding:0}
+ main .goalCard,main .planner>.card,main .hero,.workspace .workHero,main .dayFocus,.grp .gw,main .careTile{border-radius:var(--corner)}
+ .workspace .workHero{padding:var(--card);margin-bottom:var(--gap)}
+ .workspace .workHero .primary{padding-block:var(--btn-y)}
+ .workspace .subnav{margin-bottom:var(--gap)}.workspace .period{margin:0 0 var(--gap)}
+ main .stats.home:not(.hlist)>.metric[data-size="1x1"],.grp .gwgrid:not(.hlist) .gw[data-size="1x1"],main .careTile,main .dayFocus{padding:var(--tile)}
+ main .workTitle{margin-bottom:var(--head)}
+ main>.between.day{margin:var(--section) 0 var(--head)}
+ main .dayFocus{margin:0 0 var(--gap)}main .toolbox{margin-top:var(--gap)}
+ .workspace .careFoot,main .careMore{margin-block:0}
+}
+@media(max-width:365px){:root{--page:12px;--gap:12px;--card:16px;--tile:12px}}
+@media(max-width:800px){
+ main>.between.day:first-child{margin-top:0}
+ main .logs{padding:8px var(--card);border-radius:var(--corner)}
+ .goals>.fine{margin-top:0}
+ dialog:is(.formSheet,.areaSheet,.daySheet,.confirmSheet):not(.chat,.inboxSheet,.finder,.authSheet) #inside{padding-inline:var(--card)}
+}
+.workPanel>details:not([class])>summary{list-style:none;display:flex;align-items:center;min-height:44px;font-weight:540}.workPanel>details:not([class])>summary::-webkit-details-marker{display:none}
+.workPanel>details:not([class])>summary::after{content:"";width:8px;height:8px;margin:0 5px 0 auto;border:solid var(--sub);border-width:0 1.8px 1.8px 0;rotate:-45deg;transition:rotate var(--slow) var(--ease)}
+.workPanel>details:not([class])[open]>summary::after{rotate:45deg}
+.workPanel>details:not([class]):last-child{margin-bottom:-8px}
+/* Hábito que depende de um número */
+#inside .habitNow p{margin:0 0 12px;font-size:15px;color:var(--sub)}.habitNow b{color:var(--ink)}
+.habitOther{display:flex;gap:10px;align-items:flex-end;margin-top:18px}.habitOther label{flex:1;margin:0}.habitOther .soft{flex:none;min-height:51px;background:var(--pale);border-radius:99px}
+.dayPick.on{background:var(--ink);color:var(--surface)}

@@ -93,21 +93,15 @@ const Desk=(()=>{
    b.classList.toggle('active',selected)
    b.setAttribute('aria-pressed',String(selected))
   }
-  controls.querySelector('.slidingFill')?.remove()
-  area.className=next.className
-  // A barra de seções e o seletor do assistente continuam montados.
-  const currentNav=area.querySelector('.workNav')
-  const nextNav=next.querySelector('.workNav')
-  const talk=currentNav.querySelector('.areaTalk')
-  if(!tab)talk?.remove()
-  else if(!talk)currentNav.append(nextNav.querySelector('.areaTalk'))
-  area.querySelector(':scope > .workHero')?.remove()
-  const hero=next.querySelector(':scope > .workHero')
-  if(hero)controls.before(hero)
+  // Capa, barra de abas e seletor continuam montados: só o conteúdo muda.
+  const said=area.querySelector('.workHero p'),says=next.querySelector('.workHero p')
+  if(said&&says&&said.textContent!==says.textContent)said.textContent=says.textContent
   while(controls.nextSibling)controls.nextSibling.remove()
   const content=next.querySelector('.subnav')
   while(content.nextSibling)area.append(content.nextSibling)
-  if(window.scrollY)window.scrollTo({top:0,behavior:Motion.reduced()?'instant':'smooth'})
+  // Quem já rolou volta ao começo do conteúdo, com as abas presas no topo, sem subir até a capa.
+  const start=area.querySelector('.workGrid').getBoundingClientRect().top+scrollY-controls.offsetHeight-(parseFloat(getComputedStyle(controls).top)||0)-14
+  if(scrollY>start)scrollTo({top:start,behavior:'instant'})
   Continuity.enter(main.querySelector('.workGrid'),Math.sign(n-old)*16,3,'sectionIn')
   Continuity.glide($('.subnav')?.children[old],$('.subnav .active'))
 
@@ -145,19 +139,17 @@ const Desk=(()=>{
  }
  function teamPage(){
   const plan=Checkout.current(),badge=plan==='business'?' · Business':plan==='premium'?' · Premium':' · Demonstração'
-  if(current===-1)return '<div class="teamTitle"><h1>Equipe</h1>'+btn('go',2,icon('chat',18)+'Conversas','soft')+'</div><div class="areasGrid">'+order.map(i=>{
-   const m=modules[i]
-   return link('area',i,face(i,88)+'<span><small>'+names[i]+(i===3&&plan!=='business'?' · Business':'')+'</small><b>'+titles[i]+'</b><em>'+esc(m.summary())+'</em></span>'+icon('up',19),'areaTile ag'+i).replace('class="areaTile','style="--tint:'+colors[i]+';--tone:'+themes[i]+'" class="areaTile')
-  }).join('')+'</div>'
+  // As áreas ficam no Início. Aqui é onde se fala com cada um.
+  if(current===-1)return team(true)
   const i=current,m=modules[i]
   // Zuri vem com o Business: sem o plano, a área mostra o que ela faz e como liberar.
   if(i===3&&typeof Plans!=='undefined'&&!Plans.has('zuri'))return '<div class="workspace" data-id="3" style="--tone:'+themes[3]+';--tint:'+colors[3]+'"><div class="workNav"><button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button></div>'+Zuri.locked()+'</div>'
-  return '<div class="workspace'+(tab?' innerArea':'')+'" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
+  return '<div class="workspace'+''+'" data-id="'+i+'" style="--tone:'+themes[i]+';--tint:'+colors[i]+'">'+
    '<div class="workNav">'+'<button type="button" class="back" data-act="back">'+icon('left',16)+'Voltar</button>'+
     '<div class="swap"><button type="button" class="swapBtn" data-act="swap-open" aria-haspopup="true" aria-expanded="false">'+face(i,26)+'<span>'+titles[i]+'</span>'+icon('down',14)+'</button>'+
-    '<div class="swapMenu" role="menu" hidden>'+order.map(n=>'<button type="button" role="menuitem" class="swapItem ag'+n+(n===i?' on':'')+'" data-act="swap-go" data-v="'+n+'" style="--tint:'+colors[n]+';--tone:'+themes[n]+'">'+face(n,30)+'<span><b>'+titles[n]+'</b><small>'+names[n]+'</small></span>'+(n===i?icon('check',16):'')+'</button>').join('')+'</div></div>'+(tab?btn('chat',i,icon('chat',20),'round areaTalk','Falar com '+names[i]):'')+'</div>'+
-   (tab?'':
-   '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+Desk.prop(i)+'</aside></section>')+
+    '<div class="swapMenu" role="menu" hidden>'+order.map(n=>'<button type="button" role="menuitem" class="swapItem ag'+n+(n===i?' on':'')+'" data-act="swap-go" data-v="'+n+'" style="--tint:'+colors[n]+';--tone:'+themes[n]+'">'+face(n,30)+'<span><b>'+titles[n]+'</b><small>'+names[n]+'</small></span>'+(n===i?icon('check',16):'')+'</button>').join('')+'</div></div>'+'</div>'+
+   // A capa do assistente acompanha todas as abas da área.
+   '<section class="workHero"><div><b>'+names[i]+(i===3?badge:'')+'</b><h1>'+titles[i]+'</h1><p>'+esc(m.summary())+'</p>'+btn('chat',i,icon('chat',17)+'Falar com '+names[i],'primary')+'</div>'+Desk.art(i)+'<aside>'+face(i,162)+icon('spark',36)+Desk.prop(i)+'</aside></section>'+
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    sectionContent(m)+'<!--end-period-->'+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.

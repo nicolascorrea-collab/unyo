@@ -137,16 +137,8 @@ const Gestos=(()=>{
   setTimeout(()=>{if(wrap.isConnected)wrap.replaceWith(next)},SLOW+k*22+60)
  }
  function slide(p,el){
-  const parent=el.parentElement,css=getComputedStyle(el),fill=css.backgroundColor
-  if(el.classList.contains('gliding')||parent.querySelector('.slidingFill')||/, 0\)$|transparent/.test(fill))return
-  parent.classList.add('glideHost')
-  const pill=document.createElement('i');pill.className='slidingFill'
-  pill.style.cssText='left:'+el.offsetLeft+'px;top:'+el.offsetTop+'px;width:'+el.offsetWidth+'px;height:'+el.offsetHeight+'px;background:'+fill+';border-radius:'+css.borderRadius
-  // A posição é relativa ao grupo, que pode ter acabado de virar a referência.
-  pill.style.left=el.offsetLeft+'px';pill.style.top=el.offsetTop+'px'
-  parent.append(pill);el.classList.add('gliding')
-  const done=()=>{el.classList.remove('gliding');pill.remove()}
-  pill.animate([{translate:p.x-el.offsetLeft+'px '+(p.y-el.offsetTop)+'px',width:p.w+'px',height:p.h+'px'},{translate:'0 0',width:el.offsetWidth+'px',height:el.offsetHeight+'px'}],{id:'choice',duration:SLOW,easing:EASE}).finished.then(done,done)
+  if(el.classList.contains('gliding'))return
+  Continuity.glide(p,el)
  }
  // O ícone antigo vira o novo, e o botão cresce até caber o texto novo.
  function morph(root){
@@ -199,16 +191,8 @@ const Gestos=(()=>{
  document.addEventListener('change',e=>{
   const input=e.target;if(!input.matches?.('.chipset input[type=radio]')||still())return
   const set=input.closest('.chipset'),next=input.nextElementSibling,old=set.dataset.at&&JSON.parse(set.dataset.at)
-  const spot=el=>({x:el.offsetLeft,y:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight})
   set.classList.add('glideHost')
-  if(old){
-   const to=spot(next),css=getComputedStyle(next),pill=document.createElement('i');pill.className='slidingFill'
-   set.querySelectorAll('.slidingFill').forEach(x=>x.remove());set.querySelectorAll('.gliding').forEach(x=>x.classList.remove('gliding'))
-   pill.style.cssText='left:'+to.x+'px;top:'+to.y+'px;width:'+to.w+'px;height:'+to.h+'px;background:'+css.backgroundColor+';border-radius:'+css.borderRadius
-   set.append(pill);next.classList.add('gliding')
-   const done=()=>{next.classList.remove('gliding');pill.remove()}
-   pill.animate([{translate:old.x-to.x+'px '+(old.y-to.y)+'px',width:old.w+'px'},{translate:'0 0',width:to.w+'px'}],{id:'choice',duration:SLOW,easing:EASE}).finished.then(done,done)
-  }
+  if(old)Continuity.glide(old,next,set)
  })
  document.addEventListener('click',e=>{
   const set=e.target.closest?.('.chipset');if(!set||e.target.matches('input'))return

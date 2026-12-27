@@ -250,8 +250,8 @@ header nav button:disabled:active{transform:none;scale:1}
 }
 @media(prefers-reduced-motion:no-preference){
  @media(max-width:800px){
-  header nav::before{transition:left var(--slow) var(--ease)}
-  header nav button{transition:color var(--fast) var(--ease)}
+  header nav::before{transition:left .38s cubic-bezier(.22,.84,.23,1.06)}
+  header nav button{transition:color .2s ease}
  }
  body:not(.introActive) #logo .face{transform-origin:48% 78%;animation:junoNod 9s ease-in-out infinite}
  body:not(.introActive) #logo .face g{animation:junoGlance 9s ease-in-out infinite}
@@ -394,7 +394,7 @@ header nav button:disabled:active{transform:none;scale:1}
 
 /* A cena fica no lugar. Os gestos pertencem aos personagens. */
 @media(prefers-reduced-motion:no-preference){
- header nav button .ic{transition:scale var(--slow) var(--ease),translate var(--slow) var(--ease)}
+ header nav button .ic{transition:scale .36s ease,translate .36s ease}
  header nav button.selected .ic{scale:1.055;translate:0 -1px}
  main .pile .face,main .areaTile .face,main .planSummary .face,main .groupArt>.face{
   transform-origin:50% 78%;animation:unyoBreathe calc(4s + var(--t)) ease-in-out infinite;
@@ -785,13 +785,13 @@ dialog.profileSheet[open]{height:var(--sheet-height,92dvh)}
  @keyframes risePoint{15%,76%{transform:none}28%{transform:translate(-6.78px,4.62px)}49%,60%{transform:translate(8.475px,-5.775px)}}
  @media(max-width:800px){
   body:not(.quiet) header nav::before{
-   transition:left var(--slow) var(--ease),right var(--slow) var(--ease)
+   transition:left .55s cubic-bezier(.32,.14,.16,1),right .51s cubic-bezier(.23,.38,.16,1)
   }
   body:not(.quiet) header nav.reverse::before{
-   transition:left var(--slow) var(--ease),right var(--slow) var(--ease)
+   transition:left .51s cubic-bezier(.23,.38,.16,1),right .55s cubic-bezier(.32,.14,.16,1)
   }
  }
- .tabArt :is(path,rect,circle){transition:fill-opacity var(--slow),opacity var(--slow)}
+ .tabArt :is(path,rect,circle){transition:fill-opacity .28s,opacity .28s}
  .tabArt :is(g,path){transform-box:fill-box;transform-origin:center}
  .selected .roof{animation:roofHello .74s ease-in-out}
  .selected .homeEyes{animation:winkHome .82s ease-in-out}

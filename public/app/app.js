@@ -74,7 +74,10 @@ function note(msg,undo=null,status="info",effect=''){let t=$('#toast');(dlg.open
  void t.offsetWidth;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),undo?7000:2800)}
 function warn(msg){note(msg,null,'error')}
 const tasks=(d=date)=>state.tasks.filter(x=>x.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
-const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
+// O banco data compras de fim de semana e feriado no próximo dia útil, mas elas já saíram da conta.
+// O que veio do extrato com data dos próximos dias conta no saldo de hoje, igual ao app do banco.
+const paidOn=x=>x.imp&&x.date>day()&&x.date<=shift(day(),5)?day():x.date
+const balance=d=>state.money.reduce((s,x)=>s+(paidOn(x)<=d?x.amount:0),0)
 const habits=d=>state.habits.filter(x=>dueOn(x,d)&&x.days.includes(d)).length
 // Hábitos com dias da semana: só contam nos dias em que estão marcados (sem dias = todo dia).
 const dueOn=(x,d)=>!x.freq?.length||x.freq.includes(new Date(d+'T12:00').getDay())
@@ -90,8 +93,8 @@ function habitLink(x){
  const word='(\\d+(?:[.,]\\d+)?|'+Object.keys(NUMW).join('|')+')'
  const unit=x.unit,t=+x.target||0
  if(/agua/.test(n)||(/beb/.test(n)&&/litro|copo|ml/.test(n))||unit==='copos'||unit==='ml'){
-  // Meta definida no hábito > meta de água da pessoa (tour da Vivi) > número escrito no nome.
-  let ml=unit==='ml'&&t?t:unit==='copos'&&t?t*(typeof Tracker!=='undefined'?Tracker.cup():250):state.profile?.health?.goal||null
+  // Meta definida no hábito > número escrito no nome > meta de água da pessoa (tour da Vivi).
+  let ml=unit==='ml'&&t?t:unit==='copos'&&t?t*(typeof Tracker!=='undefined'?Tracker.cup():250):null
   if(!ml){const l=num(new RegExp(word+'\\s*(?:l\\b|litro)'));const m=num(new RegExp(word+'\\s*ml'));const c=num(new RegExp(word+'\\s*copo'))
    ml=l?l*1000:m||(c?c*(typeof Tracker!=='undefined'?Tracker.cup():250):null)}
   if(!ml)ml=state.profile?.health?.goal||2000
@@ -118,7 +121,7 @@ function progressLabel(p){if(!p)return '';return p.kind==='water'?(p.value/1000)
 function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.freq.length===5&&!x.freq.includes(0)&&!x.freq.includes(6)?'Seg a sex':x.freq.slice().sort().map(i=>WEEKN[i]).join(', ')
  return [f,x.time,x.target?localNum(x.target)+' '+(x.unit==='vezes'&&x.target===1?'vez':UNITS[x.unit]||x.unit||''):''].filter(Boolean).join(' · ')}
 // As 3 áreas mais abertas (no começo: Finanças, Saúde e Estudos).
-function topAreas(){const u=state.usage||{},base=[1,0,4,2,5,3,6];return base.slice().sort((x,y)=>(u[y]||0)-(u[x]||0)||base.indexOf(x)-base.indexOf(y)).slice(0,3)}
+function topAreas(){const u=state.usage||{},base=[1,0,4,2,5,3,6];return base.slice().sort((x,y)=>(u[y]||0)-(u[x]||0)||base.indexOf(x)-base.indexOf(y))}
 function toggleHero(){
  const old=main.querySelector('.hero')
  if(!old||old.parentElement!==main)return
@@ -213,7 +216,7 @@ function stats(highlight,layout){
  const pending=a.find(x=>!x.done),nextHabit=state.habits.find(x=>dueOn(x,date)&&!x.days.includes(date))
  const info=[highlight?pct+'% das tarefas concluídas':pending?((pending.time?pending.time+' · ':'')+pending.name):'Tudo feito!',nextHabit?nextHabit.name:'Hábitos em dia!',range?'Últimos 7 dias':'Sem variação em 7 dias']
  const values=[n+' <small>de '+a.length+'</small>',k+' <small>de '+h+'</small>',cash]
- const base=['Tarefas','Hábitos','Saldo'].map((s,i)=>{
+ const base=['Tarefas','Hábitos',date>day()?'Saldo previsto':'Saldo'].map((s,i)=>{
   const add=['editT','editH','editM'][i],id=[2,0,1][i]
   const title='<span class="metricLabel">'+icon(['circle','heart','wallet'][i],21)+s+'</span>'
   const scene='<span class="artwork" aria-hidden="true">'+face(id,87)+icon(['clock','heart','wallet'][i],25)+icon('spark',24)+'</span>'
@@ -261,13 +264,13 @@ function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+bt
 function team(logs=false){
  if(!logs)return Desk.teamPage()
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
- return '<section class="inbox"><div class="teamTitle"><h1>Conversas</h1>'+btn('go',1,'Equipe','soft')+'</div><div class="logs card">'+ids.map((i,k)=>{
+ return '<section class="inbox"><div class="teamTitle"><h1>Equipe</h1></div><div class="logs card">'+ids.map((i,k)=>{
   const last=state.logs[i]?.at(-1)
   const stamp=last?.ts?new Date(last.ts):null
   const time=stamp?(day(stamp)===day()?stamp.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):fmt(day(stamp),{day:'numeric',month:'short'})):''
-  const text=(last&&last.agent!==i?(last.agent===-1?'Você':names[last.agent])+ ' · ':'')+(last?.text||roles[i])
+  const text=(last&&last.agent!==i?(last.agent===-1?'Você':names[last.agent])+ ' · ':'')+(last?.text||Desk.modules[i]?.summary()||roles[i])
   const label=k===0||!!last!==!!state.logs[ids[k-1]]?.length?'<h2 class="threadLabel">'+(last?'Recentes':'Começar conversa')+'</h2>':''
-  return label+btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'</b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
+  return label+btn('chat',i,'<span class="portrait ag'+i+'">'+face(i,43)+'</span><span class="preview"><span class="between"><b>'+names[i]+'<i>'+Desk.titles[i]+'</i></b><time>'+esc(time)+'</time></span><small>'+esc(text)+'</small></span>'+icon('right',17),'thread')
  }).join('')+'</div></section>'
 }
 // Mantém os botões montados para preservar a posição do indicador entre telas.
@@ -324,9 +327,10 @@ function render(motion=true){Categorize.upgrade();syncHabits();if(typeof Checkou
  const previousMeters=view===0?main.querySelector('.stats.home'):null
  const highlight=view===0?Home.upcoming():null
  const old=view===0&&!motion?$('.hero'):null
- main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+btn('area',-1,icon('team',25)+'Todas')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
+ const strips=Object.fromEntries(['.toolbox','.quickbar'].map(k=>[k,view===0&&main.querySelector(k)?.scrollLeft||0]))
+ main.innerHTML=view===4?(typeof Family!=='undefined'?Family.page():''):view===5?(typeof Team!=='undefined'?Team.page():''):(view===1||view===2?team(view===2):(view===0?hero()+welcome()+'<div class="toolbox" role="group" aria-label="Áreas">'+topAreas().map(i=>btn('area',i,face(i,32)+Desk.titles[i])).join('')+'</div>':'')+dateNav()+(view===0?Home.focus(new Date(),highlight):'')+overdueTasks()+stats(highlight)+agenda(view===0)+(view===3?btn('stat',2,icon('wallet')+'Ver finanças'+icon('right',16),'card financeLink'):''))+(!user&&state.seed?'<div class="foot">'+btn('examples',0,'Remover dados de exemplo')+'</div>':'')
  syncStatus()
- Motion.softEdges(main.querySelector('.quickbar'))
+ for(const k of ['.toolbox','.quickbar']){const el=main.querySelector(k);if(el&&strips[k])el.scrollLeft=strips[k];Motion.softEdges(el)}
  Motion.homeArrival(view)
  Motion.syncScene(main)
  Motion.goalChanges()
@@ -741,6 +745,8 @@ function toggleRoutine(kind,index,d){
  const task=kind==='task'
  if(!item||(task&&item.date!==d))return null
  if(!task&&(!dueOn(item,d)||d>day())){warn('Registre o hábito apenas nos dias previstos até hoje.');return null}
+ // Hábito ligado a água, sono ou movimento não fecha sem o número: pergunta e fecha sozinho na meta.
+ if(!task){const p=habitProgress(item,d);if(p&&(p.met||!item.days.includes(d))){habitAsk(item,d,p);return null}}
  const undo=checkpoint([task?'tasks':'habits']),oldTasks=state.tasks.slice()
  const prop=task?'done':'days',before=item[prop]
  const done=task?!before:!before.includes(d)
@@ -752,6 +758,33 @@ function toggleRoutine(kind,index,d){
  if(!save()){state.tasks=oldTasks;item[prop]=before;return null}
  note(done?(task?'Tarefa concluída':'Hábito concluído'):'Marcação removida',undo,'info',done?(task?'check':'heart'):'')
  return done
+}
+const HABIT_ASK={
+ water:{q:'Quanta água você bebeu?',field:'Total em litros',say:v=>Setup.liters(v),steps:g=>[.25,.5,.75].map(k=>Math.round(g*k/250)*250),read:v=>v*1000,max:15000},
+ sleep:{q:'Quantas horas você dormiu?',field:'Horas de sono',say:v=>Tracker.dur(v),steps:g=>[g-3,g-2,g-1],read:v=>v,max:16},
+ move:{q:'Quanto você se mexeu?',field:'Total em minutos',say:v=>v+' min',steps:g=>[.25,.5,.75].map(k=>Math.max(5,Math.round(g*k/5)*5)),read:v=>v,max:1440}
+}
+function habitAsk(x,d,p){
+ const a=HABIT_ASK[p.kind],steps=[...new Set(a.steps(p.goal))].filter(v=>v>0&&v<p.goal)
+ modal(a.q,'<div class="habitNow"><p>'+(p.value?'Anotado até agora: <b>'+a.say(p.value)+'</b>. ':'')+'“'+esc(x.name)+'” se marca sozinho quando chegar a '+a.say(p.goal)+'.</p>'+(p.value?Desk.meter(p.value*100/p.goal):'')+'</div>'+
+  btn('habitSet',p.goal,icon('check',18)+'Bati a meta · '+a.say(p.goal),'primary wide')+
+  '<div class="dayPicks">'+steps.map(v=>btn('habitSet',v,a.say(v),'dayPick'+(v===p.value?' on':''))).join('')+'</div>'+
+  '<form class="habitOther">'+field(a.field+' · outro valor','v','','text','inputmode="decimal" maxlength="6" placeholder="Ex.: '+(p.kind==='water'?'1,8':p.kind==='sleep'?'6,5':'25')+'"')+'<button class="soft">Salvar</button></form>')
+ const save_=v=>{
+  if(!(v>=0&&v<=a.max))return warn('Confira o valor.')
+  const undo=checkpoint(['diary','habits']),e=Care.write(d),was=x.days.includes(d)
+  if(p.kind==='water'){if(d===day()&&v>(e.water||0))Tracker.water(v-(e.water||0));else{e.water=v;delete e.sips}}
+  else if(p.kind==='sleep'){e.sleep=v;delete e.bed;delete e.wake}
+  else e.move=v
+  // Quem marcou à mão antes e agora corrige para menos também tem a marca refeita.
+  if(v<p.goal&&was){x.days=x.days.filter(s=>s!==d);x.auto=(x.auto||[]).filter(s=>s!==d)}
+  x.sample=false
+  if(!save())return
+  dlg.close();render(false)
+  const met=v>=p.goal;note(met?'Hábito concluído':a.say(v)+' de '+a.say(p.goal)+' anotados',undo,'info',met?'heart':'')
+ }
+ $('#inside').onclick=e=>{const b=e.target.closest('[data-act=habitSet]');if(b)save_(+b.dataset.v)}
+ $('#inside form').onsubmit=e=>{e.preventDefault();e.stopPropagation();const n=parseFloat(e.target.elements.v.value.replace(',','.'));if(isNaN(n))return e.target.elements.v.focus();save_(Math.round(a.read(n)*100)/100)}
 }
 function markInSummary(button){
  const [kind,id]=button.dataset.v.split(',')
@@ -996,6 +1029,7 @@ function celebrate(b){
  }
 }
 function go(i,back){
+ if(i===2)i=1
  const entering=view!==i||Desk.index!==-1
  if(!back&&entering){Back.push();Continuity.page()}
  Desk.leave();view=i;render(false);window.scrollTo({top:0,behavior:'instant'})

@@ -203,7 +203,6 @@
 /* Keep every destination visible even on small phones. */
 .workspace .subnav{gap:2px;overflow:visible}
 .workspace .subnav button{flex:1 1 auto;gap:7px;padding-inline:5px;transition:background var(--fast),color var(--fast)}
-.workspace .subnav .active svg{animation:toolIn .35s ease-out}
 @keyframes toolIn{from{transform:scale(.76) translateY(3px)}}
 @media(max-width:800px){
  .workspace .subnav button{flex-direction:column;gap:4px;min-height:52px;padding:7px 1px;font-size:clamp(11px,3.15vw,14px);line-height:1.15}

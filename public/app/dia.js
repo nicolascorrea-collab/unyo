@@ -18,7 +18,7 @@ const DayClose=(()=>{
   if(today&&h.weightGoal&&!f.care&&!f.hide&&(!last||last.date<=shift(on,-7)))list.push('weight')
   if(!state.money.some(m=>m.date===on&&m.amount<0)&&e.spend==null&&(state.money.length||state.profile?.finance))list.push('money')
   if(state.tasks.some(t=>t.date===on&&!t.done))list.push('tasks')
-  if(state.habits.some(x=>dueOn(x,on)&&!x.days.includes(on)))list.push('habits')
+  if(state.habits.some(x=>dueOn(x,on)&&!x.days.includes(on)&&!habitLink(x)))list.push('habits')
   return list
  }
  const ASK={
@@ -35,7 +35,7 @@ const DayClose=(()=>{
    save:()=>{const on=[...dlg.querySelectorAll('.dayTick[aria-pressed=true]')].map(b=>state.tasks[b.dataset.v.split('|')[1]]),rest=state.tasks.filter(t=>t.date===d&&!t.done&&!on.includes(t)),to=d===day()?shift(d,1):day()
     for(const t of on)toggleRoutine('task',state.tasks.indexOf(t),d)
     for(const t of rest)if(!t.visit&&!t.time){t.date=to;t.modified=true;t.sample=false;Desk.syncLink(t)}}},
-  habits:{who:2,say:()=>'Quais hábitos você fez?',html:()=>pick('habits',state.habits.map((x,i)=>[i,x.name,x]).filter(([,,x])=>dueOn(x,d)&&!x.days.includes(d)).slice(0,6))+chip('habits','go','Continuar','main'),
+  habits:{who:2,say:()=>'Quais hábitos você fez?',html:()=>pick('habits',state.habits.map((x,i)=>[i,x.name,x]).filter(([,,x])=>dueOn(x,d)&&!x.days.includes(d)&&!habitLink(x)).slice(0,6))+chip('habits','go','Continuar','main'),
    save:()=>{for(const b of dlg.querySelectorAll('.dayTick[aria-pressed=true]')){const x=state.habits[b.dataset.v.split('|')[1]];if(!x.days.includes(d))x.days.push(d)}}}
  }
  const pick=(k,list)=>'<div class="dayTicks">'+list.map(([i,name])=>'<button type="button" class="dayTick" data-act="dayTick" data-v="'+k+'|'+i+'" aria-pressed="false"><i>'+icon('check',15)+'</i>'+esc(name)+'</button>').join('')+'</div>'
