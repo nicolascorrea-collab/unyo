@@ -106,8 +106,33 @@ with sync_playwright() as p:
  t.locator('[data-act=care-ok]').last.tap();send(amount='250,00');test("state.bills[0].amount===25000&&state.bills[0].id===state.tasks[1].visit&&state.bills[0].category==='Saúde'")
  ev("chat(0)");t.locator('[data-act=care-ok]').last.tap();send(time='15:00');test("state.tasks[1].time==='15:00'")
  test("CareAI.handoff({type:'consulta',text:'Doação de sangue',date:shift(day(),3),time:'09:00'}).length===0&&CareAI.handoff({type:'peso',value:80}).length===0")
+ # Perguntas que mudam o registro: uma por vez, com toque ou escrevendo, e dá para pular
+ ev("dlg.open&&dlg.close();Care.own().food={};state.tasks=[];state.logs={};chat(0);LOG()[0]=CareAI.bubbles([{type:'refeicao',meal:2,text:'Açaí',kcal:500,ask:[{text:'Qual tamanho?',options:[{text:'300 ml',add:-170},{text:'700 ml',add:200}]},{text:'Foi puro?',options:[{text:'Puro',add:-120},{text:'Com granola',add:0}]}]},{type:'consulta',text:'Cardiologista',date:shift(day(),3)}]);messages()")
+ t.locator('[data-act=care-pick]').nth(1).tap();t.locator('[data-act=care-skip]').tap();test("LOG()[0].some(m=>m.cact?.text==='Açaí, 700 ml'&&m.cact.kcal===700)")
+ say('9h30');say('Clínica São Lucas');test("LOG()[0].at(-1).cact.time==='09:30'&&LOG()[0].at(-1).cact.place==='Clínica São Lucas'&&!CareAI.question(LOG()[0].at(-1).cact)")
+ test("CareAI.typed('quanto gastei hoje?',LOG()[0])===false&&CareAI.question({type:'sintoma',text:'Dor de cabeça'}).key==='level'")
+ ev("Care.own().food={care:true}");test("!CareAI.question({type:'refeicao',text:'Açaí',kcal:500,ask:[{text:'Qual tamanho?',options:[{text:'a'},{text:'b'}]}]})")
+ # Resposta livre: a IA recebe o cartão aberto, corrige e troca o antigo
+ ev("dlg.open&&dlg.close();Care.own().food={};state.money=[];state.memory.healthChat=day();state.logs={};chat(0);LOG()[0]=CareAI.bubbles([{type:'refeicao',meal:2,text:'Açaí',kcal:500,ask:[{text:'Qual tamanho?',options:[{text:'300 ml',add:-170},{text:'500 ml',add:0}]}]}]);messages();asked=[];askAI=async(...a)=>{asked.push(a);return {replies:[{agent:0,text:'Ajustei.'}],left:30,care:[{type:'refeicao',card:1,meal:2,text:'Meio açaí de 450 ml com leite em pó e guaraná zero',kcal:290}]}};0")
+ say('foi de 450, mas só comi metade, tinha 2 colheres de leite em pó também, ah e tomei uma lata de guaraná zero');t.wait_for_function("LOG()[0].filter(m=>m.cact).length===1&&LOG()[0].find(m=>m.cact).cact.kcal===290")
+ test("asked[0][4][0].startsWith('Cartão aberto 1: refeicao')&&asked[0][4][0].includes('Qual tamanho?')&&asked[0][1].startsWith('foi de 450')")
+ # Gasto com comida chama a Vivi; mercado não chama
+ ev("state.logs={};chat(1);send('gastei 100 reais no McDonald’s')");test("LOG()[1].some(m=>m.draft?.amount===-10000)&&LOG()[1].at(-1).agent===0&&LOG()[1].at(-1).cact.type==='comeu'")
+ ev("askAI=async()=>({replies:[{agent:0,text:'Pronto.'}],left:30,care:[{type:'refeicao',card:2,text:'Big Mac e batata média',kcal:850,place:'McDonald’s'}]});0")
+ say('um big mac com batata média');t.wait_for_function("LOG()[1].some(m=>m.cact?.type==='refeicao')");test("!LOG()[1].some(m=>m.cact?.type==='comeu')&&LOG()[1].some(m=>m.draft)")
+ test("CareAI.invite([{draft:{kind:'money',name:'Supermercado',category:'Alimentação',amount:-9000,date:day()}}]).length===0")
+ ev("Care.own().food={care:true}");test("CareAI.invite([{draft:{kind:'money',name:'McDonalds',category:'Alimentação',amount:-9000,date:day()}}]).length===0")
+ # Fechar o dia: só o que falta, uma pergunta por vez, sem repetir
+ ev("dlg.close();user=null;Care.own().food={};Object.assign(Care.own(),{goal:2000,weight:80,weightFrom:82,weightGoal:76});state.diary={};state.doses={};state.meds=[];state.measures=[{id:'1',kind:'weight',v:82,date:shift(day(),-30),time:'08:00'},{id:'2',kind:'weight',v:80,date:shift(day(),-9),time:'08:00'}];state.money=[{name:'x',amount:100,date:shift(day(),-3)}];state.tasks=[{name:'Lavar o carro',date:day(),time:'',done:false,agent:2},{name:'Estudar',date:day(),time:'',done:false,agent:4}];state.habits=[{name:'Ler',days:[]}];go(0);Desk.run('dayClose','')")
+ test("DayClose.questions(day()).join()==='mood,sleep,water,food,move,weight,money,tasks,habits'&&DayClose.progress().text.startsWith('Já foram 2 de 6 kg')")
+ t.locator('[data-act=dayNext]').tap();t.locator('.dayFaces button').nth(3).tap();t.get_by_text('7 h',exact=True).tap();t.get_by_text('1,5 L',exact=True).tap();t.get_by_text('Pular',exact=True).tap();t.get_by_text('30 min',exact=True).tap()
+ t.fill('.dayTell input','79,2');t.locator('.dayTell button').tap();t.fill('.dayTell input','32,90 no almoço');t.locator('.dayTell button').tap()
+ t.locator('.dayTick').first.tap();t.locator('.dayPick.main').tap();t.locator('.dayTick').tap();t.locator('.dayPick.main').tap()
+ test("(e=>e.mood===3&&e.sleep===7&&e.water===1500&&e.move===30&&e.closed)(state.diary[day()])&&state.money.at(-1).amount===-3290&&Care.measures('weight').at(-1).v===79.2&&state.tasks[0].done&&state.tasks[1].date===shift(day(),1)&&state.habits[0].days.includes(day())")
+ assert 'Pronto por hoje' in t.inner_text('dialog')
+ ev("dlg.close();state.tasks=[];state.habits=[];Care.own().food={sex:1,age:30,height:180,activity:1,goal:0};delete Care.own().weightGoal;state.memory.healthChat=day()")
  # Só assunto de saúde pede autorização nas outras conversas
- ev("delete state.memory.healthChat");test("CareAI.gate('por onde começar? quero dormir melhor e um lugar para comemorar',LOG()[6]??=[])===true");ev("chat(6);CareAI.gate('quero emagrecer',LOG()[6]??=[])");test("!!LOG()[6].at(-1).consent")
+ ev("dlg.close();talk=-1;delete state.memory.healthChat");test("CareAI.gate('por onde começar? quero dormir melhor e um lugar para comemorar',LOG()[6]??=[])===true");ev("chat(6);CareAI.gate('quero emagrecer',LOG()[6]??=[])");test("!!LOG()[6].at(-1).consent")
  ev("user=null;Care.own().food={sex:1,age:30,height:180,activity:1,goal:0};Care.own().weight=80")
  # Todas as telas e folhas cabem em telas pequenas, no claro e no escuro
  for w in(320,390):
@@ -116,7 +141,7 @@ with sync_playwright() as p:
    ev("d=>{state.dark=d;state.profile.health.cycle=true}",dark)
    for tab in range(5):
     ev("n=>Desk.open(0,'pushState',day(),n)",tab);assert ev("document.documentElement.scrollWidth<=innerWidth"),(w,dark,tab)
-   for act,v in(('careMore',0),('measureMenu',0),('med',''),('moodSheet',ev('day()')),('cycleSheet',0),('emergency',0),('emergencyEdit',0),('doctor',0),('daySheet',ev('day()')),('meal',''),('foodSheet',0),('foodGoal',0),('symptom',0),('quickWorkout',0),('breathe',0),('logSleep',0),('sip',0),('setupHealth',0)):
+   for act,v in(('careMore',0),('measureMenu',0),('med',''),('moodSheet',ev('day()')),('cycleSheet',0),('emergency',0),('emergencyEdit',0),('doctor',0),('daySheet',ev('day()')),('meal',''),('foodSheet',0),('foodGoal',0),('symptom',0),('quickWorkout',0),('breathe',0),('logSleep',0),('sip',0),('dayClose',''),('dayNext',0),('setupHealth',0)):
     ev("dlg.open&&dlg.close()");run(act,v);assert ev("dlg.open&&dlg.scrollWidth<=dlg.clientWidth+1"),(w,dark,act)
    ev("dlg.close()")
  assert not errors,errors

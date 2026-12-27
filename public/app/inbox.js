@@ -38,7 +38,7 @@ const Inbox=(()=>{
    add('today:'+t+':'+x.name,x.agent??2,x.time?(x.time===now()?'Agora · '+x.time:'Hoje às '+x.time):'Para hoje',x.name,x.time||'Hoje','jump',t,btn('inbox-done',state.tasks.indexOf(x),'Concluir','chip'))
   const h={...state.profile?.health,goal:state.profile?.health?.goal||2000},today=state.diary?.[t]
   if(h?.water!==false&&h?.goal&&now()>='12:00'&&(today?.water||0)<h.goal)add('water:'+t,0,'Água de hoje','Faltam '+Setup.liters(h.goal-(today?.water||0))+' para a sua meta.','Hoje','area',0,btn('inbox-sip',Tracker.cup(),'+ 1 copo · '+Tracker.cup()+' ml','chip'))
-  if(state.profile?.health&&h.checkin!==false&&now()>=(h.checkinAt||'21:00')&&today?.mood==null)add('checkin:'+t,0,'Como foi seu dia?','Toque para registrar em poucos segundos.','Hoje','inbox-checkin',0)
+  if(state.profile?.health&&h.checkin!==false&&now()>=(h.checkinAt||'21:00')&&!today?.closed&&DayClose.questions(t).length)add('checkin:'+t,0,'Como foi seu dia?','Atualize tudo em um lugar só, em 1 minuto.','Hoje','inbox-checkin',0)
   try{
    const f=Desk.modules[1].finances(t.slice(0,7))
    const inThree=shift(t,3).slice(0,7)
@@ -123,7 +123,7 @@ const Inbox=(()=>{
       send('Sugira por onde começar em três passos curtos, em tom '+tones[prefs().tone]+', sem inventar detalhes. Quantidade de avisos por assunto: '+totals)
      }
     }else if(x.act==='review'){dlg.close();Desk.open(4,'pushState',day(),2)}
-    else if(x.act==='bill'){Desk.open(1,'pushState',x.v.when,x.v.cardId?Desk.modules[1].tool.tab:2)}else if(x.act==='jump'){dlg.close();if(view===3)Continuity.changeDay(x.v);else{date=x.v;go(3)}}else if(x.act==='area'){dlg.close();Desk.open(+x.v,'pushState',day(),3)}else if(x.act==='inbox-checkin'){dlg.close();Desk.open(0);setTimeout(()=>Desk.run('diary',day()),300)}
+    else if(x.act==='bill'){Desk.open(1,'pushState',x.v.when,x.v.cardId?Desk.modules[1].tool.tab:2)}else if(x.act==='jump'){dlg.close();if(view===3)Continuity.changeDay(x.v);else{date=x.v;go(3)}}else if(x.act==='area'){dlg.close();Desk.open(+x.v,'pushState',day(),3)}else if(x.act==='inbox-checkin'){dlg.close();setTimeout(()=>DayClose.open(day()),60)}
     break}
    case 'inbox-done':case 'inbox-today':quickTask(+v,b.dataset.act==='inbox-done');break
    case 'inbox-sip':{const undo=checkpoint(['diary']),n=Tracker.cup();Tracker.water(n);if(save()){render(false);open();note('+'+n+' ml de água',undo)}}

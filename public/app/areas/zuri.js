@@ -109,7 +109,7 @@
  on('cashDetail',v=>{const x=entries()[v];register(Math.sign(x.amount),state.deals?.find(t=>t.id===x.deal),x)})
  on('dropCash',v=>{
   const x=entries()[v]
-  Desk.remove('Excluir movimentação?',x.name+' · '+money(x.amount)+(x.deal?'. A venda voltará para a lista de valores a receber.':''),()=>entries().splice(+v,1))
+  if(x)Desk.drop(()=>entries().splice(+v,1),x.deal?'Excluído. A venda voltou para valores a receber':'Excluído')
  })
  Desk.modules[3].before=tab=>tab===Desk.modules[3].tool.tab?Desk.period('period',fmt(date,{month:'long',year:'numeric'})):''
  Desk.addTool(3,{label:'Caixa',page,totals,pending,match:/\bcaixa\b|vendas a receber|receita da empresa/,describe:()=>{

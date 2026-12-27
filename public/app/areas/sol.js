@@ -174,7 +174,7 @@
  })
  on('eraseCost',v=>{
   const [i,j]=v.split(','),p=plans()[i],x=records(p)[j]
-  Desk.remove('Excluir registro?',(x.name||'Acerto')+' · '+money(x.amount)+'. Os valores serão recalculados.',()=>p.expenses.splice(+j,1))
+  if(x)Desk.drop(()=>p.expenses.splice(+j,1),(x.name||'Acerto')+' excluído')
  })
  Desk.addTool(5,{label:'Divisão e acertos',page,split,match:/quem (deve|paga)|acerto[s]?\b|dividir (a )?conta/,describe:()=>{
   const n=plans().reduce((s,p)=>s+split(p).moves.length,0)

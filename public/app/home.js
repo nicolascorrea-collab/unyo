@@ -33,13 +33,14 @@ const Home=(()=>{
   if(next)return prompt(2,'Próxima tarefa · '+next.time,next.name,'editT',state.tasks.indexOf(next))
   const health=state.profile?.health
   if(hour>=5&&hour<12&&visible.includes('sleep')&&e.sleep==null)return prompt(0,'Sono da noite passada','Como você dormiu?','logSleep',date)
-  if(hour>=19&&visible.includes('mood')&&health?.checkin!==false&&e.mood==null)return prompt(0,'Diário de hoje','Como foi seu dia?','diary',date)
+  const close=typeof DayClose!=='undefined'&&DayClose.invite(now);if(close&&close.d===day())return prompt(6,close.label,close.title,'dayClose',close.d)
   if(hour>=12&&hour<19&&visible.includes('water')&&health?.water!==false&&!(e.water>0))return prompt(0,'Água de hoje','Registrar o primeiro copo','sip',0)
+  if(close)return prompt(6,close.label,close.title,'dayClose',close.d)
   return ''
  }
  function quick(){
   const cup=typeof Tracker!=='undefined'?Tracker.cup():250
-  const items=[['editT',-1,'circle','Tarefa','#a13a11'],['editH',-1,'heart','Hábito','#036853'],['editM',-1,'wallet','Gasto','#204eb8'],['sip',cup,'water','+ Água','#2184e8'],['logSleep',0,'clock','Sono','#7655e0'],['stmt-pick',0,'download','Extrato','#204eb8'],['area',-1,'team','Equipe','#5634b5']]
+  const items=[['dayClose','','spark','Meu dia','#5634b5'],['editT',-1,'circle','Tarefa','#a13a11'],['editH',-1,'heart','Hábito','#036853'],['editM',-1,'wallet','Gasto','#204eb8'],['sip',cup,'water','+ Água','#2184e8'],['logSleep',0,'clock','Sono','#7655e0'],['stmt-pick',0,'download','Extrato','#204eb8'],['area',-1,'team','Equipe','#5634b5']]
   return '<div class="quickbar" role="toolbar" aria-label="Atalhos">'+items.map(([a,v,ic,l,c])=>btn(a,v,'<span class="qi" style="--c:'+c+'">'+icon(ic,20)+'</span>'+l,'qbtn')).join('')+'</div>'
  }
  // Humor: escolhe a carinha e confirma (ou cancela).

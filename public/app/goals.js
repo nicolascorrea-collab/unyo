@@ -90,7 +90,7 @@ const Goals=(()=>{
    case 'goal-edit':if(g)form(g.agent,g);break
    case 'goal-add':if(g)add(g,g.step);break
    case 'goal-log':if(g)modal('Registrar progresso','<form>'+field('Quanto? ('+UNITS[g.unit]+')','amount','','number','required min="0.01" step="any" inputmode="decimal"')+submit('Somar')+'</form>',d=>{dlg.close();add(g,+String(d.amount).replace(',','.'))});break
-   case 'goal-undo':{const [id,k]=v.split('|'),x=(state.goals||[]).find(q=>q.id===id);if(!x?.log?.[+k])break;const n=x.log[+k][1];x.log.splice(+k,1);x.current=Math.max(0,Math.round((x.current-n)*100)/100);if(save()){render(false);form(x.agent,x);note('Registro apagado')}break}
+   case 'goal-undo':{const [id,k]=v.split('|'),x=(state.goals||[]).find(q=>q.id===id);if(!x?.log?.[+k])break;const undo=checkpoint(['goals']),n=x.log[+k][1];x.log.splice(+k,1);x.current=Math.max(0,Math.round((x.current-n)*100)/100);if(save()){render(false);form(x.agent,x);note('Registro excluído',undo)}break}
    case 'goal-del':if(g)Desk.remove('Excluir meta?',g.name+' e o histórico de registros serão removidos.',()=>{state.goals=state.goals.filter(x=>x!==g)});break
    case 'goal-preset':{const [i,k]=v.split(':').map(Number),[n,t,u,s]=PRESETS[i][k],f=$('#inside form');f.name.value=n;f.target.value=t;f.unit.value=u;f.step.value=s;break}
   }

@@ -1,4 +1,3 @@
-// Perfil e busca mantêm a origem do toque. Formulários entram pela base.
 // O estado e o foco mudam no toque. Os efeitos são opcionais, nunca bloqueiam o salvamento.
 const Continuity=(()=>{
  const ease='cubic-bezier(.2,.8,.2,1)',still=()=>Motion.reduced()||document.hidden
@@ -17,31 +16,7 @@ const Continuity=(()=>{
   }
   setTimeout(()=>{if(control===source)source=sourceBox=null},0)
  },true)
- function fold(b,o){
-  const w=Math.min(b.width,o.w),h=Math.min(b.height,o.h)
-  const left=Math.max(0,Math.min(b.width-w,o.x-b.left-w/2))
-  const top=Math.max(0,Math.min(b.height-h,o.y-b.top-h/2))
-  const inset=[top,b.width-left-w,b.height-top-h,left].map(n=>n+'px').join(' ')
-  const dx=o.x-b.left-left-w/2,dy=o.y-b.top-top-h/2
-  return {clipPath:'inset('+inset+' round '+Math.min(w,h,48)/2+'px)',transform:'translate('+dx+'px,'+dy+'px)',opacity:.75}
- }
- const expanded={clipPath:'inset(0px 0px 0px 0px round 0px)',transform:'translate(0px,0px)',opacity:1}
- // O painel inteiro se aproxima do plano da tela. A posição do toque orienta
- // o pequeno deslocamento, sem uma máscara passando por cima das palavras.
- function nearControl(b,o){
-  const x=Math.max(-1,Math.min(1,(o.x-b.left)*2/b.width-1))
-  const y=Math.max(-1,Math.min(1,(o.y-b.top)*2/b.height-1))
-  return {transform:'translate('+x*8+'px,'+y*12+'px) scale(.958)',borderBottomLeftRadius:'24px',borderBottomRightRadius:'24px',opacity:0}
- }
- function liftPanel(b,target){
-  const start=nearControl(b,target)
-  sheetMotion=dlg.animate([
-   start,{opacity:1,offset:.65},{transform:'translate(0px,0px) scale(1)',opacity:1}
-  ],{id:'unfold',duration:320,easing:'cubic-bezier(.26,.62,.21,1)'})
-  const detail=dlg.querySelector('.detective,.pavatar,.noticeTop .face')
-  detail?.animate([{scale:'.92',rotate:'-4deg'},{scale:'1',rotate:'0deg'}],
-   {id:'panelDetail',duration:350,easing:ease})
- }
+ // Toda janela sobe da base e volta para a base: formulário, busca, perfil, detalhe ou confirmação.
  function formMotion(opening,from){
   // A altura do painel define o trajeto, inclusive com o teclado aberto.
   const height=box(dlg).height
@@ -49,7 +24,7 @@ const Continuity=(()=>{
   const below={transform:'translateY('+distance+'px)'}
   const frames=opening?[below,{transform:'translateY(0px)'}]:[{transform:from},below]
   return dlg.animate(frames,{
-   id:opening?'formRise':'fold',fill:opening?'backwards':'forwards',
+   id:opening?'sheetIn':'sheetOut',fill:opening?'backwards':'forwards',
    duration:opening?Math.min(360,235+height*.16):225,
    easing:opening?'cubic-bezier(.19,.78,.23,1)':'cubic-bezier(.42,0,.77,.36)'
   })
@@ -65,23 +40,10 @@ const Continuity=(()=>{
   queueMicrotask(()=>{
    // Um segundo pedido no mesmo quadro invalida a abertura anterior.
    if(version!==revision||!dlg.open||!inside.isConnected||still())return
-   if(dlg.classList.contains('confirmSheet')){
-    sheetMotion=dlg.animate([{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],
-     {id:'confirmIn',duration:295,easing:'cubic-bezier(.18,.82,.24,1)'})
-    return
-   }
-   if(dlg.matches('.formSheet:not(.authSheet)')){
-    sheetMotion=formMotion(true)
-    return
-   }
+   if(!replacing){sheetMotion=formMotion(true);return}
    if(!target)return
-   const b=box(dlg)
-   if(!replacing){
-    root.soft=dlg.matches('.finder,.profileSheet,.inboxSheet')
-    if(root.soft)return liftPanel(b,target)
-    sheetMotion=dlg.animate([fold(b,target),expanded],{id:'unfold',duration:420,easing:'cubic-bezier(.27,.08,.17,1)'})
-    inside.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{id:'sheetContent',delay:65,fill:'backwards',duration:325,easing:ease})
-   }else{
+   {
+    const b=box(dlg)
     const x=Math.min(b.width,Math.max(0,target.x-b.left)),y=Math.max(0,Math.min(target.y-b.top,b.height))
     inside.animate([{opacity:.45,scale:back?'1.035':'.94',transformOrigin:x+'px '+(y+dlg.scrollTop)+'px'},{opacity:1,scale:'1'}],{id:'sheetStep',duration:300,easing:ease})
    }
@@ -89,29 +51,13 @@ const Continuity=(()=>{
  }
  function dismiss(){
   if(!dlg.open)return
-  if(sheetMotion?.id==='fold'&&sheetMotion.playState==='running')return
+  if(sheetMotion?.id==='sheetOut'&&sheetMotion.playState==='running')return
   ++revision
-  const target=origin(root?.el)||root?.point
-  const form=dlg.matches('.formSheet:not(.authSheet,.confirmSheet)')
-  if((!form&&!target)||still()){dlg.close();return}
-  const css=getComputedStyle(dlg)
-  const start={clipPath:css.clipPath==='none'?expanded.clipPath:css.clipPath,transform:css.transform,opacity:css.opacity}
+  if(still()){dlg.close();return}
+  const from=getComputedStyle(dlg).transform
   sheetMotion?.cancel()
-  const confirm=dlg.classList.contains('confirmSheet')
-  if(form){
-   dlg.classList.add('receding')
-   finishDismiss(formMotion(false,start.transform))
-   return
-  }
-  const soft=root.soft&&!confirm
-  const frames=confirm?[{opacity:start.opacity,translate:'0 0'},{opacity:0,translate:'0 20px'}]:
-   soft?[{opacity:start.opacity,transform:start.transform},nearControl(box(dlg),target)]:
-   [start,fold(box(dlg),target)]
-  if(soft)dlg.classList.add('receding')
-  const effect=sheetMotion=dlg.animate(frames,{id:'fold',duration:confirm?195:soft?215:320,
-   easing:soft?'cubic-bezier(.36,0,.45,1)':'cubic-bezier(.48,0,.28,1)',fill:'forwards'})
-  if(!confirm&&!soft)$('#inside').animate([{opacity:1},{opacity:0}],{duration:230,fill:'forwards',id:'fadeInside'})
-  finishDismiss(effect)
+  dlg.classList.add('receding')
+  finishDismiss(formMotion(false,from))
  }
  function finishDismiss(effect){
   sheetMotion=effect
@@ -306,30 +252,6 @@ const Continuity=(()=>{
   active.style.setProperty('--week-from',offset+'px')
   active.classList.add('movingDay')
  }
- // A exclusão já foi salva. Fecha o espaço na lista sem atrasar a ação ou o Desfazer.
- function removing(value){
-  const row=[...main.querySelectorAll('.swipeDanger')].find(b=>b.dataset.v===value)?.closest('.swipeTrack')
-  if(!row||still())return ()=>{}
-  const list=row.closest('.list'),index=[...list.children].indexOf(row)
-  const target=list.id==='habits'?'#habits':'.dayLists>.list'
-  const height=row.offsetHeight
-  return ()=>{
-   const next=main.querySelector(target)
-   if(!next||row.isConnected||still())return
-   const ghost=document.createElement('div')
-   ghost.inert=true
-   ghost.style.overflow='hidden'
-   ghost.className='removedRow'
-   row.querySelectorAll('[data-act]').forEach(b=>b.removeAttribute('data-act'))
-   row.classList.replace('swipeTrack','retired')
-   row.lastElementChild.remove()
-   ghost.append(row)
-   next.insertBefore(ghost,next.children[index]||null)
-   const effect=ghost.animate([{height:height+'px',opacity:.8},{height:'0px',opacity:0}],
-    {duration:280,easing:'cubic-bezier(.32,0,.18,1)'})
-   effect.onfinish=()=>ghost.remove()
-  }
- }
  function glide(old,next){
   if(!old||!next||old===next||still())return
   const parent=next.parentElement,a=box(old),b=box(next)
@@ -371,7 +293,7 @@ const Continuity=(()=>{
   const done=()=>{delete form.dataset.saving;busy(b,false)}
   work.then(done,()=>{done();if(form.isConnected)warn('Não foi possível concluir. Tente de novo.')})
  }
- return {present,dismiss,page,enter,removing,patch,patchChildren,changeDay,glide,submit,point:()=>sourceBox}
+ return {present,dismiss,page,enter,patch,patchChildren,changeDay,glide,submit,point:()=>sourceBox}
 })()
 
 // Atalhos dos formulários. Cada botão modifica só o campo correspondente.

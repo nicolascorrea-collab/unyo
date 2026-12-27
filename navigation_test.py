@@ -110,6 +110,7 @@ with sync_playwright() as p:
     # O perfil mantém a posição da busca mesmo ao filtrar para uma única opção.
     ev("dlg.close();user=null;state=fresh('Alex');date=day();go(0);profile()")
     search=t.locator('.prefSearch input')
+    t.wait_for_function('!dlg.getAnimations().length')
     y=search.bounding_box()['y']
     search.fill('animacoes')
     assert t.locator('.prow:visible').count()==1
@@ -129,7 +130,7 @@ with sync_playwright() as p:
     examples.last.tap()
     assert t.input_value('.compose input')=='Rascunho'
     ev("dlg.close();state.tasks=[{name:'Reunião',date:day(),time:'13:30'}]")
-    for hour,action in [('09:00','logSleep'),('12:00','editT'),('13:31','sip'),('20:00','diary')]:
+    for hour,action in [('09:00','logSleep'),('12:00','editT'),('13:31','sip'),('20:00','dayClose')]:
         assert ev("([h,act])=>Home.focus(new Date(day()+'T'+h)).includes('data-act=\"'+act+'\"')",[hour,action])
     ev("state.home.on=[]")
     assert not ev("Home.focus(new Date(day()+'T12:00'))")

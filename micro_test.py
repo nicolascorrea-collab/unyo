@@ -18,12 +18,12 @@ with sync_playwright() as p:
             if(i<3)dlg.close()
         }
         await Promise.resolve()
-        return dlg.getAnimations().filter(a=>a.id==='unfold').length===1
+        return dlg.getAnimations().filter(a=>a.id==='sheetIn').length===1
     }""")
     t.wait_for_timeout(500)
     assert ev('dlg.open')
     ev("dlg.close();edit('tasks',-1)")
-    assert ev("""dlg.getAnimations().some(a=>a.id==='formRise' &&
+    assert ev("""dlg.getAnimations().some(a=>a.id==='sheetIn' &&
         a.effect.getKeyframes().every(f=>f.transform.startsWith('translateY')&&!f.clipPath))""")
     t.wait_for_timeout(80)
     ev('Continuity.dismiss()')
@@ -39,7 +39,7 @@ with sync_playwright() as p:
     t.wait_for_timeout(480)
     assert ev("waterCard.isConnected && !document.querySelector('.oldReading') && date===shift(day(),-1)")
     ev("state.quiet=true;edit('tasks',-1)")
-    assert ev("dlg.open&&!dlg.getAnimations().some(a=>a.id==='formRise')")
+    assert ev("dlg.open&&!dlg.getAnimations().some(a=>a.id==='sheetIn')")
     assert not errors, errors
     print('OK · perfil, formulário interrompido, datas rápidas e movimento reduzido')
     b.close()

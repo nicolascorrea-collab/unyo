@@ -51,7 +51,7 @@
    change(()=>Object.assign(c,{question:d.name.trim(),answer:d.answer.trim(),topic:d.topic.trim()}),'Cartão atualizado')
   })
  })
- on('dropCard',i=>Desk.remove('Excluir cartão?',cards()[i].question,()=>state.cards.splice(+i,1)))
+ on('dropCard',i=>Desk.drop(()=>state.cards.splice(+i,1)))
  on('reviewCard',(counts)=>{
   if(!Array.isArray(counts))counts=[0,0,0]
   const c=due()[0]

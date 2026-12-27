@@ -173,7 +173,7 @@ const Checkout=(()=>{
    case 'co-fill':fill(v==='1');break
    case 'co-method':method(v);break
    case 'co-copy':navigator.clipboard?.writeText(order?.code||'').then(()=>note('Código copiado')).catch(()=>note('Não foi possível copiar'));break
-   case 'co-cancel':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para cancelar';return}state.planCancel=state.planNext||day();billing();save();manage();note('Assinatura cancelada. Fica ativa até '+fmt(state.planCancel,{day:'numeric',month:'long'}));break
+   case 'co-cancel':Gestos.ask('Cancelar assinatura?','Você continua com tudo até o fim do período já pago.','Cancelar assinatura',()=>{state.planCancel=state.planNext||day();billing();save();manage();note('Assinatura cancelada. Fica ativa até '+fmt(state.planCancel,{day:'numeric',month:'long'}))});break
    case 'co-resume':delete state.planCancel;billing();save();manage();note('Assinatura reativada');break
    case 'co-manage':manage();break
   }

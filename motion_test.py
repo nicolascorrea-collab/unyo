@@ -43,8 +43,8 @@ with sync_playwright() as p:
     t.wait_for_timeout(400)
     for act in ['profile','pending','s-open']:
         t.tap(f'#tools [data-act="{act}"]')
-        assert ev("""dlg.getAnimations().some(a=>a.id==='unfold'&&
-            a.effect.getKeyframes().every(k=>!k.clipPath)&&a.effect.getTiming().duration<=350)
+        assert ev("""dlg.getAnimations().some(a=>a.id==='sheetIn'&&
+            a.effect.getKeyframes().every(k=>!k.clipPath)&&a.effect.getTiming().duration<=360)
             &&getComputedStyle(dlg).clipPath==='none'""")
         t.wait_for_timeout(530)
         if act=='s-open':
@@ -55,7 +55,7 @@ with sync_playwright() as p:
         t.tap('dialog [data-act=close]')
         t.wait_for_function('!dlg.open')
     ev('''()=>{document.querySelector('#tools [data-act="s-open"]').click()
-        queueMicrotask(()=>{const a=dlg.getAnimations().find(a=>a.id==='unfold')
+        queueMicrotask(()=>{const a=dlg.getAnimations().find(a=>a.id==='sheetIn')
           a.pause();a.currentTime=95;Continuity.dismiss()})}''')
     t.wait_for_function('!dlg.open')
     print('OK · Rotina, direção das datas, perfil, busca e máscaras de rolagem')
@@ -68,19 +68,12 @@ with sync_playwright() as p:
         assert track.evaluate('''r=>{const title=r.querySelector('.rowTitle').getBoundingClientRect()
             return title.left>=r.getBoundingClientRect().left && title.right<=r.querySelector('.swipeDanger').getBoundingClientRect().left}''')
         track.locator('.swipeDanger').tap()
-        assert ev("dlg.getAnimations().some(a=>a.id==='confirmIn')")
-        assert 'Trocar lâmpada' in t.inner_text('.removeItem')
     reveal()
-    t.tap('.removeChoices .soft')
-    t.wait_for_function('!dlg.open')
-    assert ev('state.tasks.length===1')
-    reveal()
-    t.tap('.removeChoices .erase')
     assert ev("state.tasks.length===0 && !dlg.open")
-    t.wait_for_selector('.removedRow',state='detached')
+    t.wait_for_selector('.gestureGhost',state='detached')
     t.tap('#toast button')
     assert ev('state.tasks[0].name')=='Trocar lâmpada'
-    print('OK · gesto lateral, cancelar, excluir e desfazer')
+    print('OK · gesto lateral, excluir na hora e desfazer')
     ev('state.quiet=true;go(0)')
     assert drag(1)==0
     ev('Continuity.changeDay(shift(date,1))')

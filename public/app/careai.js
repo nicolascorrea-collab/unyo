@@ -19,7 +19,7 @@ const CareAI=(()=>{
 
  // Cada tipo sabe se descrever e se aplicar. Sem descrição válida, o cartão não aparece.
  const ACTIONS={
-  refeicao:{say:x=>x.text&&Food.TYPES[x.meal??Food.guess()]+' · '+x.text+kc(x.kcal)+label(when(x)),do:x=>Food.add(when(x),{type:x.meal??Food.guess(),text:x.text,kcal:x.kcal,time:hhmm(x.time)||undefined}),
+  refeicao:{say:x=>x.text&&Food.TYPES[x.meal??Food.guess()]+' · '+x.text+kc(x.kcal)+label(when(x)),do:x=>Food.add(when(x),{type:x.meal??Food.guess(),text:x.text,kcal:x.kcal,place:x.place,time:hhmm(x.time)||undefined}),
    edit:x=>{Care.mealDraft={type:x.meal,text:x.text,kcal:x.kcal};Desk.run('meal','')}},
   cardapio:{say:x=>x.items?.length&&'Cardápio de hoje\n'+x.items.map(i=>Food.TYPES[i.meal]+': '+i.text+kc(i.kcal)).join('\n'),do:x=>{state.menu={date:day(),items:x.items.map(i=>({type:i.meal,text:i.text,...(i.kcal?{kcal:Math.round(i.kcal)}:{})}))}},ok:'Usar este',open:['foodSheet',0]},
   humor:{say:x=>x.value>=1&&x.value<=5&&'Humor · '+Care.moods[Math.round(x.value)-1]+(x.text?' · '+x.text:'')+label(when(x)),do:x=>{const e=Care.write(when(x));e.mood=Math.round(x.value)-1;if(x.text)e.note=[e.note,x.text].filter(Boolean).join('\n')}},
@@ -39,6 +39,10 @@ const CareAI=(()=>{
   meta_treino:{say:x=>x.value>=10&&x.value<=1500&&'Meta de treino · '+Math.round(x.value)+' min por semana',do:x=>{state.exerciseGoal=Math.round(x.value)}},
   meta_alimentacao:{say:()=>'Calcular sua referência de calorias com segurança',ok:'Calcular',go:['foodGoal',0]},
   resumo_medico:{say:()=>'Resumo dos últimos 30 dias para a consulta',ok:'Abrir',go:['doctor',0]},
+  // Um gasto com comida vira convite para registrar a refeição. A resposta transforma o cartão na refeição.
+  comeu:{say:x=>x.place&&'Vi o gasto em “'+x.place+'”. Quer me contar o que você comeu? Pode ser do seu jeito.'},
+  repor:{say:x=>findMed(x.name)&&'Comprou '+x.name+'? Me diz quantos vieram e eu atualizo o estoque.',ok:'Atualizar',go:x=>['restock',x.id]},
+  gastou:{say:x=>x.text,ok:'Anotar gasto',go:x=>['careSpent',JSON.stringify({name:x.name,date:when(x)})]},
   // Tarefa e custo que outro assistente assume depois de um registro de saúde.
   comprar:{say:x=>x.text&&'Tarefa · '+x.text+label(when(x)),do:x=>state.tasks.push({name:x.text,date:when(x),time:'',done:false,agent:2})},
   custo:{say:x=>x.text,ok:'Informar valor',go:x=>['careCost',JSON.stringify({name:x.name,date:when(x),visit:x.visit||''})]},
@@ -60,6 +64,91 @@ const CareAI=(()=>{
  }
  const describe=x=>{try{return ACTIONS[x?.type]?.say(x)||''}catch{return ''}}
  const bubbles=(list,now=Date.now())=>list.map((x,i)=>({x,text:describe(x),i})).filter(o=>o.text).map(o=>({agent:o.x.agent??0,local:true,private:true,cact:o.x,text:o.text,ts:now+o.i}))
+
+ // ---- Perguntas que mudam o registro: uma por vez, com resposta de um toque, e sempre dá para pular.
+ // A IA manda as dela (tamanho e acompanhamentos da comida). As de horário, local e intensidade saem daqui.
+ const ASK={
+  consulta:x=>!hhmm(x.time)&&{key:'time',text:'Que horas é?',free:'time',options:[]}||
+   !x.place&&{key:'place',text:'Onde vai ser?',free:'place',options:[...new Set(state.tasks.filter(t=>t.visit&&t.place).map(t=>t.place).reverse())].slice(0,2).map(p=>({text:p}))},
+  remedio_novo:x=>!times(x).length&&{key:'times',text:'Que horas você toma?',free:'times',options:[['De manhã, 8h',['08:00']],['À noite, 20h',['20:00']],['8h e 20h',['08:00','20:00']],['Só quando precisar',[]]].map(([text,times])=>({text,times}))}||
+   !x.dose&&{key:'dose',text:'Quanto você toma por vez?',free:'dose',options:['1 comprimido','2 comprimidos','10 gotas'].map(text=>({text}))},
+  comeu:x=>{const p=Desk.plain(x.place),usual=Object.keys(state.diary||{}).sort().slice(-60).flatMap(d=>Food.meals(d)).filter(m=>m.place&&Desk.plain(m.place)===p&&m.text).at(-1)
+   return {key:'ate',text:usual?'Foi o de sempre?':'O que teve?',free:'meal',options:usual?[{text:usual.text,kcal:usual.kcal}]:[]}},
+  sintoma:x=>x.level==null&&{key:'level',text:'Está leve, médio ou forte?',options:['Leve','Médio','Forte'].map((text,level)=>({text,level}))},
+  refeicao:x=>{
+   // Sem calorias (conversa sem IA) o tamanho vira só parte da descrição.
+   if(x.kcal||!Food.numbers())return null
+   const t=Desk.plain(x.text||'')
+   if(/\b(?:acai|milk ?shake|vitamina|suco|refrigerante)\b/.test(t)&&!/\d ?ml|pequen|medi|grande/.test(t))return {key:'size',text:'Qual tamanho?',free:'text',options:['300 ml','500 ml','700 ml'].map(text=>({text}))}
+   if(/\bacai\b/.test(t)&&!/puro|com |granola|banana|leite/.test(t))return {key:'extra',text:'Foi puro ou com acompanhamento?',free:'text',options:['puro','com banana e granola','com leite em pó'].map(text=>({text}))}
+   if(/\bpizza\b/.test(t)&&!/\d|fatia|inteira/.test(t))return {key:'size',text:'Quantas fatias?',free:'text',options:['1 fatia','2 fatias','3 fatias'].map(text=>({text}))}
+  }
+ }
+ function question(x){
+  if(!x||(x.asked||[]).length>=2)return null
+  const done=x.asked||[]
+  // Números de comida escondidos: nada de perguntar tamanho ou porção.
+  const ai=x.type==='refeicao'&&!Food.numbers()?null:(x.ask||[]).map((q,i)=>({...q,key:'ai'+i,free:'text'})).find(q=>q.text&&!done.includes(q.key))
+  const q=ai||ASK[x.type]?.(x)
+  return q&&!done.includes(q.key)?q:null
+ }
+ function answer(x,q,o){
+  x.asked=[...(x.asked||[]),q.key]
+  if(!o){if(q.key==='ate')x.gone=true;return}
+  if(q.key==='time')x.time=hhmm(o.text)
+  else if(q.key==='place')x.place=o.text.slice(0,80)
+  else if(q.key==='times')x.times=o.times
+  else if(q.key==='dose')x.dose=o.text.slice(0,60)
+  else if(q.key==='level')x.level=o.level
+  else if(q.key==='ate')Object.assign(x,{type:'refeicao',text:o.text.slice(0,200),kcal:o.kcal||0,yesterday:x.date===shift(day(),-1)})
+  else if(o.text){
+   x.text=((x.text||'')+(/^(?:com|sem) /i.test(o.text)?' ':', ')+o.text.replace(/^./,c=>c.toLowerCase())).slice(0,200)
+   if(x.kcal&&o.add)x.kcal=Math.min(5000,Math.max(10,x.kcal+o.add))
+  }
+ }
+ // A pergunta aberta mais recente da conversa também aceita resposta escrita.
+ const asking=log=>{const last=log.findLastIndex(m=>m.agent===-1);return log.slice(last+1).filter(m=>m.cact&&question(m.cact)).at(0)}
+ const clocks=s=>[...String(s).matchAll(/\b(\d{1,2})(?:(?:h|:)(\d{2})?| horas?)?\b/g)].map(m=>hhmm(m[1]+':'+(m[2]||'00'))).filter(Boolean)
+ // Resposta escrita. As curtas e óbvias o app resolve; qualquer outra, do jeito que vier, vai para a IA com o cartão aberto.
+ function typed(text,log){
+  const m=asking(log),q=m&&question(m.cact),t=Desk.plain(text).replace(/[.!]+$/,''),words=t.split(/\s+/).length
+  if(!q||/\?$/.test(text)||/^(?:oi|ola|obrigad|quero|quanto|como |gastei|paguei|recebi|pesei|dormi|me lembr|marc|agend|cria|tarefa|cancel)/.test(t))return false
+  const match=q.options.filter(o=>{const p=Desk.plain(o.text);return p===t||words<=3&&(p.startsWith(t+' ')||t.length>3&&p.includes(t)||t.includes(p))})
+  if(words<=3&&/^(?:nao sei|nao lembro|depois|sei la|tanto faz|pula|pular|ainda nao|nao)$/.test(t))answer(m.cact,q)
+  else if(match.length===1)answer(m.cact,q,match[0])
+  else{
+   const h=clocks(t).map(x=>/noite|tarde/.test(t)&&+x.slice(0,2)<12?pad(+x.slice(0,2)+12)+x.slice(2):x)
+   if(q.free==='time'&&h.length&&words<=4)answer(m.cact,q,{text:h[0]})
+   else if(q.free==='times'&&h.length&&words<=6)answer(m.cact,q,{times:h})
+   else if((q.free==='place'||q.free==='dose')&&words<=6&&!/,/.test(text))answer(m.cact,q,{text})
+   else if(user)return 'ai'
+   else if(q.free==='text'||q.free==='meal')answer(m.cact,q,{text})
+   else return false
+  }
+  if(m.cact.gone){log.splice(log.indexOf(m),1);log.push({agent:-1,text,ts:Date.now(),private:true})}
+  else{m.text=describe(m.cact);log.push({agent:-1,text,ts:Date.now(),private:true},...log.splice(log.indexOf(m),1).map(x=>({...x,ts:Date.now()+1})))}
+  save();messages();$('.compose input').value='';return true
+ }
+ // Cartões ainda não confirmados: a IA recebe a lista e pode corrigir qualquer um deles.
+ const openCards=log=>log.slice(-14).filter(m=>m.cact&&!ACTIONS[m.cact.type]?.go||m.draft&&!m.saved)
+ const cardLines=log=>openCards(log).slice(-6).map((m,i)=>{
+  const q=m.cact&&question(m.cact),x=m.cact
+  return ('Cartão aberto '+(i+1)+': '+(x?.type==='comeu'?'gasto em '+x.place+', esperando a pessoa contar o que comeu lá':(x?.type||'gasto ou registro')+' · '+m.text)+(q?'. Você perguntou: '+q.text:'')).replace(/\s+/g,' ').slice(0,200)})
+ // A IA devolveu um cartão corrigido: o antigo sai.
+ function replaced(log,cards,list){for(const x of list||[]){const m=x.card&&cards[x.card-1];if(m&&log.includes(m))log.splice(log.indexOf(m),1)}}
+
+ // Gasto com comida chama a Vivi; farmácia lembra do estoque. Só um convite por gasto, fácil de ignorar.
+ const GROCER=/mercado|supermerc|mercearia|feira|acougue|hortifruti|atacad|sacolao/
+ function invite(replies,care=[]){
+  const f=Care.health().food||{},out=[]
+  for(const m of replies){
+   const x=m.draft;if(x?.kind!=='money'||x.amount>=0||x.date<shift(day(),-1)||x.date>day())continue
+   const name=Desk.plain(x.name||'')
+   if(x.category==='Alimentação'&&!GROCER.test(name)&&!f.care&&!care.some(c=>c.type==='refeicao'))out.push({type:'comeu',place:x.name,date:x.date})
+   if(/farmac|drogaria|drogasil|droga raia|remedio/.test(name)){const low=Care.meds().filter(k=>k.stock!=null&&!k.paused).sort((a,b)=>Care.daysLeft(a)-Care.daysLeft(b))[0];if(low)out.push({type:'repor',id:low.id,name:low.name})}
+  }
+  return bubbles(out.slice(0,2),Date.now()+40)
+ }
 
  // ---- Entendido no aparelho, sem enviar nada
  const urgent=/\b(?:dor (?:muito )?(?:forte )?no peito|dor no peito|falta de ar|desmaiei|convuls|nao consigo respirar|rosto torto|fala enrolada)/
@@ -121,7 +210,7 @@ const CareAI=(()=>{
   if(x.type==='consulta'){
    const at=hhmm(x.time),clash=at&&state.tasks.find(t=>t.visit!==x.visit&&!t.done&&t.date===d&&t.time&&Math.abs(Care.minutes(t.time)-Care.minutes(at))<Math.max(30,t.duration||30))
    if(clash)out.push({agent:2,type:'horario',visit:x.visit,text:'Nesse dia você já tem “'+clash.name+'” às '+clash.time+'. Quer mudar o horário?'})
-   else if(!at)out.push({agent:2,type:'horario',visit:x.visit,text:'Coloquei na sua rotina sem hora. Quer escolher o horário?'})
+   else if(!at&&!(x.asked||[]).includes('time'))out.push({agent:2,type:'horario',visit:x.visit,text:'Coloquei na sua rotina sem hora. Quer escolher o horário?'})
    if(!/doa[cç][aã]o|sus\b|posto|ubs/i.test(x.text+' '+(x.place||'')))out.push({agent:1,type:'custo',name:x.text,date:d,visit:x.visit,text:'Isso vai ter algum custo? Me diz o valor que eu já deixo previsto no mês.'})
   }
   if(x.type==='remedio_novo'){
@@ -129,6 +218,8 @@ const CareAI=(()=>{
    // Sem estoque acabando, ninguém interrompe.
    if(left!=null&&left<=5)out.push({agent:2,type:'comprar',text:'Comprar '+m.name,date:shift(day(),Math.max(0,left-1))},{agent:1,type:'custo',name:m.name,date:shift(day(),Math.max(0,left-1)),text:'Quanto custa '+m.name+'? Eu já deixo previsto no mês.'})
   }
+  // Comeu fora e nenhum gasto apareceu: o Nico oferece anotar.
+  if(x.type==='refeicao'&&!x.place&&/\b(?:restaurante|ifood|delivery|rodizio|lanchonete|padaria|mc ?donald|burger king|bk|subway|outback|pizzaria|bar)\b/.test(Desk.plain(x.text))&&!state.money.some(k=>k.date===d&&k.category==='Alimentação'&&k.amount<0))out.push({agent:1,type:'gastou',name:x.text.slice(0,60),date:d,text:'Quanto deu? Eu anoto o gasto para você.'})
   if(x.type==='cardapio')out.push({agent:2,type:'comprar',text:'Comprar o que falta para o cardápio'})
   if(x.type==='meta_treino')out.push({agent:2,type:'treinar',text:'Quer que eu reserve horários na sua semana para chegar nessa meta?'})
   return out
@@ -138,6 +229,13 @@ const CareAI=(()=>{
   Desk.form('Custo previsto',field('Valor em reais','amount','','text','required inputmode="decimal" placeholder="0,00"')+field('Quando','date',x.date,'date','required')+Desk.check('monthly','Repete todo mês'),'Prever gasto',d=>{
    const amount=amountOf(d.amount);if(!amount)return warn('Confira o valor.')
    Desk.change(()=>{state.bills??=[];if(x.visit)state.bills=state.bills.filter(b=>b.id!==x.visit);state.bills.push({id:x.visit||Care.uid(),amount,date:d.date,name:x.name,category:'Saúde',...(d.monthly?{repeat:true}:{})})},'O Nico já conta com esse gasto')
+  })
+ })
+ Desk.on('careSpent',v=>{
+  const x=JSON.parse(v)
+  Desk.form('Quanto deu?',field('Valor em reais','amount','','text','required inputmode="decimal" placeholder="0,00"'),'Anotar gasto',d=>{
+   const amount=amountOf(d.amount);if(!amount)return warn('Confira o valor.')
+   const undo=checkpoint(['money']);if(Desk.change(()=>state.money.push({name:x.name,category:'Alimentação',amount:-amount,date:x.date})))note('Gasto anotado',undo)
   })
  })
  Desk.on('careMove',id=>{
@@ -160,8 +258,10 @@ const CareAI=(()=>{
    const log=LOG()[talk]||[]
    if(m.consent)return '<div class="recordActions">'+btn('care-yes',j,'Permitir','chip')+btn('care-later',j,'Agora não','chip')+'</div>'
    if(m.cact){
-    const a=ACTIONS[m.cact.type]||{},pending=log.filter(x=>x.cact&&!ACTIONS[x.cact.type]?.go)
-    return '<div class="recordActions">'+btn('care-ok',j,a.ok||'Confirmar','chip')+(a.edit?btn('care-edit',j,'Editar','chip'):'')+btn('care-no',j,'Descartar','chip')+'</div>'+
+    const a=ACTIONS[m.cact.type]||{},pending=log.filter(x=>x.cact&&x.cact.type!=='comeu'&&!ACTIONS[x.cact.type]?.go)
+    const q=asking(log)===m&&question(m.cact)
+    return (q?'<div class="careAsk"><p>'+esc(q.text)+'</p><div>'+q.options.map((o,k)=>btn('care-pick',j+'|'+k,esc(o.text),'chip')).join('')+(q.free?btn('care-type',j,q.options.length?'Outro':'Escrever','chip'):'')+btn('care-skip',j,m.cact.type==='comeu'?'Agora não':'Pular','link')+'</div></div>':'')+
+     (m.cact.type==='comeu'?'':'<div class="recordActions">'+btn('care-ok',j,a.ok||'Confirmar','chip')+(a.edit?btn('care-edit',j,'Editar','chip'):'')+btn('care-no',j,'Descartar','chip')+'</div>')+
      (pending.length>1&&pending.at(-1)===m?'<div class="recordActions">'+btn('care-all',j,'Confirmar os '+pending.length,'chip careAll')+'</div>':'')
    }
    if(m.done)return '<div class="recordActions">'+(undos.has(m)?btn('care-undo',j,'Desfazer','chip'):'')+(ACTIONS[m.done.type]?.open?btn('care-see',j,'Ver','chip'):'')+'</div>'
@@ -169,15 +269,17 @@ const CareAI=(()=>{
   }
   document.addEventListener('click',e=>{
    const b=e.target.closest('[data-act^="care-"]');if(!b||talk<0)return
-   const log=LOG()[talk],m=log?.[b.dataset.v];if(!m)return
+   const log=LOG()[talk],[row,pick]=b.dataset.v.split('|'),m=log?.[row];if(!m)return
    const act=b.dataset.act,a=ACTIONS[(m.cact||m.done)?.type]
    if(act==='care-yes'){const text=m.consent;allow();log.splice(log.indexOf(m)-1,2);save();return send(text)}
+   if(act==='care-type'){const input=$('.compose input');input.placeholder='Escreva do seu jeito';input.focus();return}
+   if(act==='care-pick'||act==='care-skip'){const q=question(m.cact);if(!q)return;answer(m.cact,q,q.options[pick]);if(m.cact.gone)log.splice(log.indexOf(m),1);else m.text=describe(m.cact)}
    if(act==='care-later'){delete m.consent;m.text='Tudo bem. Você ainda pode registrar tudo em Saúde ou com frases simples, como “pesei 78 kg”.'}
    if(act==='care-no'){delete m.cact;m.text='Descartado.'}
    if(act==='care-edit'){const x=m.cact;delete m.cact;m.text='Aberto para editar.';save();return a.edit(x)}
    const join=list=>{const now=Date.now();for(const x of list)if(x.done&&!x.passed){x.passed=true;log.push(...bubbles(handoff(x.done),now))}}
    if(act==='care-ok'&&m.cact){if(a.go){const go=typeof a.go==='function'?a.go(m.cact):a.go;delete m.cact;save();messages();return Desk.run(...go)}apply(m);join([m])}
-   if(act==='care-all'){const list=log.filter(x=>x.cact&&!ACTIONS[x.cact.type]?.go);list.forEach(apply);join(list)}
+   if(act==='care-all'){const list=log.filter(x=>x.cact&&x.cact.type!=='comeu'&&!ACTIONS[x.cact.type]?.go);list.forEach(apply);join(list)}
    if(act==='care-see'){if(a.open[0]==='section')return Desk.open(0,'pushState',day(),a.open[1]);return Desk.run(...a.open)}
    if(act==='care-undo'){
     const u=undos.get(m);if(!u||u.after!==snap())return warn('Os dados mudaram. Confira em Saúde antes de alterar.')
@@ -187,6 +289,6 @@ const CareAI=(()=>{
    save();render(false);messages()
   })
  }
- return {read,bubbles,handoff,gate,askConsent,context,mount,describe,ACTIONS}
+ return {read,typed,question,cardLines,openCards,replaced,invite,bubbles,handoff,gate,askConsent,context,mount,describe,ACTIONS}
 })()
 CareAI.mount()

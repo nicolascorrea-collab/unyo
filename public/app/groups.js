@@ -81,6 +81,15 @@ function Group(kind,cfg){
   }
   note('Não foi possível salvar. Confira a conexão.',null,'error');redraw()
  }
+ // Exclui um item do grupo. Desfazer devolve só ele, sem mexer no que os outros fizeram enquanto isso.
+ async function removeFrom(col,id,msg='Excluído'){
+  const L=P()[col]||[],at=L.findIndex(x=>x.id===id);if(at<0)return
+  const copy=JSON.stringify(L[at]),group=g?.id
+  if(await change(p=>{p[col]=(p[col]||[]).filter(x=>x.id!==id)},null)){
+   const restore=()=>{if(g?.id===group)change(p=>{const M=p[col]??=[];if(!M.some(x=>x.id===id))M.splice(Math.min(at,M.length),0,JSON.parse(copy))},'Ação desfeita')}
+   note(msg+(offline?'. Sem internet: vai quando a conexão voltar':''),restore)
+  }
+ }
  // Sem conexão: aplica aqui, guarda na fila e no aparelho (para sobreviver a fechar o app).
  function keepOffline(run,msg,applied){
   offline=true
@@ -247,7 +256,7 @@ function Group(kind,cfg){
   catch{note('Não foi possível abrir o comprovante agora.',null,'error')}
  }
  async function dropFile(f){try{await Files.req('object/grupos',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[f.path]})})}catch{}}
- const api={arrange,attach,viewFile,dropFile,kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ const api={removeFrom,arrange,attach,viewFile,dropFile,kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
@@ -258,7 +267,7 @@ function Group(kind,cfg){
    case 'grp-tab':openTab(v);break
    case 'grp-invite':invite();break
    case 'grp-copy':break
-   case 'grp-del':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Toque de novo para excluir';return}const [col,id]=v.split('|');await change(p=>{p[col]=(p[col]||[]).filter(x=>x.id!==id)},'Excluído');if(dlg.open)dlg.close();break}
+   case 'grp-del':{const [col,id]=v.split('|');if(dlg.open)dlg.close();await removeFrom(col,id);break}
    case 'grp-create':modal(cfg.create,'<form>'+field(cfg.nameLabel,'org','','text','required maxlength="60" placeholder="'+cfg.namePh+'"')+field('Como te chamam','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Criar')+'</form>',async d=>{
      try{g=await rpc('org_create',{p_name:d.org,p_display:d.display});loaded=Date.now();dlg.close();tab='people';redraw();note('Pronto! Agora convide as pessoas.')}catch(e){note(e===409?'Você já faz parte de '+(kind==='family'?'uma família.':'uma empresa.'):'Não foi possível criar agora.',null,'error')}});break
    case 'grp-join':modal('Entrar com convite','<form>'+field('Código de convite','code','','text','required autocapitalize="characters" autocomplete="off" maxlength="12"')+field('Como te chamam','display',(state.name||'').split(' ')[0],'text','required maxlength="30"')+submit('Entrar')+'</form>',async d=>{
@@ -266,10 +275,10 @@ function Group(kind,cfg){
    case 'grp-role':{const [id,role]=v.split('|');try{await rpc('org_set_role',{p_user:id,p_role:role});await load(true);redraw();note(role==='manager'?who(id)+' agora é gestor':who(id)+' agora é da equipe')}catch{note('Não foi possível mudar agora.',null,'error')}break}
    case 'grp-perm':{await change(p=>{p.perms={...(p.perms||{}),money:v}},v==='all'?'A equipe agora vê os números':'Números só com você e os gestores');await load(true);redraw();break}
    case 'grp-kid':modal('Criança sem celular','<p>Ela aparece nas tarefas, no rodízio e nos pontos da casa. Quem marca o que ela fez são os adultos, no celular de vocês.</p><form>'+field('Nome','kname','','text','required maxlength="30" placeholder="Ex.: Davi"')+submit('Adicionar')+'</form>',async d=>{const ok=await change(p=>{const L=p.kids??=[];L.push({id:'kid_'+uid(),name:d.kname.trim(),color:(g.members.length+L.length)%8})},d.kname.trim()+' entrou na Family');if(ok&&dlg.open)dlg.close()});break
-   case 'grp-kiddel':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}await change(p=>{p.kids=(p.kids||[]).filter(k=>k.id!==v)},'Perfil removido');break}
+   case 'grp-kiddel':{Gestos.ask('Tirar '+who(v)+'?','O perfil sai da família. As tarefas que já passaram continuam no histórico.','Tirar',async()=>{await change(p=>{p.kids=(p.kids||[]).filter(k=>k.id!==v)},'Perfil excluído')});break}
    case 'grp-rename':modal('Mudar o nome','<form>'+field('Nome','org',g.name,'text','required maxlength="60"')+submit('Salvar')+'</form>',async d=>{try{await rpc('org_rename',{p_name:d.org});dlg.close();await load(true);redraw();note('Nome salvo')}catch{note('Não foi possível salvar.',null,'error')}});break
-   case 'grp-remove':{if(!b.dataset.sure){b.dataset.sure=1;b.classList.add('sure');note('Toque de novo para tirar '+who(v)+'.');return}try{await rpc('org_remove',{p_user:v});await load(true);redraw();note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}break}
-   case 'grp-leave':{if(!b.dataset.sure){b.dataset.sure=1;b.textContent=g.owner&&g.members.length===1?'Toque de novo: tudo daqui será apagado':'Toque de novo para sair';return}try{await rpc('org_leave');g=null;loaded=Date.now();redraw();note('Você saiu')}catch{note('Não foi possível sair agora.',null,'error')}break}
+   case 'grp-remove':{Gestos.ask('Tirar '+who(v)+'?','A pessoa deixa de ver tudo daqui. Para voltar, precisa de um novo convite.','Tirar',async()=>{try{await rpc('org_remove',{p_user:v});await load(true);redraw();note('Pessoa removida')}catch{note('Não foi possível remover.',null,'error')}});break}
+   case 'grp-leave':{const alone=g.owner&&g.members.length===1;Gestos.ask('Sair daqui?',alone?'Só você está aqui: tudo será apagado, sem volta.':'Você deixa de ver tudo daqui. Para voltar, precisa de um novo convite.',alone?'Apagar e sair':'Sair',async()=>{try{await rpc('org_leave');g=null;loaded=Date.now();redraw();note('Você saiu')}catch{note('Não foi possível sair agora.',null,'error')}});break}
   }
  })
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="grp-copy"]');if(b)navigator.clipboard?.writeText(b.dataset.v).then(()=>note('Código copiado'),()=>note('Não foi possível copiar.',null,'error'))})

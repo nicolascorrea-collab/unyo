@@ -51,9 +51,11 @@ const Desk=(()=>{
   return true
  }
  function remove(title,text,fn){
-  modal(title,'<form>'+line(text)+'<div class="removeChoices">'+btn('close',0,'Cancelar','soft')+
-   '<button class="erase">Excluir</button></div></form>',()=>{const undo=checkpoint();if(change(fn))note('Excluído',undo)})
-  dlg.classList.add('confirmSheet')
+  Gestos.ask(title,text,/^Desfazer/.test(title)?'Desfazer':/^Cancelar/.test(title)?'Cancelar compra':'Excluir',()=>drop(fn))
+ }
+ // Um item só: sai na hora e a pessoa pode desfazer.
+ function drop(fn,message='Excluído'){
+  const undo=checkpoint();if(change(fn))note(message,undo)
  }
  function open(i,historyMode='pushState',when=day(),section=0){
   if(dlg.open)dlg.close()
@@ -205,7 +207,7 @@ const Desk=(()=>{
    if(answer)return answer
   }
  }
- return {addTool,select,refreshPeriod,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
+ return {addTool,select,refreshPeriod,get tab(){return tab},register,on,run,link,launch,panel,row,line,value,meter,short,decimal,moneyField,dateField,plain,option,check,form,change,remove,drop,open,leave,restore,teamPage,response,interpretArea,modules,titles,get index(){return current}}
 })()
 Desk.buttons=(...items)=>'<div class="workBtns">'+items.join('')+'</div>'
 Desk.banner=(title,number,text,extra='')=>'<div class="workBanner"><small>'+esc(title)+'</small><strong>'+esc(number)+'</strong>'+Desk.line(text)+extra+'</div>'

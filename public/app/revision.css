@@ -250,8 +250,8 @@ header nav button:disabled:active{transform:none;scale:1}
 }
 @media(prefers-reduced-motion:no-preference){
  @media(max-width:800px){
-  header nav::before{transition:left .38s cubic-bezier(.22,.84,.23,1.06)}
-  header nav button{transition:color .2s ease}
+  header nav::before{transition:left var(--slow) var(--ease)}
+  header nav button{transition:color var(--fast) var(--ease)}
  }
  body:not(.introActive) #logo .face{transform-origin:48% 78%;animation:junoNod 9s ease-in-out infinite}
  body:not(.introActive) #logo .face g{animation:junoGlance 9s ease-in-out infinite}
@@ -378,7 +378,7 @@ header nav button:disabled:active{transform:none;scale:1}
 }
 @media(prefers-reduced-motion:no-preference){
  body:not(.quiet) .entryIcon .face{animation:entryHello .62s cubic-bezier(.2,.74,.25,1)}
- .entrySheet :is(input,select,textarea,.nativePicker>span,.entryMoney,.chip){transition:background-color .23s,border-color .23s,box-shadow .23s,color .23s,transform .22s}
+ .entrySheet :is(input,select,textarea,.nativePicker>span,.entryMoney,.chip){transition:background-color var(--fast),border-color var(--fast),box-shadow var(--fast),color var(--fast),transform var(--fast)}
  .entrySheet .waterbar i{transform-origin:left;animation:groupMeter .65s cubic-bezier(.22,.8,.23,1) both}
  @keyframes entryHello{0%{rotate:-10deg;translate:0 3px}60%{rotate:5deg;translate:0 -2px}100%{rotate:0deg;translate:0}}
  /* A abertura e o fechamento do painel pertencem ao Continuity. */
@@ -394,7 +394,7 @@ header nav button:disabled:active{transform:none;scale:1}
 
 /* A cena fica no lugar. Os gestos pertencem aos personagens. */
 @media(prefers-reduced-motion:no-preference){
- header nav button .ic{transition:scale .36s ease,translate .36s ease}
+ header nav button .ic{transition:scale var(--slow) var(--ease),translate var(--slow) var(--ease)}
  header nav button.selected .ic{scale:1.055;translate:0 -1px}
  main .pile .face,main .areaTile .face,main .planSummary .face,main .groupArt>.face{
   transform-origin:50% 78%;animation:unyoBreathe calc(4s + var(--t)) ease-in-out infinite;
@@ -417,9 +417,7 @@ header nav button:disabled:active{transform:none;scale:1}
 
 /* Toque igual em todo o app: o mesmo encolher suave do cartão de Saldo do Início (scale .955 em .23s). */
 button{transition-property:transform,background-color,box-shadow,color,opacity;transition-duration:.23s;transition-timing-function:ease}
-button:active{transform:scale(.955)}
-.grp button:active,.groupCover button:active{scale:1}
-@media(prefers-reduced-motion:reduce){button{transition-duration:0s}button:active{transform:none}}
+@media(prefers-reduced-motion:reduce){button{transition-duration:0s}}
 /* Hierarquia das áreas e controles em telas pequenas */
 .teamTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}
 .teamTitle h1{margin:0}
@@ -513,7 +511,7 @@ dialog.chat .chips button{scroll-snap-align:start;min-height:42px}
 .moneyKind legend{position:absolute;clip-path:inset(50%);height:1px;width:1px}
 .moneyKind label{flex:1;position:relative;margin:0}
 .entrySheet .moneyKind input{position:absolute;inset:0;opacity:0;margin:0;min-height:0;width:100%;height:100%;cursor:pointer}
-.moneyKind span{display:grid;place-items:center;border-radius:12px;min-height:44px;color:var(--sub);transition:color .2s,background .2s}
+.moneyKind span{display:grid;place-items:center;border-radius:12px;min-height:44px;color:var(--sub);transition:color var(--fast),background var(--fast)}
 .moneyKind input:checked+span{background:var(--surface);color:var(--accent);box-shadow:0 1px 4px #16132917}
 .moneyKind input:focus-visible+span{outline:2px solid var(--accent)}
 .entrySheet .wday span{font-size:13px;letter-spacing:-.03em;height:44px;border-radius:12px}
@@ -737,8 +735,6 @@ dialog:not(.compact) .entrySheet form:not(:last-child) .entrySave{margin-bottom:
 #toast:not(.bad) .mark-heart{background:#008367}
 #toast:not(.bad) .mark-check{background:#a94114}
 @media(prefers-reduced-motion:no-preference){
- body:not(.quiet) :is(.prefShortcuts button,.promptList button,.groupHint,.dayFocus,.recordActions button){transition:scale .22s cubic-bezier(.2,.8,.25,1)}
- body:not(.quiet) :is(.prefShortcuts button,.promptList button,.groupHint,.dayFocus,.recordActions button):active{scale:.98}
  body:not(.quiet) #toast.on .mark-check .ic{stroke-dasharray:50;animation:traceCheck .48s ease-out}
  body:not(.quiet) #toast.on .mark-heart .ic{animation:beatOnce .54s ease-in-out}
  body:not(.quiet) #toast.on .mark-water .ic{animation:dropOnce .52s ease-out}
@@ -789,13 +785,13 @@ dialog.profileSheet[open]{height:var(--sheet-height,92dvh)}
  @keyframes risePoint{15%,76%{transform:none}28%{transform:translate(-6.78px,4.62px)}49%,60%{transform:translate(8.475px,-5.775px)}}
  @media(max-width:800px){
   body:not(.quiet) header nav::before{
-   transition:left .55s cubic-bezier(.32,.14,.16,1),right .51s cubic-bezier(.23,.38,.16,1)
+   transition:left var(--slow) var(--ease),right var(--slow) var(--ease)
   }
   body:not(.quiet) header nav.reverse::before{
-   transition:left .51s cubic-bezier(.23,.38,.16,1),right .55s cubic-bezier(.32,.14,.16,1)
+   transition:left var(--slow) var(--ease),right var(--slow) var(--ease)
   }
  }
- .tabArt :is(path,rect,circle){transition:fill-opacity .28s,opacity .28s}
+ .tabArt :is(path,rect,circle){transition:fill-opacity var(--slow),opacity var(--slow)}
  .tabArt :is(g,path){transform-box:fill-box;transform-origin:center}
  .selected .roof{animation:roofHello .74s ease-in-out}
  .selected .homeEyes{animation:winkHome .82s ease-in-out}

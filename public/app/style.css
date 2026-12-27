@@ -1,11 +1,10 @@
 *{box-sizing:border-box}
-body{--bg:#f8f9f7;--surface:#fff;--ink:#19191e;--sub:#66666f;--line:#e7e7e6;--pale:#f2f2f4;--accent:#6442cc;--gx:0px;--gy:0px;margin:0;color:var(--ink);background:var(--bg);font:16px/1.4 "OpenAI Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-.026em;transition:background .32s,color .32s}
+body{--bg:#f8f9f7;--surface:#fff;--ink:#19191e;--sub:#66666f;--line:#e7e7e6;--pale:#f2f2f4;--accent:#6442cc;--gx:0px;--gy:0px;margin:0;color:var(--ink);background:var(--bg);font:16px/1.4 "OpenAI Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-.026em;transition:background var(--slow),color var(--slow)}
 body.dark{--bg:#151519;--surface:#212127;--ink:#fafaf8;--line:#35353d;--pale:#303039;--sub:#b5b5bf;--accent:#beabff;color-scheme:dark}
 .dark #logo img{filter:invert(1)}
 :is(.dark #logo,#toast) .face svg>path{fill:#f3efff}:is(.dark #logo,#toast) .face g rect:first-child{fill:#19191e}:is(.dark #logo,#toast) .face g rect:not(:first-child){fill:#fff}
 button,input,select{font:inherit;letter-spacing:inherit;color:inherit}
-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;border:0;background:none;cursor:pointer;transition:transform .23s,background-color .2s,box-shadow .25s}
-button:active{transform:scale(.955)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;border:0;background:none;cursor:pointer;transition:transform var(--fast),background-color var(--fast),box-shadow var(--slow)}
 :focus-visible{outline:3px solid #9473fe;outline-offset:3px}
 svg,img,.face{display:block;flex:none}
 .wrap{width:min(90%,1170px);margin:auto}
@@ -34,13 +33,13 @@ p{font-size:18px;letter-spacing:-.025em;color:var(--sub);margin:10px 0 23px}
 .primary{border-radius:44px;color:white;background:#19191e;padding:0 24px;min-height:52px;font-weight:560}
 .dark .primary:not(.hero .primary){background:#e9e3ff;color:#18181c}
 .pile{position:absolute;width:50%;right:2.1%;bottom:-2%;aspect-ratio:500/270}
-.pile button{position:absolute;rotate:var(--r);transition:translate .42s cubic-bezier(.18,.85,.32,1.7)}
+.pile button{position:absolute;rotate:var(--r);transition:translate var(--slow) var(--ease)}
 .pile button:hover,.pile button:focus-visible{translate:0 -11%;z-index:2}
 .pile button .face{width:100%!important}
 .pile .face,.stage .face,.agent .face{animation:float var(--t) ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.71s)}
 .deco{width:100%;position:absolute;animation:glow 3.1s ease-in-out infinite}
 .face svg{width:100%;overflow:visible}
-.face g{translate:var(--gx) var(--gy);transition:translate .24s ease-out}
+.face g{translate:var(--gx) var(--gy);transition:translate var(--fast) var(--ease)}
 .face rect:not(:first-child){transform-origin:center;transform-box:fill-box;animation:blink 4.5s infinite;animation-delay:calc(-.37s * var(--i))}
 .f2,.f5{--bob:-7%}.f1,.f4{--lean:7deg}
 .day{margin:28px 0 18px}
@@ -119,7 +118,7 @@ input,select{display:block;font-size:16px;width:100%;border:1px solid var(--line
 .chips{display:flex;gap:7px;overflow:auto;margin:10px 0;scrollbar-width:none}
 .chips button{background:var(--pale);border-radius:40px;padding:10px 15px;font-size:14px;flex:none}
 .compose{gap:9px}.compose input{margin:0;border-radius:30px;padding-left:19px}.compose button{width:52px;flex:none}
-#toast{position:fixed;z-index:8;bottom:calc(30px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,25px);opacity:0;color:white;background:#19191e;border:1px solid #555;border-radius:25px;padding:12px 22px;pointer-events:none;transition:.3s;width:max-content;max-width:90%;text-align:center}
+#toast{position:fixed;z-index:8;bottom:calc(30px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,25px);opacity:0;color:white;background:#19191e;border:1px solid #555;border-radius:25px;padding:12px 22px;pointer-events:none;transition:var(--slow);width:max-content;max-width:90%;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .confetti{position:fixed;width:8px;height:11px;border-radius:4px;pointer-events:none;z-index:4}
 @keyframes enter{from{opacity:0;transform:translateY(16px)}}
@@ -325,7 +324,7 @@ dialog #toast.on{display:block}
  .measure strong{margin-top:11px;font-size:36px}
  .vacant .measure strong{font-size:23px;max-width:none;margin:9px 0 11px}
  .metric.vacant{position:relative;padding-bottom:19px}
- .vacant .measure{padding-right:35%;transition:opacity .15s}
+ .vacant .measure{padding-right:35%;transition:opacity var(--fast)}
  /* A ilustração fica ancorada no cartão mesmo durante o toque e o hover. */
  .metric.vacant .overview{position:static;transform:none}
  .vacant .overview:active .measure{opacity:.72}
@@ -367,11 +366,11 @@ dialog #toast.on{display:block}
 .dailyTitle button{background:#ffffff85;border-radius:50%;width:38px;height:38px;color:var(--hit)}
 .dark .dailyTitle button{background:#ffffff11}
 .dayTrack{height:5px;border-radius:8px;background:var(--track);margin:10px 0 5px}
-.dayTrack i{display:block;height:100%;border-radius:8px;background:var(--hit);transition:width .38s cubic-bezier(.2,.8,.2,1);transform-origin:left}
+.dayTrack i{display:block;height:100%;border-radius:8px;background:var(--hit);transition:width var(--slow) var(--ease);transform-origin:left}
 .dailyLine{font-size:15px;line-height:1.3;text-align:left;min-height:44px;padding:6px 0;justify-content:flex-start;gap:11px}
 .dailyLine span+span{overflow-wrap:anywhere}
 .dailyLine time{margin-left:auto;opacity:.77;font-size:13px;font-variant-numeric:tabular-nums}
-.dailyCheck{display:grid;place-items:center;flex:none;width:23px;height:23px;color:transparent;border:1.6px solid var(--hit);border-radius:50%;transition:background .2s}
+.dailyCheck{display:grid;place-items:center;flex:none;width:23px;height:23px;color:transparent;border:1.6px solid var(--hit);border-radius:50%;transition:background var(--fast)}
 .dailyLine[aria-pressed=true] .dailyCheck{background:var(--hit);color:var(--surface)}
 .dailyLine[aria-pressed=true] span+span{opacity:.67;text-decoration:line-through}
 .emptyDay{font-size:15px;min-height:42px;font-weight:530;color:var(--hit);width:100%}
@@ -410,7 +409,7 @@ dialog #toast.on{display:block}
 }
 .dailyLine[hidden]{display:none}
 .dailyTitle .fold{background:transparent;width:auto;min-width:0;gap:2px;border-radius:16px;margin-left:auto}
-.fold .ic{transform:rotate(90deg);transition:transform .25s}
+.fold .ic{transform:rotate(90deg);transition:transform var(--slow)}
 .fold[aria-expanded=true] .ic{transform:rotate(-90deg)}
 .fold:disabled{cursor:default}
 .fold:disabled .ic{display:none}

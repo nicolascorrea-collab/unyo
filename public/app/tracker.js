@@ -45,7 +45,7 @@ const Tracker=(()=>{
   fieldMl.addEventListener('input',selectAmount)
   selectAmount()
  }
- function undoSip(ts){const d=entryOf(),k=(d.sips||[]).findIndex(s=>s[0]==ts);if(k<0)return;const [,ml]=d.sips.splice(k,1)[0];d.water=Math.max(0,(d.water||0)-ml);if(save()){render(false);waterSheet();note('Apagado: '+ml+' ml')}}
+ function undoSip(ts){const undo=checkpoint(['diary']),d=entryOf(),k=(d.sips||[]).findIndex(s=>s[0]==ts);if(k<0)return;const [,ml]=d.sips.splice(k,1)[0];d.water=Math.max(0,(d.water||0)-ml);if(save()){render(false);waterSheet();note(ml+' ml excluídos',undo)}}
  document.addEventListener('click',e=>{const b=e.target.closest('[data-act="sip-undo"]');if(b)undoSip(+b.dataset.v)})
  function sleep(h,bed,wake,date=day()){const d=entryOf(date);delete d.sample;d.sleep=h;if(bed!=null){d.bed=hm(bed);d.wake=hm(wake)}else{delete d.bed;delete d.wake};return d}
  function move(min){const d=entryOf();d.move=(d.move||0)+min

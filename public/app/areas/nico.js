@@ -110,7 +110,7 @@
    ((state.catRules||[]).length?panel('Regras de categoria',line('Criadas quando você corrige a categoria de um lançamento.')+(state.catRules||[]).map((r,k)=>row('dropRule',k,'“'+r.k+'”','Sempre '+r.c,icon('trash',16))).join('')):'')+
    panel('Projeção',banner('Saldo previsto no fim do mês',money(f.free),'Saldo acumulado até o fim do mês menos '+money(f.pending)+' a pagar neste mês.')+alerts(f).map(line).join('')+buttons(link('goalForm','','Criar meta de economia')))
  }
- on('dropRule',k=>change(()=>{state.catRules.splice(+k,1)},'Regra removida'))
+ on('dropRule',k=>Desk.drop(()=>{state.catRules.splice(+k,1)},'Regra excluída'))
  document.addEventListener('input',e=>{
   if(!['ledgerSearch','ledgerFilter'].includes(e.target.id))return
   const q=plain($('#ledgerSearch').value),type=+$('#ledgerFilter').value

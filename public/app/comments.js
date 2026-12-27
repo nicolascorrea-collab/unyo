@@ -58,11 +58,11 @@ const Comments=(()=>{
   const b=e.target.closest('[data-act="cmt-open"],[data-act="cmt-del"]');if(!b)return
   if(b.dataset.act==='cmt-open'){const [k,col,id]=b.dataset.v.split(':');open(k,col,id);return}
   const [key,mid]=b.dataset.v.split('|')
-  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='toque de novo';return}
-  if(key[0]==='p'){const x=item(key);if(x){x.comments=(x.comments||[]).filter(m=>m.id!==mid);save();refresh(key)}return}
-  const [,k,col,id]=key.split(':'),a=grp(k).api
-  await a.change(p=>{const y=(p[col]||[]).find(q=>q.id===id);if(y)y.chat=(y.chat||[]).filter(m=>!(m.id===mid&&m.by===a.g().me))},null)
+  if(key[0]==='p'){const x=item(key);if(x){const L=x.comments||[],at=L.findIndex(m=>m.id===mid),old=L[at];if(at<0)return;x.comments=L.filter(m=>m!==old);save();refresh(key);note('Comentário excluído',()=>{const y=item(key);if(!y)return;(y.comments??=[]).splice(at,0,old);save();refresh(key)})}return}
+  const [,k,col,id]=key.split(':'),a=grp(k).api;let old
+  await a.change(p=>{const y=(p[col]||[]).find(q=>q.id===id);if(y){old=(y.chat||[]).find(m=>m.id===mid&&m.by===a.g().me);y.chat=(y.chat||[]).filter(m=>m!==old)}},null)
   refresh(key)
+  if(old)note('Comentário excluído',async()=>{await a.change(p=>{const y=(p[col]||[]).find(q=>q.id===id);if(y&&!(y.chat||[]).some(m=>m.id===mid)){(y.chat??=[]).push(old);y.chat.sort((m,n)=>String(m.at).localeCompare(String(n.at)))}},null);refresh(key)})
  })
  return {attach,open,badge,count,box}
 })()

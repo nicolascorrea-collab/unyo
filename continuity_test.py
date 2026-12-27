@@ -19,7 +19,7 @@ with sync_playwright() as p:
     ev("dlg.close();sessionStorage.guest=1;state=seed();go(0)")
     for act in ['profile','pending','s-open']:
         t.tap(f'#tools [data-act="{act}"]')
-        assert ev("dlg.open&&dlg.getAnimations().some(a=>a.id==='unfold')")
+        assert ev("dlg.open&&dlg.getAnimations().some(a=>a.id==='sheetIn')")
         t.wait_for_timeout(490)
         if act=='profile':
             assert ev("getComputedStyle(dlg.querySelector('.pgroup summary svg')).backgroundColor==='rgba(0, 0, 0, 0)'")
@@ -37,7 +37,7 @@ with sync_playwright() as p:
             t.tap('[data-act=s-clear]')
             t.wait_for_selector('.findQuick')
         t.tap('dialog [data-act=close]')
-        assert ev("dlg.getAnimations().some(a=>a.id==='fold')")
+        assert ev("dlg.getAnimations().some(a=>a.id==='sheetOut')")
         t.wait_for_function('!dlg.open')
     print('OK · apresentação, cadastro, perfil, sino e busca com volta à origem')
     for slim in [True,False]:

@@ -425,7 +425,7 @@ with sync_playwright() as p:
     print('business e zuri OK', flush=True)
 
     # Cancelar: a conta fixa para no fim do período
-    ev("Checkout.manage()"); click('[data-act="co-cancel"]'); click('[data-act="co-cancel"]')
+    ev("Checkout.manage()"); click('[data-act="co-cancel"]'); click('[data-act="gestureYes"]')
     assert ev("!!state.planCancel"), 'cancelamento marcado'
     print('cancelar OK', flush=True)
     # Uma assinatura libera o grupo: sem plano próprio, a Family de quem assina continua aberta

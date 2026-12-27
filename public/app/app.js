@@ -61,7 +61,7 @@ function note(msg,undo=null,status="info",effect=''){let t=$('#toast');(dlg.open
   const owner=state,b=document.createElement('button')
   b.textContent='Desfazer'
   b.onclick=()=>{if(state===owner){t.classList.remove('on');undo()}}
-  t.append(b)
+  t.append(b);t.classList.add('canUndo')
  }
  if(effect==='check'&&!bad){
   t.classList.add('taskNotice')
@@ -71,7 +71,7 @@ function note(msg,undo=null,status="info",effect=''){let t=$('#toast');(dlg.open
   const mark=t.querySelector('.ticon')
   if(mark){mark.classList.add('mark-'+effect);mark.innerHTML=icon(effect,16)}
  }
- void t.offsetWidth;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),undo?6000:2800)}
+ void t.offsetWidth;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),undo?7000:2800)}
 function warn(msg){note(msg,null,'error')}
 const tasks=(d=date)=>state.tasks.filter(x=>x.date===d).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))
 const balance=d=>state.money.reduce((s,x)=>s+(x.date<=d?x.amount:0),0)
@@ -231,6 +231,18 @@ function stats(highlight,layout){
  const map={tasks:base[0],habits:base[1],money:base[2]}
  if(layout)return layout.order.filter(k=>layout.on.includes(k)).map(k=>Home.widget(k,map[k]??Home.card(k),layout)).join('')
  return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>Home.widget(k,map[k]??Home.card(k))).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
+}
+function dropItem(v){
+ const [k,n,series]=v.split(','),undo=checkpoint(),x=state[k]?.[n];if(!x)return
+ if(x.series&&!series&&!x.done)spawnNext(x)
+ state[k]=state[k].filter(t=>{
+  if(t!==x&&!(series&&x.series&&t.series===x.series&&t.date>=x.date))return true
+  if(k==='tasks')Desk.unlink(t)
+  return false
+ })
+ const money=k==='money'&&dlg.open&&!dlg.classList.contains('formSheet')
+ if(!save())return
+ dlg.close();render(false);if(money)finance();note('Excluído',undo)
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
@@ -804,6 +816,8 @@ function send(s){
  }
  if(summaryDay)showMode(null)
  let log=LOG()[talk]??=[]
+ // Resposta a uma pergunta que a Vivi acabou de fazer (onde é, que horas, qual tamanho).
+ const detail=CareAI.typed(text,log);if(detail===true)return;if(detail)return aiReply(text,log,Voice.spoken)
  // Frase longa ou com vários pedidos, com conta: a IA entende tudo de uma vez e devolve os registros para confirmar.
  // Pedidos para a família ou a empresa ("coloca leite na lista da família") vão para a IA mesmo curtos.
  const toGroup=typeof Shared!=='undefined'&&Shared.groupLines().length&&/fam[ií]lia|family|casa|lista de compra|empresa|equipe|business|pra (a |o )?[A-ZÁÉÍÓÚ]/i.test(text)
@@ -815,6 +829,7 @@ function send(s){
  // Pedido que as regras do app não reconhecem: com conta, a IA responde; sem conta, a mensagem de sempre.
  if(!known&&user&&typeof askAI==='function')return aiReply(text,log,Voice.spoken)
  const replies=known||(user?Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.'):[{agent:talk,login:true,ts:Date.now(),text:'Para eu responder qualquer pergunta, como “o que fazer amanhã”, entre na sua conta. Sem conta, eu só entendo os atalhos desta conversa.'}])
+ if(known)replies.push(...CareAI.invite(replies))
  const privateEntry=replies.some(m=>m.draft||m.cact||m.visit||m.goal||m.workspace!=null||m.tool!=null)
  if(privateEntry)for(const m of replies)m.private=true
  log.push({agent:-1,text,ts:Date.now(),private:privateEntry},...replies)
@@ -827,10 +842,11 @@ async function aiReply(text,log,voice=false){
  if(!CareAI.gate(text,log))return
  const agent=talk,history=log.filter((m,i)=>!m.private&&!m.draft&&!m.saved&&!m.local&&!log[i+1]?.draft&&!log[i+1]?.saved).slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
  const question={agent:-1,text,ts:Date.now()};log.push(question);save();messages();$('.compose input').value=''
+ const open=CareAI.openCards(log).slice(-6),cards=state.memory?.healthChat?CareAI.cardLines(log):[]
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,40)+names[agent]+'</b><span>Pensando…</span></div>');area.scrollTop=area.scrollHeight
  let replies
  try{
-  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],[...CareAI.context(agent),...aiContext(agent)]),now=Date.now()
+  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],[...cards,...CareAI.context(agent),...aiContext(agent)].slice(0,28)),now=Date.now()
   replies=r.replies.filter(m=>m.agent!==3||agent===3||typeof Plans==='undefined'||Plans.has('zuri')).map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
   // Registros que a IA entendeu (gasto, água, sono, movimento) chegam como rascunho com Confirmar, Editar e Descartar.
@@ -843,7 +859,8 @@ async function aiReply(text,log,voice=false){
    replies.push({agent:x.kind==='money'?1:0,local:true,draft:d,text:Records.display(d),ts:now+replies.length+k})
   }
   // Saúde: refeições, remédios, medidas, consultas e metas viram cartões para confirmar.
-  replies.push(...CareAI.bubbles((r.care||[]),now+replies.length+5))
+  if(cards.length)CareAI.replaced(log,open,[...(r.care||[]),...(r.records||[])])
+  replies.push(...CareAI.bubbles((r.care||[]),now+replies.length+5),...CareAI.invite(replies,r.care))
   // Ações no Family/Business que a IA entendeu: chegam prontas para confirmar.
   for(const [k,x] of (r.group||[]).entries()){const t=typeof Shared!=='undefined'&&Shared.describe(x);if(t)replies.push({agent:Shared.agentFor(x),local:true,gact:x,text:t,ts:now+replies.length+k+10})}
   if(r.plan?.length)(replies.findLast(m=>!m.cact&&!m.draft&&!m.gact)||replies.at(-1)).plan=r.plan
@@ -1132,8 +1149,7 @@ document.addEventListener('click',e=>{
  case 'manage':modal('Contas fixas',state.bills.map((x,j)=>x.repeat&&!x.stop?btn('bill',j,esc(x.name)+' · dia '+x.date.slice(-2)+icon('edit'),'transaction'):'').join(''));break
  case 'stop':modal('Encerrar previsão?',btn('endBill',i,'Encerrar a partir de '+fmt(date,{month:'long',year:'numeric'}),'wide primary'));break
  case 'endBill':state.bills[i].stop=date.slice(0,7);save();finance();break
- case 'cancelBill':modal('Remover previsão?',btn('removeBill',i,'Remover do financeiro','primary wide'));break
- case 'removeBill':state.bills.splice(i,1);save();finance();break
+ case 'cancelBill':{const undo=checkpoint(['bills']);state.bills.splice(i,1);if(save()){dlg.close();render(false);note('Previsão excluída',undo)}break}
  case 'finance':finance();break
  case 'health':Desk.open(0);break
  case 'close':Setup.dismiss();Continuity.dismiss();break
@@ -1181,26 +1197,19 @@ document.addEventListener('click',e=>{
  case 'editT':edit('tasks',i);break
  case 'editH':edit('habits',i);break
  case 'delete':{
- const [key,k]=v.split(','),x=state[key][k]
+ const [key,k]=v.split(','),x=state[key]?.[k]
  if(!x)break
+ // Item simples sai na hora, com Desfazer. Só o que se repete pergunta até onde apagar.
+ if(!x.series){dropItem(v);break}
  const title={tasks:'Excluir tarefa?',habits:'Excluir hábito?',money:'Excluir lançamento?'}[key]
  const agent=key==='habits'?0:key==='money'?1:2
  modal(title,'<div class="removeItem">'+face(agent,42)+'<strong>'+esc(x.name)+'</strong></div>'+
-  '<div class="removeChoices">'+btn('close',0,'Cancelar','soft')+btn('remove',v,x.series?'Só esta':'Excluir','erase')+'</div>'+
-  (x.series?btn('remove',v+',series','Esta e as próximas','danger'):''))
+  '<div class="removeChoices">'+btn('close',0,'Cancelar','soft')+btn('remove',v,'Só esta','erase')+'</div>'+
+  btn('remove',v+',series','Esta e as próximas','danger'))
  dlg.classList.add('confirmSheet')
  b.closest('.swipeTrack')?.scrollTo({left:0,behavior:Motion.reduced()?'instant':'smooth'})
  break}
- case 'remove':{
- const [k,n,series]=v.split(','),undo=checkpoint(),x=state[k][n]
- const settle=Continuity.removing(v)
- if(x.series&&!series&&!x.done)spawnNext(x)
- state[k]=state[k].filter(t=>{
-  if(t!==x&&!(series&&x.series&&t.series===x.series&&t.date>=x.date))return true
-  if(k==='tasks')Desk.unlink(t)
-  return false
- })
- update();if(k==='money')finance();else settle();note('Excluído',undo);break}
+ case 'remove':dropItem(v);break
  case 'task':case 'habit':{
  const done=toggleRoutine(act,i,date)
  if(done===null)break

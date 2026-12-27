@@ -238,7 +238,6 @@ const Family=(()=>{
  async function forms(e){
   const b=e.target.closest('[data-act^="fam-"]');if(!b||!G?.data)return
   const a=G.api,g=a.g(),v=b.dataset.v,find=(k,id)=>a.list(k).find(x=>x.id===id),me=g.me
-  const two=(btnEl,label)=>{if(btnEl.dataset.sure)return true;btnEl.dataset.sure=1;btnEl.textContent=label;return false}
   switch(b.dataset.act){
    case 'fam-task':{const t=find('tasks',v)
     a.form(t?'Tarefa da casa':'Nova tarefa da casa',field('Tarefa','name',t?.name||'','text','required maxlength="60" placeholder="Ex.: Lavar a louça"')+
@@ -289,9 +288,9 @@ const Family=(()=>{
    case 'fam-menuprev':{const s=monday(today());a.change(p=>{const M=p.menu??={};for(let i=0;i<7;i++){const from=M[shift(s,i-7)];if(from&&!M[shift(s,i)])M[shift(s,i)]=JSON.parse(JSON.stringify(from))}},'Semana anterior repetida onde estava vazio');break}
    case 'fam-note':a.form('Recado',field('Recado','text','','text','required maxlength="140" placeholder="Ex.: Acabou o gás, já liguei"'),async d=>{a.did('deixou um recado: '+d.text.trim().slice(0,60));const ok=await a.change(p=>{(p.notes??=[]).push({id:a.uid(),text:d.text.trim(),by:me,at:today()});p.notes=p.notes.slice(-30)},'Recado deixado');if(ok)a.notify(a.everyone(),'deixou um recado na Family.','note');return ok});break
    case 'fam-pin':a.change(p=>{const n=(p.notes||[]).find(x=>x.id===v);if(n)n.pin=!n.pin},null);break
-   case 'fam-unnote':a.change(p=>{p.notes=(p.notes||[]).filter(x=>x.id!==v)},'Recado apagado');break
+   case 'fam-unnote':a.removeFrom('notes',v,'Recado excluído');break
    case 'fam-shop':a.change(p=>{const x=(p.shop||[]).find(q=>q.id===v);if(x)x.done=!x.done},null);break
-   case 'fam-shopdel':a.change(p=>{p.shop=(p.shop||[]).filter(q=>q.id!==v)},null);break
+   case 'fam-shopdel':a.removeFrom('shop',v);break
    case 'fam-again':addItem(a,v);break
    case 'fam-shopclear':a.change(p=>{p.shop=(p.shop||[]).filter(q=>!q.done)},'Carrinho limpo');break
    case 'fam-checkout':{const n=a.list('shop').filter(x=>x.done).length
@@ -370,8 +369,8 @@ const Family=(()=>{
       if(ok&&nu&&d.mine){state.money??=[];state.money.push({name:'Para a família · '+nu.name,category:'Outros',amount:-n,date:nu.date,ref:'family-in:'+nu.id});save()}
       return ok},x?'incomes|'+v:null);break}
    case 'fam-receipt':{const x=find('expenses',v);if(x?.receipt)a.viewFile(x.receipt);break}
-   case 'fam-settle':{const [from,to,amt]=v.split('|');if(!two(b,'Confirmar'))break
-    a.did('registrou um acerto de '+money(+amt));a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado');break}
+   case 'fam-settle':{const [from,to,amt]=v.split('|');Gestos.ask('Registrar acerto?',a.who(from)+' pagou '+money(+amt)+' para '+a.who(to)+'.','Registrar',async()=>{
+    a.did('registrou um acerto de '+money(+amt));await a.change(p=>{(p.expenses??=[]).push({id:a.uid(),name:'Acerto',amount:+amt,date:today(),paidBy:from,split:[to],settle:true,by:me})},'Acerto registrado')});break}
    case 'fam-bill':{const x=find('bills',v)
     a.form(x?'Conta da casa':'Nova conta da casa',field('Conta','name',x?.name||'','text','required maxlength="40" placeholder="Ex.: Aluguel"')+
      '<div class="two">'+field('Valor','amount',x?cents(x.amount):'','text','required inputmode="decimal" placeholder="0,00"')+field('Vence todo dia','day',x?.day||10,'number','required min="1" max="31" inputmode="numeric"')+'</div>'+

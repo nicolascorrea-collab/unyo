@@ -1,0 +1,59 @@
+/* Regras únicas de movimento: as medidas ficam aqui e valem para o app todo. O comportamento está em gestos.js. */
+:root{--ease:cubic-bezier(.2,.8,.2,1);--fast:.18s;--slow:.32s}
+.glideHost{position:relative;isolation:isolate}
+.rolling{white-space:pre}.rolling .digit{display:inline-block}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .rolling .digit{animation:digitIn var(--slow) var(--at) var(--ease) backwards}
+ body:not(.quiet) details[open]>summary .ic:last-child,body:not(.quiet) details>summary .ic:last-child{transition:transform var(--slow) var(--ease)}
+}
+@keyframes digitIn{from{translate:0 var(--from);opacity:0}}
+.gestureGhost{pointer-events:none}
+/* Arrastar para o lado revela o mesmo Excluir em qualquer lista */
+.workRow,.trow,.careLine,.careDose,.wlog>div,.memlist>div,.transaction,.cmt.mine,.note{touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.swipeHost{position:relative;overflow-x:clip}
+.swipeHost>.swipeDanger{--action:#ad243f;--fill:#ffe7eb;position:absolute;right:0;width:72px;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--action);background:none;border:0;z-index:0}
+.dark .swipeHost>.swipeDanger{--action:#ffa6b5;--fill:#512532}
+.swipeHost>.swipeDanger svg{width:42px;height:42px;padding:10px;border-radius:50%;background:var(--fill)}
+.swiped{position:relative;z-index:1}
+/* Uma só janela de confirmação */
+.confirmSheet .removeItem p{margin:0!important}
+/* Desfazer: a linha mostra quanto tempo ainda resta */
+#toast.canUndo{overflow:hidden}
+#toast.canUndo::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:currentColor;opacity:.3;transform-origin:0 50%}
+@media(prefers-reduced-motion:no-preference){body:not(.quiet) #toast.canUndo.on::after{animation:undoTime var(--undo,7s) linear forwards}}
+@keyframes undoTime{to{transform:scaleX(0)}}
+/* Botões: a lateral é o dobro da altura do respiro, 48 px de altura, e o lado do ícone encolhe de 24 para 16 */
+:root{--btn-h:48px;--btn-y:12px;--btn-x:24px;--btn-icon:16px}
+:is(.primary,.soft,.action:not(.workRow),.btnlink):not(.round,.quick,.briefBtn,.workRow,.careItem,.careCheck,[aria-label],.compose button){min-height:var(--btn-h);padding:var(--btn-y) var(--btn-x);gap:8px;line-height:1.2}
+:is(.primary,.soft,.action:not(.workRow),.btnlink):not(.round,.quick,.briefBtn,.workRow,.careItem,.careCheck,[aria-label],.compose button):has(>svg:first-child,>.face:first-child){padding-left:var(--btn-icon)}
+:is(.primary,.soft,.action:not(.workRow)):not(.round,.quick,.briefBtn,.workRow,[aria-label],.compose button):has(>svg:last-child:not(:first-child)){padding-right:var(--btn-icon)}
+/* Dentro dos cartões e lado a lado: mesma altura, metade da lateral para o texto caber sem quebrar */
+:is(.removeChoices,.heroActions,.workTitle,.teamTitle,.workHero,.workBtns,.hero,.tconfirm,.stats.home,.grp .gw) :is(.primary,.soft,.action:not(.workRow)):not(.round,.quick,.briefBtn){padding-inline:16px}
+.wide:is(.primary,.soft,.danger,.link,.btnlink){min-height:var(--btn-h)}
+.danger:not(.swipeDanger){min-height:var(--btn-h)}
+/* A borda sai do respiro: botão com e sem contorno tem o mesmo tamanho */
+.flowchips .chip{padding:8.5px 14.5px}
+/* O toque alcança 48 px mesmo quando o desenho é menor */
+:is(.round.mini,.chip,.hchip,.link:not(.wide,.workRow),.quick,.check,.careCheck,.editGrid){position:relative}
+:is(.round.mini,.chip,.hchip,.link:not(.wide,.workRow),.quick,.editGrid)::before{content:"";position:absolute;inset-inline:0;top:50%;height:48px;translate:0 -50%;pointer-events:auto}
+:is(.round.mini,.quick,.editGrid)::before{inset-inline:auto;left:50%;width:44px;translate:-50% -50%}
+/* Fechar o dia */
+.dayStart,.dayAsk{display:grid;justify-items:center;text-align:center;gap:6px}
+#inside :is(.dayStart,.dayAsk) h1{font-size:27px;letter-spacing:-.045em;line-height:1.12;margin:6px 0 0}
+#inside :is(.dayStart,.dayAsk) p{margin:0 0 8px;font-size:15px;color:var(--sub);max-width:32ch}
+.dayAsk>small{color:var(--sub);font-weight:600;font-size:14px}
+.dayBar{height:6px;border-radius:9px;background:var(--pale);overflow:hidden;margin:-6px 0 22px}.dayBar i{display:block;height:100%;border-radius:inherit;background:var(--accent)}
+.dayTell{width:100%;display:grid;gap:10px;margin-top:6px}.dayTell :is(input,textarea){margin:0;width:100%;font:inherit;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:18px;padding:14px 16px;resize:none}
+.dayTell .primary{width:100%}
+.dayPicks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin-top:14px}
+.dayPick{min-height:48px;padding:12px 20px;border-radius:99px;background:var(--pale);font-weight:560;font-size:16px}
+.dayPick.main{flex:1 0 100%;background:var(--ink);color:var(--surface)}
+.dayFaces{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%}.dayFaces button{flex-direction:column;gap:6px;padding:6px 0;font-size:13px;color:var(--sub);min-width:0}.dayFaces svg{width:100%;max-width:54px;height:auto}
+.dayTicks{display:grid;gap:8px;width:100%}.dayTick{justify-content:flex-start;text-align:left;gap:12px;min-height:52px;padding:10px 16px;border-radius:18px;background:var(--pale);font-weight:550;overflow-wrap:anywhere}
+.dayTick i{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.6px solid color-mix(in srgb,var(--ink) 28%,transparent);color:transparent}
+.dayTick[aria-pressed=true] i{background:#00845f;border-color:#00845f;color:#fff}
+.dayWeek{display:flex;justify-content:center;gap:9px;margin:14px 0}.dayWeek span{display:grid;justify-items:center;gap:5px;font-size:12px;color:var(--sub)}.dayWeek i{width:32px;height:32px;border-radius:50%;background:var(--pale);display:grid;place-items:center;color:#fff}.dayWeek .on i{background:#00845f}
+.dayGift{width:100%;padding:16px;border-radius:20px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));display:grid;gap:4px;margin-bottom:12px;justify-items:center}.dayGift small{display:flex;gap:6px;align-items:center;color:var(--accent);font-weight:600;font-size:14px}.dayGift b{font-weight:600;font-size:17px;line-height:1.3}
+.careGoal{margin:2px 0 10px}.careGoal p,#inside .careGoal p{margin:8px 0 0;font-size:15px}.careGoal .careSlow{color:#a94114}.dark .careGoal .careSlow{color:#ffb28d}
+.briefBtn:not(.round){min-height:var(--btn-h)}
+.dayPicks:has(>.dayPick:nth-child(6)) .dayPick{padding-inline:13px;flex:1 1 28%}

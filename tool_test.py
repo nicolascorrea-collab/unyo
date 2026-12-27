@@ -28,7 +28,7 @@ with sync_playwright() as p:
                 el.select_option(str(val))
             else:
                 el.fill(str(val))
-        page.evaluate("document.querySelector('dialog #inside form').requestSubmit()")
+        page.evaluate("(document.querySelector('dialog #inside form')?.requestSubmit||document.querySelector('[data-act=gestureYes]')?.click).call(document.querySelector('dialog #inside form')||document.querySelector('[data-act=gestureYes]'))")
 
     def tool(i):
         ev(f'Desk.open({i})')

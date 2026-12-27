@@ -20,7 +20,7 @@ const Food=(()=>{
  }
  // Peso menor que o saudável para a altura não vira meta.
  const lowest=height=>Math.ceil(18.5*(height/100)**2)
- function add(d,m){(Care.write(d).meals??=[]).push({type:m.type??guess(),text:m.text||'',time:m.time||Care.clock(),...(m.kcal>0?{kcal:Math.round(m.kcal)}:{}),...(m.feel!=null?{feel:m.feel}:{})})}
+ function add(d,m){(Care.write(d).meals??=[]).push({type:m.type??guess(),text:m.text||'',time:m.time||Care.clock(),...(m.kcal>0?{kcal:Math.round(m.kcal)}:{}),...(m.feel!=null?{feel:m.feel}:{}),...(m.place?{place:m.place}:{})})}
  const fromName=s=>{const p=Desk.plain(s||'');return /cafe|manha|desjejum/.test(p)?0:/almoco/.test(p)?1:/jantar|janta|ceia/.test(p)?3:/lanche/.test(p)?2:guess()}
  return {TYPES,settings,meals,numbers,kcal,guess,target,lowest,add,fromName}
 })()
@@ -82,7 +82,7 @@ const Food=(()=>{
      const o=Care.own();o.food=food
      if(weight!==o.weight)(state.measures??=[]).push({id:Care.uid(),kind:'weight',v:weight,date:day(),time:Care.clock()})
      o.weight=weight
-     if(+d.aim&&!food.care&&food.age>=18)o.weightGoal=+d.aim;else delete o.weightGoal
+     if(+d.aim&&!food.care&&food.age>=18){if(o.weightGoal!==+d.aim||!o.weightFrom)o.weightFrom=weight;o.weightGoal=+d.aim}else{delete o.weightGoal;delete o.weightFrom}
     }))return
     const n=F.target(food,weight)
     if(food.care||food.age<18)return modal('Melhor com acompanhamento','<p>No seu caso, um número pronto pode não ser seguro. Um nutricionista ou médico define o melhor para você.</p><p>A Vivi continua ajudando com refeições, água, sono e lembretes.</p>'+btn('close',0,'Entendi','primary wide'))

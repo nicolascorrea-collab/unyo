@@ -173,15 +173,8 @@ function draw(t){
   goalSnapshots.set(state,current)
  }
  function forget(i){
-  const el=document.querySelectorAll('.memlist>div')[i],m=state.memory
-  if(!el||el.inert)return
-  el.inert=true
-  const value=m.notes[i]
-  el.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'}).onfinish=()=>{
-   if(!el.isConnected||m!==state.memory||value!==m.notes[i])return
-   const undo=checkpoint(['memory'])
-   m.notes.splice(i,1);save();memory();note('Lembrança apagada',undo)
-  }
+  const m=state.memory;if(m.notes[i]==null)return
+  const undo=checkpoint(['memory']);m.notes.splice(i,1);if(save()){memory();note('Lembrança excluída',undo)}
  }
  // Os ciclos dos personagens e do mar usam o mesmo relógio mesmo após um redesenho.
  let sceneKey='',sceneStart=0

@@ -244,7 +244,7 @@ const Care=(()=>{
  })
  on('measureList',kind=>modal(C.KINDS[kind].name,C.measures(kind).slice().reverse().slice(0,60).map(x=>'<div class="careLine"><span>'+fmt(x.date,{dateStyle:'medium'})+' · '+x.time+'</span><b>'+esc(C.measureText(x))+'</b>'+btn('measureDrop',x.id,icon('x',16),'round mini','Apagar')+'</div>').join('')))
  on('measureDrop',id=>{
-  const undo=checkpoint(['measures']);if(change(()=>{state.measures=state.measures.filter(x=>x.id!==id)}))note('Medida apagada',undo)
+  const undo=checkpoint(['measures']);if(change(()=>{state.measures=state.measures.filter(x=>x.id!==id)}))note('Medida excluída',undo)
  })
 
  // ---------- Sintomas
@@ -411,6 +411,12 @@ const Care=(()=>{
   return '<div class="careChart n'+span+'" style="--bar:'+m.color+'" role="img" aria-label="'+m.name+' nos últimos '+span+' dias">'+vals.map((v,i)=>'<div title="'+short(groups[i][0])+'"><span><i style="height:'+(v==null?0:Math.max(4,v*100/top))+'%"></i></span>'+(span===7?'<small>'+fmt(groups[i][0],{weekday:'short'}).slice(0,3)+'</small>':'')+'</div>').join('')+'</div>'+
    (span===7?'':'<div class="careAxis"><span>'+short(all[0])+'</span><span>'+(span===90?'média por semana':'')+'</span><span>hoje</span></div>')
  }
+ // Objetivo de peso: uma barra e uma frase. Some para quem pediu para não ver números ou precisa de acompanhamento.
+ function goal(){
+  const p=DayClose.progress(),f=C.health().food||{}
+  if(p)return '<div class="careGoal">'+Desk.meter(p.pct)+'<p>'+esc(p.text)+'</p>'+(p.fast?'<p class="careSlow">O ritmo está rápido. Acima de 1 kg por semana, vale falar com um nutricionista ou médico.</p>':'')+'</div>'
+  return f.care||f.hide||C.health().weightGoal?'':buttons(link('foodGoal',0,'Definir um objetivo','link'))
+ }
  function curve(kind){
   const list=C.measures(kind).filter(x=>x.date>shift(day(),-Math.max(span,30))),k=C.KINDS[kind]
   if(!list.length)return line('Nenhum registro neste período.')+buttons(link('measure',kind,'Registrar'))
@@ -418,7 +424,7 @@ const Care=(()=>{
   const px=i=>list.length===1?150:8+i*284/(list.length-1),py=v=>12+(hi-v)*76/room
   const path=key=>'<polyline points="'+list.map((x,i)=>px(i).toFixed(1)+','+py(x[key]).toFixed(1)).join(' ')+'"/>'+list.map((x,i)=>'<circle cx="'+px(i).toFixed(1)+'" cy="'+py(x[key]).toFixed(1)+'" r="3.5"/>').join('')
   const change=!k.pair&&list.length>1?last.v-first.v:0
-  return '<div class="careBig"><b>'+esc(C.measureText(last))+'</b><span>'+(change?(change>0?'+':'−')+localNum(+Math.abs(change).toFixed(1))+' '+k.unit+' desde '+short(first.date):short(last.date))+(kind==='weight'&&C.health().weightGoal?' · quer chegar a '+localNum(C.health().weightGoal)+' kg':'')+'</span></div>'+
+  return '<div class="careBig"><b>'+esc(C.measureText(last))+'</b><span>'+(change?(change>0?'+':'−')+localNum(+Math.abs(change).toFixed(1))+' '+k.unit+' desde '+short(first.date):short(last.date))+'</span></div>'+(kind==='weight'?goal():'')+
    '<svg class="careCurve" viewBox="0 0 300 100" role="img" aria-label="'+k.name+'">'+path('v')+(k.pair?'<g class="second">'+path('v2')+'</g>':'')+'</svg>'+buttons(link('measure',kind,'Registrar','soft'),link('measureList',kind,'Ver todos','soft'))
  }
  function calendar(){
@@ -448,7 +454,7 @@ const Care=(()=>{
    found.need?'<p class="careFoot">Com mais '+found.need+(found.need===1?' dia':' dias')+' de humor marcado, a Vivi começa a mostrar o que faz bem a você.</p>':''
   return '<section class="workPanel careMain">'+pick+body+time+'</section>'+insight+calendar()
  }
- on('careMetric',k=>{metric=k;Desk.refreshPeriod(0)})
+ on('careMetric',k=>{metric=k;Desk.refreshPeriod(0);const box=main.querySelector('.carePick'),on=box?.querySelector('.on');if(on)box.scrollTo({left:on.offsetLeft-box.offsetLeft-30,behavior:Motion.reduced()?'instant':'smooth'})})
  on('careSpan',n=>{span=+n;Desk.refreshPeriod(0)})
  on('careMonth',n=>{const d=new Date(month+'-15T12:00');d.setMonth(d.getMonth()+ +n);const next=day(d).slice(0,7);if(next>day().slice(0,7)||next<'1900-01')return;month=next;Desk.refreshPeriod(+n)})
  // Um dia inteiro em uma folha: ler primeiro, corrigir se precisar.
@@ -477,7 +483,7 @@ const Care=(()=>{
     change(()=>{state.diary??={};delete state.diary[d];state.diary[data.date]=record},'Diário atualizado')
    },C.entry(d)?link('forgetDay',d,'Excluir registro','danger'):'')
  })
- on('forgetDay',d=>Desk.remove('Excluir registro?',fmt(d,{dateStyle:'long'}),()=>delete state.diary[d]))
+ on('forgetDay',d=>Desk.drop(()=>delete state.diary[d]))
  on('wellHabit',i=>{if(toggleRoutine('habit',+i,day())!==null)render(false)})
 
  // ---------- Consultas
@@ -519,7 +525,7 @@ const Care=(()=>{
    if(d.next&&d.next!==x?.next){state.tasks=state.tasks.filter(t=>t.vaccine!==v.id||t.done);state.tasks.push({name:'Vacina · '+v.name,date:d.next,time:'',done:false,agent:0,vaccine:v.id})}
   },'Vacina salva'),x?link('vaccineDrop',x.id,'Excluir','danger'):'')
  })
- on('vaccineDrop',id=>Desk.remove('Excluir vacina?','A próxima dose também sai da rotina.',()=>{state.vaccines=state.vaccines.filter(v=>v.id!==id);state.tasks=state.tasks.filter(t=>t.vaccine!==id||t.done)}))
+ on('vaccineDrop',id=>Desk.drop(()=>{state.vaccines=state.vaccines.filter(v=>v.id!==id);state.tasks=state.tasks.filter(t=>t.vaccine!==id||t.done)}))
 
  on('sip',ml=>Tracker.waterSheet(+ml))
  on('setupHealth',()=>Setup.run(0))
@@ -590,7 +596,7 @@ const Care=(()=>{
   const f=dlg.querySelector('form')
   f.elements.name.addEventListener('input',e=>{const s=lastSet(e.target.value);dlg.querySelector('.lastSet').textContent=s?'Da última vez: '+s.sets+'x'+s.reps+(s.load?' com '+localNum(s.load)+' kg':''):''})
  })
- on('setDrop',v=>{const [i,j]=v.split('|').map(Number);if(change(()=>state.tasks[i].sets.splice(j,1)))Desk.run('workoutSheet',i)})
+ on('setDrop',v=>{const [i,j]=v.split('|').map(Number);const undo=checkpoint(['tasks']);if(change(()=>state.tasks[i].sets.splice(j,1))){Desk.run('workoutSheet',i);note('Exercício excluído',undo)}})
  on('workout',()=>Desk.series('training'))
  on('exerciseGoal',()=>form('Minha meta semanal',field('Minutos por semana','goal',state.exerciseGoal||150,'number','required min="0" max="10080"')+'<p class="fine">Zero volta para a meta sugerida, de 150 minutos.</p>','Salvar meta',d=>change(()=>{state.exerciseGoal=+d.goal})))
  Desk.modules[0].before=tab=>tab===Desk.modules[0].tool.tab?Desk.weekHeader():''
