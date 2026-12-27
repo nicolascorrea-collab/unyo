@@ -1,6 +1,8 @@
 // Finance rules work in integer centavos; forecasts never affect the ledger.
 const categories=['Alimentação','Moradia','Transporte','Saúde','Educação','Lazer','Assinaturas','Outros','Compras','Pets','Cuidados','Investimentos','Tarifas']
 const incomes=['Salário','Freelance','Vendas','Reembolso','Rendimentos','Outras receitas']
+// Uma cor por categoria, na mesma ordem: gráfico do Nico e lista do extrato.
+const categoryColors=['#ff752e','#4067ef','#31b9c2','#00a97e','#ed4386','#f7b21f','#8d54e6','#80879b','#bc6e45','#008c99','#aa58b2','#27744a','#664ad6']
 // Regras da pessoa: "sempre que aparecer X, é categoria Y" (criadas ao corrigir um lançamento).
 const ruleKey=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()
 function category(name){

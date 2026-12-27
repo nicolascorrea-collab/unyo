@@ -83,6 +83,7 @@ const Statement=(()=>{
  }
  const key=x=>x.date+'|'+x.amount+'|'+strip(x.name)
  const imp=x=>x.id?'ofx:'+x.id:key(x)
+ const dot=c=>categoryColors[categories.indexOf(c)]||'#00a981'
  let ledger,owner
  function preview(list,fileName){
   owner=state;ledger=list.ledger
@@ -101,15 +102,15 @@ const Statement=(()=>{
   if(!list.length&&!ledger)return modal('Importar extrato','<p>Nenhum lançamento reconhecido em “'+esc(fileName)+'”. Confira o formato OFX ou CSV.</p>'+btn('stmt-pick',0,'Escolher outro arquivo','primary wide'))
   const row=(x,i)=>{
    const mine=x.amount>0?incomeCategory(x.name):category(x.name)
-   return '<div class="stmtrow"><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><b>'+esc(x.name)+'</b><em'+(x.amount>0?' class="gain"':'')+'>'+money(x.amount)+'</em><select aria-label="Categoria de '+esc(x.name)+'">'+(x.amount>0?incomes:categories).map(c=>'<option'+(c===mine?' selected':'')+'>'+c+'</option>').join('')+'</select></div>'
+   return '<div class="stmtrow"><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><b>'+esc(x.name)+'</b><em'+(x.amount>0?' class="gain"':'')+'>'+money(x.amount)+'</em><span class="stmtcat" style="--dot:'+dot(mine)+'"><select aria-label="Categoria de '+esc(x.name)+'">'+(x.amount>0?incomes:categories).map(c=>'<option'+(c===mine?' selected':'')+'>'+c+'</option>').join('')+'</select></span></div>'
   }
-  const rows=found.map((x,i)=>(x.date!==found[i-1]?.date?'<h3>'+fmt(x.date,{weekday:'long',day:'numeric',month:'short'})+'</h3>':'')+row(x,i)).join('')
-  modal('Importar extrato','<p class="fine">Toque na categoria para trocar. Saldos, aplicações e pagamentos de fatura ficam de fora.</p>'+
+  const rows=found.map((x,i)=>(x.date!==found[i-1]?.date?'<h3>'+fmt(x.date,{day:'numeric',month:'long'})+'</h3>':'')+row(x,i)).join('')
+  modal('Importar extrato','<p class="fine">Toque na categoria para trocar.</p>'+
    '<div class="stmtsum"></div><div class="stmtlist">'+rows+'</div>'+
    (dup?'<p class="fine">Já registrados ou repetidos · '+dup+'</p>':'')+
    (ledger?'<label class="toggle stmtbal"><input type="checkbox" id="ofxBalance"><span>Ajustar saldo para '+money(ledger.value)+'<small>Saldo do banco em '+fmt(ledger.date,{day:'numeric',month:'short'})+'</small></span></label>':'')+
    btn('stmt-save',0,'Importar','primary wide'))
-  $('#inside').onchange=totals
+  $('#inside').onchange=e=>{const cat=e.target.closest('.stmtcat');if(cat)cat.style.setProperty('--dot',dot(e.target.value));totals()}
   totals()
  }
  function selected(){return [...document.querySelectorAll('[data-include]:checked')].map(el=>({...found[el.dataset.include],category:el.parentElement.querySelector('select').value}))}

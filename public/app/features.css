@@ -148,19 +148,25 @@ html,body{overscroll-behavior-x:none}
  dialog.compact.chat :is(.stage,.sim,.modes){max-height:0;opacity:0;margin-block:0;padding-block:0}
 }
 @media(prefers-reduced-motion:reduce){dialog[open],dialog.chat #inside,dialog.chat :is(.stage,.sim,.modes){transition:none}}
-.stmtsum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.stmtsum div{background:var(--pale);border-radius:16px;padding:12px 14px;display:grid}.stmtsum small{color:var(--sub);font-size:13px}.stmtsum b{font-size:20px}
 .pos{color:#0a7d52}
-.stmtlist{max-height:46dvh;overflow:auto;margin:6px 0 12px;border-block:1px solid var(--line,#ebe8e2)}
-.stmtlist h3{margin:0;padding:14px 0 4px;font-size:13px;font-weight:600;color:var(--sub)}
-.stmtlist h3::first-letter{text-transform:uppercase}
-.stmtrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;column-gap:12px;row-gap:6px;align-items:center;padding:12px 2px}
-.stmtrow+.stmtrow{border-top:1px solid var(--line,#ebe8e2)}
-.stmtrow b{font-weight:600;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
-.stmtrow em{font-style:normal;font-weight:600;font-size:16px;white-space:nowrap}
-#inside .stmtrow select{grid-column:2/-1;justify-self:start;width:auto;field-sizing:content;margin:0;min-height:36px;padding:4px 32px 4px 13px;border:0;border-radius:18px;font-size:16px;color:var(--sub);-webkit-appearance:none;appearance:none;background:var(--pale) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808080' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 12px center/12px}
-.stmtrow:has([data-include]:not(:checked)) :is(b,em,select){opacity:.4}
-#inside :is(.stmtrow [data-include],#ofxBalance){width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;accent-color:#3357d8}
-.stmtbal{gap:12px;margin:4px 2px 14px}
+.stmtsum{display:grid;grid-template-columns:1fr 1fr;margin:14px 0 12px}
+.stmtsum div{display:grid;gap:2px}
+.stmtsum small{color:var(--sub);font-size:13px}
+.stmtsum b{font-size:22px;font-weight:550;letter-spacing:-.02em}
+.stmtlist{max-height:48dvh;overflow:auto;overscroll-behavior:contain;margin:0 -4px;padding:0 4px 18px;-webkit-mask:linear-gradient(#0000,#000 14px,#000 calc(100% - 26px),#0000);mask:linear-gradient(#0000,#000 14px,#000 calc(100% - 26px),#0000)}
+.stmtlist h3{margin:0;padding:20px 0 4px;font-size:13px;font-weight:450;letter-spacing:0;color:var(--sub)}
+.stmtrow{display:grid;grid-template-columns:24px minmax(0,1fr) auto;column-gap:14px;align-items:center;padding:9px 0}
+.stmtrow b{font-weight:500;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.stmtrow em{font-style:normal;font-weight:450;font-size:16px;white-space:nowrap}
+.stmtcat{grid-column:2/-1;justify-self:start;display:flex;align-items:center;gap:7px;max-width:100%}
+.stmtcat::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dot);flex:none}
+#inside .stmtcat select{width:auto;field-sizing:content;margin:0;min-height:32px;padding:2px 20px 2px 0;border:0;border-radius:8px;font-size:15px;font-weight:400;color:var(--sub);-webkit-appearance:none;appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%239a9aa3' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5L6 8l3.5-3.5'/%3E%3C/svg%3E") no-repeat right 2px center/11px}
+.stmtrow b,.stmtrow em,.stmtcat{transition:opacity .2s}
+.stmtrow:has([data-include]:not(:checked)) :is(b,em,.stmtcat){opacity:.35}
+#inside :is(.stmtrow [data-include],#ofxBalance){-webkit-appearance:none;appearance:none;width:24px;height:24px;min-height:0;margin:0;padding:0;flex:none;border:1.5px solid color-mix(in srgb,var(--sub) 45%,transparent);border-radius:50%;background:transparent center/14px no-repeat;transition:background-color .2s,border-color .2s}
+#inside :is(.stmtrow [data-include],#ofxBalance):checked{border-color:#5b7cf0;background-color:#5b7cf0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.4l2.7 2.7L11 4.6'/%3E%3C/svg%3E")}
+#inside :is(.stmtrow [data-include],#ofxBalance):focus-visible{outline:2px solid #5b7cf0;outline-offset:3px}
+#inside .stmtbal{gap:14px;margin:4px 0 18px;font-size:16px;font-weight:500}
 .stmtbal span{display:grid;gap:2px}
 .stmtbal small{color:var(--sub);font-size:13px;font-weight:400}
 

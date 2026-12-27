@@ -1,6 +1,6 @@
 ;(()=>{
  const {on,panel,row,line,link,banner,stats,buttons,short,moneyField,meter,change,form,response,plain}=Desk
- const palette=['#ff752e','#4067ef','#31b9c2','#00a97e','#ed4386','#f7b21f','#8d54e6','#80879b','#bc6e45','#008c99','#aa58b2','#27744a','#664ad6']
+ const palette=categoryColors
  const month=()=>date.slice(0,7)
  function finances(m=month()){
   const items=state.money.filter(x=>x.date.startsWith(m)).sort((a,b)=>b.date.localeCompare(a.date))
