@@ -190,7 +190,7 @@ const Care=(()=>{
  const doseRow=(x,d=day())=>'<div class="careDose'+(x.status?' '+x.status:'')+'">'+btn('dose',x.m.id+'|'+x.time+'|'+(x.status==='taken'?'':'taken')+'|'+d,icon('check',17),'careCheck',(x.status==='taken'?'Desmarcar ':'Marcar como tomado: ')+x.m.name)+
   link('doseMenu',x.m.id+'|'+x.time+'|'+d,'<span>'+esc(x.m.name)+'<small>'+esc([x.time,x.m.dose,x.status==='skip'?'pulado':''].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>'
  function today(){
-  const doses=C.dosesOn(day()),habits=state.habits.map((h,i)=>[h,i]).filter(([h])=>dueOn(h,day())),done=habits.filter(([h])=>h.days.includes(day())).length
+  const doses=C.dosesOn(day())
   const visit=visits().find(x=>!x.done&&x.date>=day()&&x.date<=shift(day(),7))
   const c=C.health().cycle?C.cycle():null
   const extra=(visit?row('visitSheet',state.tasks.indexOf(visit),visit.name,(visit.date===day()?'Hoje':short(visit.date))+(visit.time?' às '+visit.time:'')):'')+
@@ -199,7 +199,7 @@ const Care=(()=>{
    '<div class="careMore">'+link('careMore',0,icon('plus',17)+'Outros registros','soft wide')+'</div>'+
    (doses.length?'<section class="workPanel">'+fold('Remédios <small>'+doses.filter(x=>x.status==='taken').length+' de '+doses.length+'</small>',doses.map(x=>doseRow(x)).join(''))+'</section>':'')+
    (extra?'<section class="workPanel careSoon">'+extra+'</section>':'')+
-   (habits.length?'<section class="workPanel">'+fold('Hábitos <small>'+done+' de '+habits.length+'</small>',habits.map(([h,i])=>'<div class="careDose'+(h.days.includes(day())?' taken':'')+'">'+btn('wellHabit',i,icon('check',17),'careCheck','Marcar '+h.name)+link('wellHabit',i,'<span>'+esc(h.name)+'</span>','careName')+'</div>').join(''))+'</section>':'')
+   habitCard(day())
  }
  // Tudo que não é de todo dia mora aqui, fora do caminho.
  on('careCycle',()=>{dlg.close();Desk.select(5)})
@@ -208,7 +208,7 @@ const Care=(()=>{
   modal('O que você quer registrar?','<div class="careItems">'+
    item('measureMenu',0,'pulse','Medidas')+item('visit',0,'date','Consulta')+item('med','','pill','Remédio')+
    item('symptom',0,'shield','Sintoma')+item('foodSheet',0,'food','Refeição')+item('dayNote',day(),'note','Anotação')+
-   item('breathe',0,'wind','Respirar')+item('careCycle',5,'drop','Ciclo')+item('emergency',0,'card','Emergência')+
+   item('breathe',0,'wind','Pausa guiada · 1 min')+item('careCycle',5,'drop','Ciclo')+item('emergency',0,'card','Emergência')+
    '</div>'+btn('setupHealth',0,'Metas e lembretes','link wide'))
  })
 
@@ -289,15 +289,27 @@ const Care=(()=>{
 
  // ---------- Respirar: um minuto
  on('breathe',()=>{
-  modal('Respirar por 1 minuto','<div class="breathe"><i></i><b aria-live="polite">Inspire</b><small>1:00</small></div>')
-  const word=$('.breathe b'),left=$('.breathe small'),start=Date.now()
-  const timer=setInterval(()=>{
-   if(!word.isConnected||!dlg.open)return clearInterval(timer)
-   const s=(Date.now()-start)/1000
-   if(s>=60){clearInterval(timer);$('.breathe').classList.add('done');word.textContent='Pronto';left.textContent='Bom trabalho';return}
-   const text=s%10<4?'Inspire':'Solte devagar';if(word.textContent!==text)word.textContent=text
-   left.textContent='0:'+pad(59-Math.floor(s))
-  },200)
+  modal('Pausa para respirar',line('Tire um minuto para desacelerar. Inspire por 4 segundos enquanto o círculo cresce e solte o ar por 6 enquanto ele diminui. Siga seu ritmo e pare se sentir desconforto.')+
+   '<div class="breathe waiting"><i></i><b aria-live="polite">1 minuto</b><small>6 respirações</small></div>'+
+   '<button type="button" id="airStart" class="action wide">Começar</button>',null,0)
+  const box=$('.breathe'),word=box.querySelector('b'),left=box.querySelector('small'),control=$('#airStart')
+  control.onclick=()=>{
+   if(box.classList.contains('done'))box.classList.remove('done')
+   else if(!box.classList.contains('waiting'))return dlg.close()
+   box.classList.remove('waiting')
+   control.textContent='Parar'
+   const start=performance.now()
+   const tick=()=>{
+    if(!box.isConnected||!dlg.open)return clearInterval(timer)
+    const s=(performance.now()-start)/1000
+    if(s>=60){clearInterval(timer);box.classList.add('done');word.textContent='Pausa feita';left.textContent='1 minuto';control.textContent='Repetir';return}
+    const text=s%10<4?'Inspire':'Solte o ar'
+    if(word.textContent!==text)word.textContent=text
+    left.textContent=Math.ceil((s%10<4?4:10)-s%10)+' s · '+(1+Math.floor(s/10))+' de 6'
+   }
+   const timer=setInterval(tick,150)
+   tick()
+  }
  })
 
  // ---------- Ciclo
@@ -512,7 +524,6 @@ const Care=(()=>{
    },C.entry(d)?link('forgetDay',d,'Excluir registro','danger'):'')
  })
  on('forgetDay',d=>Desk.drop(()=>delete state.diary[d]))
- on('wellHabit',i=>{if(toggleRoutine('habit',+i,day())!==null)render(false)})
 
  // ---------- Consultas
  function appointments(){
@@ -682,6 +693,7 @@ const Care=(()=>{
   if(x)measureForm(x.kind,x)
  })
  function examsPage(){
+  if(typeof ViviHistory!=='undefined')return ViviHistory.page()
   return panel('Meus exames',line(user?'Escolha dois laudos de datas diferentes. A Vivi compara os valores e as faixas de referência.':'Digite o mesmo indicador de duas coletas para ver o que mudou.')+
    buttons(user?link('labCompare','','Comparar dois PDFs'):'',link('labManual','','Digitar resultados',user?'soft':'action'))+line(user?'A leitura é feita no aparelho. Para fotos e PDFs escaneados, digite os valores.':'Entre na sua conta para comparar PDFs com texto.')+line('Uma mudança no valor não confirma melhora ou piora clínica.'))
  }
@@ -734,7 +746,7 @@ const Care=(()=>{
  on('quickWorkout',()=>form('O que você fez?','<fieldset class="chipset"><legend>Atividade</legend>'+KINDS.map((k,i)=>'<label><input type="radio" name="kind" value="'+i+'" '+(i?'':'checked')+'><span>'+k+'</span></label>').join('')+'<label><input type="radio" name="kind" value="-1"><span>Outra</span></label></fieldset>'+
   '<div class="otherKind" hidden>'+field('Qual?','other','','text','maxlength="60"')+'</div>'+
   '<fieldset class="chipset"><legend>Quanto tempo?</legend>'+[15,30,45,60].map(n=>'<label><input type="radio" name="fast" value="'+n+'" '+(n===30?'checked':'')+'><span>'+n+' min</span></label>').join('')+'</fieldset>'+
-  field('Dia do treino','date',day(),'date','required max="'+day()+'"')+
+  field('Dia do treino','date',date>day()?day():date,'date','required max="'+day()+'"')+
   '<details class="foldy"><summary>Outra duração'+icon('right',15)+'</summary>'+field('Minutos','duration','','number','min="1" max="720" step="1"')+'</details>','Salvar treino',d=>{
    const name=+d.kind<0?d.other.trim():KINDS[d.kind];if(!name)return warn('Escreva a atividade.')
    const item={agent:0,name,date:d.date,time:'',duration:+d.duration||+d.fast,done:true,workout:true}
@@ -757,7 +769,15 @@ const Care=(()=>{
  on('setDrop',v=>{const [i,j]=v.split('|').map(Number);const undo=checkpoint(['tasks']);if(change(()=>state.tasks[i].sets.splice(j,1))){Desk.run('workoutSheet',i);note('Exercício excluído',undo)}})
  on('workout',()=>Desk.series('training'))
  on('exerciseGoal',()=>form('Minha meta semanal',field('Minutos por semana','goal',state.exerciseGoal||150,'number','required min="0" max="10080"')+'<p class="fine">Zero volta para a meta sugerida, de 150 minutos.</p>','Salvar meta',d=>change(()=>{state.exerciseGoal=+d.goal})))
- Desk.modules[0].before=tab=>tab===Desk.modules[0].tool.tab?Desk.weekHeader():''
+ Desk.modules[0].before=tab=>{
+  if(tab!==Desk.modules[0].tool.tab)return ''
+  const days=Desk.week(date),first=days[0],last=days[6],today=day()
+  const title=days.includes(today)?'Esta semana':days.includes(shift(today,-7))?'Semana passada':days.includes(shift(today,7))?'Próxima semana':'Semana de treino'
+  const brief=d=>fmt(d,{day:'numeric',month:'short'}).replace(' de ',' ').replace('.','')
+  const range=(first.slice(0,7)===last.slice(0,7)?Number(first.slice(-2)):brief(first))+' – '+brief(last)+(last.slice(0,4)!==today.slice(0,4)||first.slice(0,4)!==last.slice(0,4)?' '+last.slice(0,4):'')
+  return '<div class="period careWeek">'+btn('weekShift',-1,icon('left',18),'','Semana anterior')+
+   btn('weekShift',0,'<b>'+title+'</b><small>'+esc(range)+'</small>','','Voltar à semana atual')+btn('weekShift',1,icon('right',18),'','Próxima semana')+'</div>'
+ }
  Desk.addTool(0,{label:'Treinos',page,progress,match:/\btreinos?\b|\btreinar\b|atividade fisica|exercicios/,describe:()=>{
   const {minutes,items,completed}=progress(Desk.week(day()))
   return items.length?'Nesta semana você completou '+completed.length+' de '+items.length+' treinos, com '+minutes+' minutos.':'Me conta o que você treinou ou deixa marcado na agenda, e eu acompanho os minutos da semana.'
