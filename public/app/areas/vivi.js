@@ -172,12 +172,21 @@ const Care=(()=>{
   const n=Food.meals(day()).length,sum=Food.numbers()?Food.kcal(day()):null,goal=Food.target()
   return link('foodSheet',0,'<span class="careTop">'+icon('food',17)+'Alimentação</span><b>'+(sum?localNum(sum)+(goal?' <small>de cerca de '+localNum(goal)+' kcal</small>':' <small>kcal</small>'):n?n+(n===1?' refeição':' refeições'):'O que você comeu?')+'</b>'+(sum&&goal?'<i class="careBar"><u style="width:'+Math.min(100,sum*100/goal)+'%"></u></i>':''),'careTile full').replace('<button ','<button style="--c:#e07a2f" ')
  }
- // Peso só aparece para quem definiu um objetivo.
+ // Mesmo sem uma meta, a pessoa pode começar pela pesagem ou pelo IMC.
  function weightTile(){
-  const p=DayClose.progress(),last=C.measures('weight').at(-1);if(!p||!last)return ''
-  return link('careWeight',0,'<span class="careTop">'+icon('scale',17)+'Peso</span><b>'+esc(C.measureText(last))+' <small>'+esc(p.text)+'</small></b><i class="careBar"><u style="width:'+p.pct+'%"></u></i>','careTile full').replace('<button ','<button style="--c:#00845f" ')
+  const h=C.health(),f=h.food||{},last=C.measures('weight').at(-1),kg=last?.v??h.weight
+  const bmi=Food.bmi(f,kg),p=bmi&&DayClose.progress()
+  const text=f.hide?'Preferências de peso':bmi?localNum(kg)+' kg · IMC '+bmi.display:!kg?'Começar acompanhamento':!f.height||!f.age?'Completar altura e idade':'Acompanhar pesagens'
+  const hint=f.hide?'Alterar exibição':bmi?bmi.title:!f.care&&!f.age?'Emagrecimento, ganho ou manutenção':'Ver medidas e histórico'
+  return link('careWeight',0,'<span class="careTop">'+icon('scale',17)+'Peso e IMC</span><b>'+esc(text)+'</b><span class="vWeightHint">'+esc(hint)+icon('right',16)+'</span>'+
+   (p?'<i class="careBar"><u style="width:'+p.pct+'%"></u></i>':''),'careTile full vWeight')
  }
- on('careWeight',()=>{measureKind='weight';Desk.tab===6?Desk.refreshPeriod(0):Desk.select(6)})
+ on('careWeight',()=>{
+  const f=C.health().food||{}
+  if(!C.measures('weight').length||!f.age||!f.height||f.hide)return Desk.run('foodGoal')
+  measureKind='weight';windowDays=30;mealFilter=''
+  Desk.tab===6?Desk.refreshPeriod(0):Desk.select(6)
+ })
  function tiles(){
   const e=C.entry(day())||{},h=C.health(),goal=h.goal||2000,move=C.movement(day())
   const tile=(act,v,ic,color,label,value,pct)=>link(act,v,'<span class="careTop">'+icon(ic,17)+label+'</span><b>'+value+'</b><i class="careBar"><u style="width:'+Math.max(0,Math.min(100,pct||0))+'%"></u></i>','careTile').replace('<button ','<button style="--c:'+color+'" ')
@@ -451,11 +460,13 @@ const Care=(()=>{
   return '<div class="careChart n'+span+'" style="--bar:'+m.color+'" role="img" aria-label="'+m.name+' nos últimos '+span+' dias">'+vals.map((v,i)=>'<div title="'+short(groups[i][0])+'"><span><i style="height:'+(v==null?0:Math.max(4,v*100/top))+'%"></i></span>'+(span===7?'<small>'+fmt(groups[i][0],{weekday:'short'}).slice(0,3)+'</small>':'')+'</div>').join('')+'</div>'+
    (span===7?'':'<div class="careAxis"><span>'+short(all[0])+'</span><span>'+(span===90?'média por semana':'')+'</span><span>hoje</span></div>')
  }
- // Objetivo de peso: uma barra e uma frase. Some para quem pediu para não ver números ou precisa de acompanhamento.
  function goal(){
-  const p=DayClose.progress(),f=C.health().food||{}
-  if(p)return '<div class="careGoal">'+Desk.meter(p.pct)+'<p>'+esc(p.text)+'</p>'+(p.fast?'<p class="careSlow">O ritmo está rápido. Acima de 1 kg por semana, vale falar com um nutricionista ou médico.</p>':'')+'</div>'
-  return f.care||f.hide||C.health().weightGoal?'':buttons(link('foodGoal',0,'Definir um objetivo','link'))
+  const f=C.health().food||{},kg=C.measures('weight').at(-1)?.v
+  const bmi=Food.bmi(f,kg),p=bmi&&DayClose.progress()
+  return (f.height&&f.age?Food.reading(f,kg):line('Informe altura e idade para conferir o IMC.'))+
+   (p?'<div class="careGoal">'+Desk.meter(p.pct)+'<p>'+esc(p.text)+'</p>'+(p.fast?'<p class="careSlow">Vale conversar com um nutricionista ou médico sobre o ritmo da mudança.</p>':'')+'</div>':'')+
+   link('foodGoal',0,f.height&&f.age?'Editar medidas e objetivo':'Calcular IMC','soft wide')+
+   (bmi&&bmi.level!==1?link('visit',0,'Planejar consulta','link wide'):'')
  }
  function curve(kind,list){
   const k=C.KINDS[kind],all=list.flatMap(x=>k.pair?[x.v,x.v2]:[x.v]),lo=Math.min(...all),hi=Math.max(...all),room=hi-lo
@@ -651,7 +662,8 @@ const Care=(()=>{
    measureKind='';mealFilter=''
    const cards=groups.map(({id,k,last})=>{
     const name=last?'measureKind':'measure'
-    const detail=last?esc(C.measureText(last))+' · '+measuredAt(last):'Registrar em '+k.unit
+    const bmi=id==='weight'&&last&&Food.bmi(C.health().food||{},last.v)
+    const detail=last?esc(C.measureText(last))+(bmi?' · IMC '+esc(bmi.display):'')+' · '+measuredAt(last):'Registrar em '+k.unit
     const body='<i>'+icon(metricIcons[id],22)+'</i><span><b>'+k.name+'</b><small>'+detail+'</small></span>'
     return '<div class="vMeasure '+id+'">'+link(name,id,body+(last?icon('right',16):icon('plus',20)),'vMetric')+
       (last?btn('measure',id,icon('plus',18),'vAdd','Registrar '+k.name.toLowerCase()):'')+'</div>'
