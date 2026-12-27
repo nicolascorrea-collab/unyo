@@ -216,7 +216,7 @@ const Care=(()=>{
  const TAGS=['Trabalho','Família','Amigos','Amor','Descanso','Exercício','Dinheiro','Estudo','Saúde','Lazer','Sono ruim','Estresse']
  function moodSheet(d,preset){
   const x=C.entry(d)||{},chosen=preset??x.mood
-  form(d===day()?'Como você está?':fmt(d,{day:'numeric',month:'long'}),
+  form(d===day()?'Como você está hoje?':fmt(d,{day:'numeric',month:'long'}),
    '<div class="moodStrip pick">'+C.moods.map((m,i)=>'<label title="'+m+'"><input type="radio" name="mood" value="'+i+'" '+(chosen===i?'checked':'')+' required>'+C.moodFace(i)+'<span>'+m+'</span></label>').join('')+'</div>'+
    set('O que influenciou? <small>opcional</small>',chips('t',TAGS,t=>x.tags?.includes(t)))+
    fold('Escrever algo',area('Anotação','note',x.note||'','Só você vê'),!!x.note),'Salvar',data=>{
@@ -241,13 +241,15 @@ const Care=(()=>{
  function measureForm(kind,current){
   const k=C.KINDS[kind];if(!k)return
   const last=C.measures(kind).at(-1),limits='required inputmode="decimal" min="'+k.min+'" max="'+k.max+'" step="any"'
-  form((current?'Editar ':'')+k.name,(k.pair?'<div class="two">'+field('Maior','v',current?.v??'','number',limits+' placeholder="'+(last?.v||120)+'"')+field('Menor','v2',current?.v2??'','number',limits+' placeholder="'+(last?.v2||80)+'"')+'</div>':field(k.name+' em '+k.unit,'v',current?.v??'','number',limits+(last?' placeholder="'+localNum(last.v)+'"':'')))+
+  form((current?'Editar ':'Registrar ')+k.name.toLowerCase(),
+   field('Data da medição','date',current?.date||day(),'date','required max="'+day()+'"')+
+   field('Hora da medição','time',current?.time||C.clock(),'time','required')+
+   (k.pair?'<div class="two">'+field('Maior','v',current?.v??'','number',limits+' placeholder="'+(last?.v||120)+'"')+field('Menor','v2',current?.v2??'','number',limits+' placeholder="'+(last?.v2||80)+'"')+'</div>':field(k.name+' em '+k.unit,'v',current?.v??'','number',limits+(last?' placeholder="'+localNum(last.v)+'"':'')))+
    (kind==='glucose'?Desk.option('Momento da medição','context',contexts,Math.max(0,contexts.indexOf(current?.context))):'')+
    field('Observação (opcional)','metricNote',current?.note||'','text','maxlength="100"')+
-   fold(current?'Data e horário':'Outro dia ou horário','<div class="two">'+field('Dia','date',current?.date||day(),'date','required max="'+day()+'"')+field('Hora','time',current?.time||C.clock(),'time','required')+'</div>',!!current)+
-   (kind==='pressure'?say('Use os valores em mmHg, por exemplo 120 e 80.'):''),'Salvar',d=>{
+   (kind==='pressure'?say('Use os valores em mmHg, por exemplo 120 e 80.'):''),current?'Salvar alterações':'Salvar medição',d=>{
     if(k.pair&&+d.v2>=+d.v)return warn('O primeiro número deve ser o maior.')
-    if(d.date>day()||d.date===day()&&d.time>C.clock())return warn('Escolha uma hora que já passou.')
+    if(d.date>day()||d.date===day()&&d.time>C.clock())return warn('A medição precisa ser de agora ou de um horário anterior.')
     const undo=checkpoint(['measures','profile'])
     if(change(()=>{
      const item={id:current?.id||C.uid(),kind,note:d.metricNote?.trim()||undefined,context:kind==='glucose'&&+d.context?contexts[+d.context]:undefined,v:+d.v,...(k.pair?{v2:+d.v2}:{}),date:d.date,time:d.time}
@@ -255,7 +257,7 @@ const Care=(()=>{
      else (state.measures??=[]).push(item)
      if(kind==='weight')C.own().weight=C.measures('weight').at(-1).v
      measureKind=kind;mealFilter='';windowDays=30
-    }))note(current?'Medida atualizada':'Medida registrada',undo)
+    }))note((current?'Atualizado':'Salvo')+' · '+measuredAt(d),undo)
    },current?link('measureDrop',current.id,'Excluir registro','danger wide'):C.measures(kind).length?link('measureList',kind,'Ver registros','link wide'):'')
  }
  on('measureList',kind=>modal(C.KINDS[kind].name,C.measures(kind).slice().reverse().map(x=>row('measureReview',x.id,C.measureText(x),[measuredAt(x),x.context,x.note].filter(Boolean).join(' · '))).join('')))
@@ -276,7 +278,7 @@ const Care=(()=>{
  // ---------- Sintomas
  const SYMPTOMS=['Dor de cabeça','Enxaqueca','Febre','Tosse','Garganta','Enjoo','Dor de barriga','Dor nas costas','Cansaço','Tontura','Alergia','Ansiedade']
  const urgent=/dor (?:no|forte no) peito|falta de ar|desmai|convuls|paralis|rosto torto|fala enrolada|sangramento intenso/
- on('symptom',()=>form('O que você sentiu?',set('Escolha um',chips('pick',SYMPTOMS,()=>false,'radio'))+field('Ou escreva','other','','text','maxlength="60"')+
+ on('symptom',()=>form('O que você sentiu hoje?',set('Escolha um',chips('pick',SYMPTOMS,()=>false,'radio'))+field('Ou escreva','other','','text','maxlength="60"')+
   set('Intensidade',chips('level',['Leve','Média','Forte'],(_,i)=>i===1,'radio')),'Salvar',d=>{
    const name=d.other.trim()||SYMPTOMS[d.pick];if(!name)return warn('Escolha ou escreva um sintoma.')
    const undo=checkpoint(['diary'])
@@ -338,10 +340,10 @@ const Care=(()=>{
   const low=list.filter(m=>!m.paused&&C.daysLeft(m)!=null&&C.daysLeft(m)<=5&&!state.tasks.some(t=>t.med===m.id&&!t.done))
   const week=C.adherence(Array.from({length:7},(_,i)=>shift(day(),i-6)))
   return low.map(m=>{const n=C.daysLeft(m);return '<section class="workPanel careLow"><h2>'+esc(m.name)+(n<1?' acabou':n===1?' acaba amanhã':' acaba em '+n+' dias')+'</h2>'+buttons(link('refill',m.id,'Lembrar de comprar'),link('restock',m.id,'Já comprei','soft'))+'</section>'}).join('')+
-   panel('Hoje',(doses.map(x=>doseRow(x)).join('')||line(free.length?'Nenhum horário fixo hoje.':'Nenhum remédio hoje.'))+
+   panel('Doses de hoje',(doses.map(x=>doseRow(x)).join('')||line(free.length?'Nenhum horário fixo hoje.':'Nenhum remédio hoje.'))+
     free.map(m=>'<div class="careDose">'+link('medNow',m.id,icon('plus',17),'careCheck','')+link('med',m.id,'<span>'+esc(m.name)+'<small>'+esc([m.dose,'quando precisar'].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>').join('')+
     (week.due>=3?line('Últimos 7 dias: '+week.taken+' de '+week.due+' doses.'):''))+
-   panel('Meus remédios',list.map(m=>row('med',m.id,m.name,[m.paused?'Pausado':m.end&&m.end<day()?'Terminou':m.times?.length?m.times.join(' · '):'Quando precisar',C.daysLeft(m)!=null?'dura '+C.daysLeft(m)+(C.daysLeft(m)===1?' dia':' dias'):''].filter(Boolean).join(' · '))).join(''),link('med','','Novo','soft'))+
+   panel('Remédios cadastrados',list.map(m=>row('med',m.id,m.name,[m.paused?'Pausado':m.end&&m.end<day()?'Terminou':m.times?.length?m.times.join(' · '):'Quando precisar',C.daysLeft(m)!=null?'dura '+C.daysLeft(m)+(C.daysLeft(m)===1?' dia':' dias'):''].filter(Boolean).join(' · '))).join(''),link('med','','Novo','soft'))+
    '<p class="careFoot">Os avisos ajudam, mas podem atrasar ou falhar. Siga sempre a sua receita.</p>'
  }
  const TIMES={0:[],1:['08:00'],2:['08:00','20:00'],3:['08:00','14:00','20:00'],4:['08:00','12:00','16:00','20:00']}
@@ -466,7 +468,7 @@ const Care=(()=>{
   if(!recorded.length&&!Object.values(state.diary||{}).some(e=>Object.keys(e).some(k=>!['sample','flow','cycleSymptoms'].includes(k))))return panel('Como foi seu dia?',line('Registre como você está para acompanhar as mudanças ao longo da semana.')+facesRow(null)+buttons(link('section',0,'Ver registros de hoje','soft')))
   if(!tabs.some(x=>x[0]===metric))metric='sleep'
   const pick='<div class="carePick" role="group" aria-label="O que ver">'+tabs.map(([k,n])=>btn('careMetric',k,n,k===metric?'on':'')).join('')+'</div>'
-  const time='<div class="careSpan" role="group" aria-label="Período">'+[[7,'Semana'],[30,'Mês'],[90,'3 meses']].map(([n,t])=>btn('careSpan',n,t,n===span?'on':'')).join('')+'</div>'
+  const time='<div class="careSpan" role="group" aria-label="Período">'+[[7,'7 dias'],[30,'30 dias'],[90,'90 dias']].map(([n,t])=>btn('careSpan',n,t,n===span?'on':'')).join('')+'</div>'
   let body
   const actions={sleep:['logSleep',0,'Registrar sono'],water:['sip',0,'Registrar água'],move:['logMove',0,'Registrar movimento'],mood:['moodSheet',day(),'Registrar humor'],food:['foodSheet',0,'Registrar refeição']}
   if(METRICS[metric]){
@@ -477,7 +479,7 @@ const Care=(()=>{
   const found=C.discoveries()
   const insight=found.list.length?'<section class="workPanel careFound"><small>'+icon('spark',16)+'A Vivi percebeu</small><h2>'+esc(found.list[0].text)+'</h2><p>'+found.list[0].days+' dias comparados. Pode haver outros motivos.</p>'+(found.list[1]?fold('Ver mais',found.list.slice(1,4).map(x=>line(x.text)).join('')):'')+'</section>':
    found.need?'<p class="careFoot">Com mais '+found.need+(found.need===1?' dia':' dias')+' de humor marcado, a Vivi começa a mostrar o que faz bem a você.</p>':''
-  return '<section class="workPanel careMain">'+pick+body+(recorded.some(([key])=>key===metric)?time:'')+'</section>'+insight+calendar()
+  return '<section class="workPanel careMain">'+pick+line('Últimos '+span+' dias · '+short(shift(day(),1-span))+' a hoje')+body+(recorded.some(([key])=>key===metric)?time:'')+'</section>'+insight+calendar()
  }
  on('careMetric',k=>{metric=k;Desk.refreshPeriod(0);const box=main.querySelector('.carePick'),on=box?.querySelector('.on');if(on)box.scrollTo({left:on.offsetLeft-box.offsetLeft-30,behavior:Motion.reduced()?'instant':'smooth'})})
  on('careSpan',n=>{span=+n;Desk.refreshPeriod(0)})
@@ -638,13 +640,13 @@ const Care=(()=>{
    measureKind='';mealFilter=''
    const cards=groups.map(({id,k,last})=>{
     const name=last?'measureKind':'measure'
-    const detail=last?esc(C.measureText(last))+' · '+measuredAt(last):k.unit
+    const detail=last?esc(C.measureText(last))+' · '+measuredAt(last):'Registrar em '+k.unit
     const body='<i>'+icon(metricIcons[id],22)+'</i><span><b>'+k.name+'</b><small>'+detail+'</small></span>'
     return '<div class="vMeasure '+id+'">'+link(name,id,body+(last?icon('right',16):icon('plus',20)),'vMetric')+
       (last?btn('measure',id,icon('plus',18),'vAdd','Registrar '+k.name.toLowerCase()):'')+'</div>'
    })
-   return '<section class="workPanel vMeasures"><h2>'+(filled.length?'Minhas medidas':'O que você mediu?')+'</h2>'+
-    (filled.length?line('Toque na medida para ver o histórico.'):line('Escolha uma medida para começar.'))+cards.join('')+'</section>'+
+   return '<section class="workPanel vMeasures"><h2>'+(filled.length?'Últimas medições':'O que você mediu?')+'</h2>'+
+    line(filled.length?'Use o + para registrar outra medição. Toque no valor para ver o histórico.':'Registre uma medição de hoje ou de outro dia. Você pode anotar várias no mesmo dia.')+cards.join('')+'</section>'+
     (filled.length?'<section class="workPanel vReport">'+row('doctor',0,'Resumo para a consulta','Veja seus últimos 30 dias')+'</section>':'')
   }
   const k=C.KINDS[measureKind],all=C.measures(measureKind)
@@ -652,20 +654,24 @@ const Care=(()=>{
   const time=all.length>1?'<div class="careSpan" role="group" aria-label="Período">'+[7,30,90].map(v=>btn('measureSpan',v,v+' dias',windowDays===v?'on':'')).join('')+'</div>':''
   const filter=measureKind==='glucose'&&all.length>1&&all.some(x=>x.context)?'<label class="vMoment">Momento<select id="vMeal">'+['Todos',...contexts.slice(1)].map((x,i)=>'<option value="'+i+'" '+((mealFilter||'Todos')===x?'selected':'')+'>'+x+'</option>').join('')+'</select></label>':''
   const value=fn=>(k.pair?['v','v2']:['v']).map(key=>localNum(+fn(list.map(x=>+x[key])).toFixed(1))).join(' / ')
-  const recent=list.at(-1)||all.at(-1)
+  const recent=all.at(-1)
+  const periodLabel=windowDays+' dias · '+short(shift(day(),1-windowDays))+' a hoje'
   const missing=!list.length&&(all.length>1||mealFilter)
   const details=list.length>1?curve(measureKind,list)+
-   '<div class="careAxis"><span>'+short(list[0].date)+'</span><span>'+short(recent.date)+'</span></div>'+
+   '<div class="careAxis"><span>'+(list[0].date===list.at(-1).date?list[0].time:short(list[0].date))+'</span><span>'+(list[0].date===list.at(-1).date?list.at(-1).time:short(list.at(-1).date))+'</span></div>'+
    (k.pair?line('Linha contínua · sistólica. Tracejada · diastólica.'):'')+
    fold('Média e extremos',Desk.stats(['Média',value(a=>mean(a))],['Mínimo',value(a=>Math.min(...a))],['Máximo',value(a=>Math.max(...a))])+line('Valores em '+k.unit+(k.pair?', calculados separadamente.':'.'))):
-   line(missing?'Nenhum registro para a seleção atual.':'O gráfico aparece com duas medidas no período.')
+   (missing?line('Sem medições para este filtro. Tente outro período ou veja todos os registros.'):all.length===1?'':line('Uma medição neste período. O gráfico aparece a partir da segunda.'))
   const history=missing?[]:list.length?list:all
   return '<section class="workPanel vDetail">'+link('measureBack',0,icon('left',16)+'Todas as medidas','link')+
-   '<div class="vReading '+measureKind+'"><small>'+icon(metricIcons[measureKind],19)+k.name+'</small><b>'+esc(C.measureText(recent))+'</b><span>'+(missing?'Última medida geral · ':'')+measuredAt(recent)+'</span></div>'+
-   buttons(link('measure',measureKind,icon('plus',17)+'Registrar '+k.name.toLowerCase()))+time+filter+details+(measureKind==='weight'?goal():'')+'</section>'+
-   (history.length?panel('Histórico',history.slice(-20).reverse().map(x=>row('measureReview',x.id,C.measureText(x),[measuredAt(x),x.context,x.note].filter(Boolean).join(' · '))).join('')+
-   (all.length>history.length||history.length>20?link('measureList',measureKind,'Ver registros anteriores','link wide'):'')+
-   link('doctor',0,'Resumo para a consulta','soft wide')):buttons(link('measureList',measureKind,'Ver todos os registros','soft')))
+   '<div class="vReading '+measureKind+'"><small>'+icon(metricIcons[measureKind],19)+k.name+' · Última medição</small><b>'+esc(C.measureText(recent))+'</b><span>'+measuredAt(recent)+'</span></div>'+
+   buttons(link('measure',measureKind,icon('plus',17)+'Nova medição'))+
+   line('A data e a hora podem ser ajustadas antes de salvar.')+(measureKind==='weight'?goal():'')+'</section>'+
+   panel('Histórico',(time?line('Últimos '+periodLabel)+time:'')+filter+details+
+    history.slice(-20).reverse().map(x=>row('measureReview',x.id,C.measureText(x),[measuredAt(x),x.context,x.note].filter(Boolean).join(' · '),icon('edit',16))).join('')+
+    (all.length>history.length||history.length>20?link('measureList',measureKind,'Ver todas as datas','link wide'):'')+
+    link('doctor',0,'Resumo dos últimos 30 dias','soft wide'))
+
  }
  on('measureBack',()=>{measureKind='';Desk.refreshPeriod(-1)})
  on('measureKind',k=>{measureKind=k;windowDays=30;mealFilter='';Desk.refreshPeriod(1)})
@@ -676,8 +682,8 @@ const Care=(()=>{
   if(x)measureForm(x.kind,x)
  })
  function examsPage(){
-  return panel('Meus exames',line(user?'Compare dois PDFs com texto ou digite os valores dos laudos.':'Veja como um resultado mudou entre duas coletas.')+
-   buttons(user?link('labCompare','','Comparar dois PDFs'):'',link('labManual','','Digitar resultados',user?'soft':'action'))+line('A comparação é feita neste aparelho e não substitui uma consulta.'))
+  return panel('Meus exames',line(user?'Escolha dois laudos de datas diferentes. A Vivi compara os valores e as faixas de referência.':'Digite o mesmo indicador de duas coletas para ver o que mudou.')+
+   buttons(user?link('labCompare','','Comparar dois PDFs'):'',link('labManual','','Digitar resultados',user?'soft':'action'))+line(user?'A leitura é feita no aparelho. Para fotos e PDFs escaneados, digite os valores.':'Entre na sua conta para comparar PDFs com texto.')+line('Uma mudança no valor não confirma melhora ou piora clínica.'))
  }
  const page=tab=>tab===5?cyclePage():tab===6?metricPage():tab===7?examsPage():tab===1?medicines():tab===2?evolution():tab===3?appointments():today()
  const weekAverage=k=>{const a=nums(Array.from({length:7},(_,i)=>C.entry(shift(day(),-i))?.[k]));return a.length?mean(a):null}
@@ -712,8 +718,8 @@ const Care=(()=>{
   const days=Desk.week(date),{items,completed,minutes}=progress(days),goal=state.exerciseGoal||150
   const force=new Set(completed.filter(strength).map(t=>t.date)).size
   const pct=Math.min(100,minutes*100/goal),left=items.filter(t=>!t.done)
-  if(!items.length)return panel('Vamos nos movimentar?',line('Registre uma atividade que você fez ou reserve um horário na agenda.')+
-   buttons(link('quickWorkout','','Registrar treino'),link('workout','','Planejar','soft'))+
+  if(!items.length)return panel('Vamos nos movimentar?',line('Registre um treino que já fez ou planeje o próximo.')+
+   buttons(link('quickWorkout','','Já treinei'),link('workout','','Planejar treino','soft'))+
    link('exerciseGoal','','Meta semanal · '+goal+' min','link wide'))
   return '<section class="workPanel careMain"><div class="careBig"><b>'+minutes+' min</b><span>'+(minutes>=goal?'Meta da semana cumprida':'Faltam '+(goal-minutes)+' min para a meta da semana')+'</span></div>'+Desk.meter(pct)+
    '<p class="careForce">'+icon(force>=2?'check':'circle',17)+'Força em '+Math.min(force,2)+' de 2 dias</p>'+
@@ -728,7 +734,8 @@ const Care=(()=>{
  on('quickWorkout',()=>form('O que você fez?','<fieldset class="chipset"><legend>Atividade</legend>'+KINDS.map((k,i)=>'<label><input type="radio" name="kind" value="'+i+'" '+(i?'':'checked')+'><span>'+k+'</span></label>').join('')+'<label><input type="radio" name="kind" value="-1"><span>Outra</span></label></fieldset>'+
   '<div class="otherKind" hidden>'+field('Qual?','other','','text','maxlength="60"')+'</div>'+
   '<fieldset class="chipset"><legend>Quanto tempo?</legend>'+[15,30,45,60].map(n=>'<label><input type="radio" name="fast" value="'+n+'" '+(n===30?'checked':'')+'><span>'+n+' min</span></label>').join('')+'</fieldset>'+
-  '<details class="foldy"><summary>Outro tempo ou dia'+icon('right',15)+'</summary><div class="two">'+field('Minutos','duration','','number','min="1" max="720" step="1"')+field('Dia','date',day(),'date','required max="'+day()+'"')+'</div></details>','Salvar',d=>{
+  field('Dia do treino','date',day(),'date','required max="'+day()+'"')+
+  '<details class="foldy"><summary>Outra duração'+icon('right',15)+'</summary>'+field('Minutos','duration','','number','min="1" max="720" step="1"')+'</details>','Salvar treino',d=>{
    const name=+d.kind<0?d.other.trim():KINDS[d.kind];if(!name)return warn('Escreva a atividade.')
    const item={agent:0,name,date:d.date,time:'',duration:+d.duration||+d.fast,done:true,workout:true}
    const undo=checkpoint(['tasks'])
