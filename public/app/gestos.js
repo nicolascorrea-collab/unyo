@@ -167,6 +167,9 @@ const Gestos=(()=>{
  function watch(root){
   new MutationObserver(list=>{
    if(busy||list.every(m=>[...m.addedNodes,...m.removedNodes].every(n=>n.nodeType!==1||n.matches('.gestureGhost,.slidingFill,.rolling,.oldReading,#toast'))||m.target.closest?.('.rolling')))return
+   // Ao trocar todo o painel, os elementos anteriores já não são comparáveis.
+   if(root!==main&&list.some(m=>m.target===root&&m.addedNodes.length)&&
+      dlg.matches('.profileSheet,.inboxSheet,.finder')&&!album.has(root))return
    if(document.body.classList.contains('arranging')){album.delete(root);return}
    busy=true
    try{compare(root)}catch(e){album.delete(root)}
@@ -179,6 +182,11 @@ const Gestos=(()=>{
   const root=dlg.open?inside():main
   if(!root||document.body.classList.contains('arranging'))return
   const b=e?.target.closest?.('button[data-act]')
+  // Abrir ou fechar um painel não altera as listas da página ao fundo.
+  if(b?.matches('#tools [data-act=profile],#tools [data-act=pending],#tools [data-act=s-open],dialog [data-act=close]')){
+   touched=null
+   return
+  }
   touched=b&&root.contains(b)?{root,el:b,act:b.dataset.act,v:b.dataset.v,icon:b.querySelector('svg.ic')?.innerHTML,text:clean(b.textContent),w:b.offsetWidth}:null
   if(still())return
   album.set(main,photo(main));if(root!==main)album.set(root,photo(root))
@@ -273,6 +281,7 @@ const Gestos=(()=>{
   dlg.classList.add('confirmSheet')
   dlg.querySelector('[data-act=gestureYes]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;await then();if(b.isConnected&&dlg.open){b.disabled=false;Continuity.dismiss()}}
  }
+ dlg.addEventListener('close',()=>{if(!dlg.open)album.delete(inside())})
  watch(main);watch(inside())
  return {ask,photo,shut,FAST,SLOW,EASE}
 })()

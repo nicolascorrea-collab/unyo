@@ -21,7 +21,7 @@ const Continuity=(()=>{
  function nearControl(b,o){
   const x=Math.max(-1,Math.min(1,(o.x-b.left)*2/b.width-1))
   const y=Math.max(-1,Math.min(1,(o.y-b.top)*2/b.height-1))
-  return {transform:'translate('+x*8+'px,'+y*12+'px) scale(.958)',borderBottomLeftRadius:'24px',borderBottomRightRadius:'24px',opacity:0}
+  return {transform:'translate('+x*8+'px,'+y*12+'px) scale(.958)',opacity:0}
  }
  function liftPanel(b,target){
   const start=nearControl(b,target)

@@ -57,8 +57,7 @@ const Search=(()=>{
   let filter=0,limit=30
   const data=items()
   const filters=tabs.map((t,j)=>!j||data.some(x=>x.tab===j)?btn('s-filter',j,t,''): '').join('')
-  modal('Buscar','<div class="findBox">'+icon('search',21)+'<input type="search" id="searchq" autocorrect="off" spellcheck="false" autocapitalize="none" inputmode="search" placeholder="Nome, valor ou mensagem" aria-label="Buscar" enterkeyhint="search" autocomplete="off" maxlength="140">'+btn('s-clear',0,icon('x',16),'','Limpar busca')+'</div><div class="findFilters">'+filters+'</div><div id="searchres"></div>')
-  dlg.classList.add('finder')
+  modal('Buscar','<div class="findBox">'+icon('search',21)+'<input type="search" id="searchq" autocorrect="off" spellcheck="false" autocapitalize="none" inputmode="search" placeholder="Nome, valor ou mensagem" aria-label="Buscar" enterkeyhint="search" autocomplete="off" maxlength="140">'+btn('s-clear',0,icon('x',16),'','Limpar busca')+'</div><div class="findFilters">'+filters+'</div><div id="searchres"></div>',null,null,'finder')
   Motion.softEdges(dlg.querySelector('.findFilters'))
   const input=$('#searchq'),area=$('#searchres'),head=dlg.querySelector('.top')
   head.insertAdjacentHTML('afterbegin','<div class="detective">'+face(6,43)+icon('search',22)+'</div>')
@@ -66,7 +65,7 @@ const Search=(()=>{
    const q=input.value.trim(),all=results(q,filter,data),empty=!q&&!filter
    for(const b of dlg.querySelectorAll('.findFilters button'))b.setAttribute('aria-pressed',String(+b.dataset.v===filter))
    dlg.querySelector('[data-act=s-clear]').hidden=!input.value
-   const scroll=area.scrollTop
+   const scroll=expand?area.scrollTop:0
    const mode=empty?'shortcuts':all.length?'results':'none'
    const changed=area.dataset.mode&&area.dataset.mode!==mode
    // Uma busca ainda vazia mantém a mesma ilustração enquanto a pessoa digita.
@@ -84,7 +83,7 @@ const Search=(()=>{
    }else{
     area.innerHTML='<h3 role="status">'+all.length+(all.length===1?' resultado':' resultados')+'</h3>'+all.slice(0,limit).map(x=>btn(x.act,esc(String(x.v)),'<i style="--wash:'+colors[x.agent]+'">'+face(x.agent,31)+'</i><span><small>'+esc(x.kind)+'</small><b>'+snippet(x.label,q)+'</b>'+(x.sub?'<small>'+esc(x.sub)+'</small>':'')+'</span>'+icon('right',16),'srow')).join('')+(all.length>limit?btn('s-more',0,'Mostrar mais','link wide'):'')
    }
-   area.scrollTop=expand?scroll:0
+   if(changed||!empty)area.scrollTop=scroll
    if(changed)Continuity.enter(area.firstElementChild,0,6,'searchState')
   }
   input.oninput=()=>{

@@ -55,6 +55,8 @@ with sync_playwright() as p:
             a.effect.getKeyframes().every(k=>!k.clipPath)&&a.effect.getTiming().duration<=360)
             &&getComputedStyle(dlg).clipPath==='none'""")
         t.wait_for_timeout(530)
+        assert ev("""getComputedStyle(document.querySelector('#logo .face')).animationPlayState==='paused' &&
+            getComputedStyle(dlg.querySelector('.face svg')).animationPlayState==='running'""")
         if act=='s-open':
             ev("document.querySelector('.findFilters').style.width='220px'")
             t.wait_for_selector('.findFilters.fadeEnd')
@@ -62,6 +64,7 @@ with sync_playwright() as p:
             t.wait_for_selector('.findFilters.fadeStart:not(.fadeEnd)')
         t.tap('dialog [data-act=close]')
         t.wait_for_function('!dlg.open')
+        assert ev("getComputedStyle(document.querySelector('#logo .face')).animationPlayState==='running'")
     ev('''()=>{document.querySelector('#tools [data-act="s-open"]').click()
         queueMicrotask(()=>{const a=dlg.getAnimations().find(a=>a.id==='sheetIn')
           a.pause();a.currentTime=95;Continuity.dismiss()})}''')

@@ -87,12 +87,10 @@ const Inbox=(()=>{
   }
   const unreadCards=sections.map((list,i)=>list.length?'<h3 class="nsub">'+['Em atraso','Hoje','Em breve'][i]+'<span>'+list.length+'</span></h3><div class="nlist">'+list.map(card).join('')+'</div>':'').join('')
   const y=dlg.querySelector('.noticeScroll')?.scrollTop||0
-  modal('Notificações','<div class="noticeScroll">'+(fresh.length?'<div class="noticeTop"><div><b>'+fresh.length+(fresh.length===1?' nova':' novas')+'</b><span>Deslize para marcar como lida</span></div>'+btn('inbox-all',0,icon('check',16)+'Ler todas','chip','Marcar tudo como lido')+'</div>':
+  modal('Notificações'+btn('inbox-settings','bell',icon('gear',18),'titleTool','Personalizar notificações'),'<div class="noticeScroll">'+(fresh.length?'<div class="noticeTop"><div><b>'+fresh.length+(fresh.length===1?' nova':' novas')+'</b><span>Deslize para marcar como lida</span></div>'+btn('inbox-all',0,icon('check',16)+'Ler todas','chip','Marcar tudo como lido')+'</div>':
    '<div class="nempty">'+face(6,60)+'<b>Tudo em dia</b><span>Quando algo precisar de você, a equipe avisa aqui.</span></div>')+
-   unreadCards+(old.length?'<h3 class="nsub">Anteriores<span>'+old.length+'</span></h3><div class="nlist">'+old.map(card).join('')+'</div>':'')+'</div>')
-  dlg.classList.add('inboxSheet')
-  dlg.querySelector('#title').insertAdjacentHTML('beforeend',btn('inbox-settings','bell',icon('gear',18),'titleTool','Personalizar notificações'))
-  dlg.querySelector('.noticeScroll').scrollTop=y
+   unreadCards+(old.length?'<h3 class="nsub">Anteriores<span>'+old.length+'</span></h3><div class="nlist">'+old.map(card).join('')+'</div>':'')+'</div>',null,null,'inboxSheet')
+  if(y)dlg.querySelector('.noticeScroll').scrollTop=y
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="inbox-"]');if(!b)return
