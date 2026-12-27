@@ -74,13 +74,15 @@ const Care=(()=>{
 
  // ---- Ciclo menstrual: só aparece para quem liga.
  function cycle(){
-  const days=Object.keys(state.diary||{}).filter(d=>state.diary[d].flow).sort(),starts=[]
-  for(const d of days)if(!starts.length||!days.some(p=>p<d&&p>=shift(d,-5)))starts.push(d)
-  const gaps=starts.slice(1).map((d,i)=>Math.round((new Date(d+'T12:00')-new Date(starts[i]+'T12:00'))/864e5)).filter(n=>n>=15&&n<=60).slice(-6)
-  const length=gaps.length?Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length):28
-  const last=starts.at(-1)
-  if(!last)return {starts,length,measured:false}
-  return {starts,length,measured:gaps.length>0,last,next:shift(last,length),dayOf:Math.round((new Date(day()+'T12:00')-new Date(last+'T12:00'))/864e5)+1}
+  const days=Object.keys(state.diary||{}).filter(d=>state.diary[d].flow&&d<=day()).sort(),starts=[]
+  days.forEach((d,i)=>{if(!i||days[i-1]<shift(d,-5))starts.push(d)})
+  const intervals=starts.slice(1).map((d,i)=>Math.round((new Date(d+'T12:00')-new Date(starts[i]+'T12:00'))/864e5))
+  const gaps=intervals.slice(-6).sort((a,b)=>a-b),n=gaps.length
+  const length=n?Math.round((gaps[Math.floor(n/2)]+gaps[Math.floor((n-1)/2)])/2):28
+  const last=starts.at(-1),uncertain=n&&(gaps[0]<15||gaps[n-1]>60||gaps[n-1]-gaps[0]>10)
+  return {days,starts,intervals,gaps,last,length,measured:n>0,next:last&&!uncertain?shift(last,length):null,
+   dayOf:last?Math.round((new Date(day()+'T12:00')-new Date(last+'T12:00'))/864e5)+1:0}
+
  }
 
  // ---- Descobertas: só com dados suficientes, e sempre dizendo quantos dias entraram na conta.
@@ -192,7 +194,7 @@ const Care=(()=>{
   const visit=visits().find(x=>!x.done&&x.date>=day()&&x.date<=shift(day(),7))
   const c=C.health().cycle?C.cycle():null
   const extra=(visit?row('visitSheet',state.tasks.indexOf(visit),visit.name,(visit.date===day()?'Hoje':short(visit.date))+(visit.time?' às '+visit.time:'')):'')+
-   (c?.next?row('cycleSheet',0,'Ciclo · dia '+c.dayOf,c.next<day()?'Previsão já passou':'Próxima por volta de '+short(c.next)):'')
+   (c?.next?row('section',5,'Ciclo · dia '+c.dayOf,c.next<day()?'Previsão já passou':'Próxima por volta de '+short(c.next)):'')
   return nextStep()+tiles()+
    (doses.length?'<section class="workPanel">'+fold('Remédios <small>'+doses.filter(x=>x.status==='taken').length+' de '+doses.length+'</small>',doses.map(x=>doseRow(x)).join(''))+'</section>':'')+
    (extra?'<section class="workPanel careSoon">'+extra+'</section>':'')+
@@ -205,7 +207,7 @@ const Care=(()=>{
   modal('O que você quer registrar?','<div class="careItems">'+
    item('measure','weight','scale','Peso')+item('measure','pressure','pulse','Pressão')+item('measureMenu',0,'chart','Outra medida')+
    item('symptom',0,'shield','Sintoma')+item('foodSheet',0,'food','Refeição')+item('dayNote',day(),'note','Anotação')+
-   item('breathe',0,'wind','Respirar')+item('cycleSheet',0,'drop','Ciclo')+item('emergency',0,'card','Emergência')+
+   item('breathe',0,'wind','Respirar')+item('section',5,'drop','Ciclo')+item('emergency',0,'card','Emergência')+
    '</div>'+btn('setupHealth',0,'Metas e lembretes','link wide'))
  })
 
@@ -238,20 +240,22 @@ const Care=(()=>{
   const k=C.KINDS[kind];if(!k)return
   const last=C.measures(kind).at(-1),limits='required inputmode="decimal" min="'+k.min+'" max="'+k.max+'" step="any"'
   form(k.name,(k.pair?'<div class="two">'+field('Maior','v','','number',limits+' placeholder="'+(last?.v||120)+'"')+field('Menor','v2','','number',limits+' placeholder="'+(last?.v2||80)+'"')+'</div>':field(k.name+' em '+k.unit,'v','','number',limits+(last?' placeholder="'+localNum(last.v)+'"':'')))+
+   (kind==='glucose'?Desk.option('Momento da medição','context',contexts,0):'')+
+   field('Observação (opcional)','metricNote','','text','maxlength="100"')+
    fold('Outro dia ou horário','<div class="two">'+field('Dia','date',day(),'date','required max="'+day()+'"')+field('Hora','time',C.clock(),'time','required')+'</div>')+
    (kind==='pressure'?say('Como no aparelho: 120 por 80. Doze por oito vira 120 e 80.'):''),'Salvar',d=>{
     if(k.pair&&+d.v2>=+d.v)return warn('O primeiro número deve ser o maior.')
     const undo=checkpoint(['measures'])
     if(change(()=>{
-     (state.measures??=[]).push({id:C.uid(),kind,v:+d.v,...(k.pair?{v2:+d.v2}:{}),date:d.date,time:d.time})
+     (state.measures??=[]).push({id:C.uid(),kind,note:d.metricNote?.trim()||undefined,context:kind==='glucose'&&+d.context?contexts[+d.context]:undefined,v:+d.v,...(k.pair?{v2:+d.v2}:{}),date:d.date,time:d.time})
      if(kind==='weight')C.own().weight=C.measures('weight').at(-1).v
-     metric=kind
+     metric=kind;measureKind=kind;mealFilter=''
     }))note(k.name+' salvo',undo)
    },C.measures(kind).length?link('measureList',kind,'Ver registros','link wide'):'')
  })
  on('measureList',kind=>modal(C.KINDS[kind].name,C.measures(kind).slice().reverse().slice(0,60).map(x=>'<div class="careLine"><span>'+fmt(x.date,{dateStyle:'medium'})+' · '+x.time+'</span><b>'+esc(C.measureText(x))+'</b>'+btn('measureDrop',x.id,icon('x',16),'round mini','Apagar')+'</div>').join('')))
  on('measureDrop',id=>{
-  const undo=checkpoint(['measures']);if(change(()=>{state.measures=state.measures.filter(x=>x.id!==id)}))note('Medida excluída',undo)
+  const undo=checkpoint(['measures']);if(change(()=>{state.measures=state.measures.filter(x=>String(x.id)!==String(id))}))note('Medida excluída',undo)
  })
 
  // ---------- Sintomas
@@ -283,7 +287,7 @@ const Care=(()=>{
  on('cycleSheet',()=>{
   if(!C.health().cycle)return modal('Ciclo menstrual','<p>Marque os dias de menstruação e a Vivi estima a próxima. Só você vê.</p>'+btn('cycleOn',1,'Ligar acompanhamento','primary wide'))
   const c=C.cycle(),flow=C.entry(day())?.flow||0
-  form('Ciclo menstrual',(c.last?'<div class="careBig"><b>Dia '+c.dayOf+'</b><span>'+(c.next<day()?'A previsão era '+short(c.next):'Próxima por volta de '+short(c.next))+'</span></div>':'')+
+  form('Ciclo menstrual',(c.last?'<div class="careBig"><b>Dia '+c.dayOf+'</b><span>'+(!c.next?'Sem previsão por enquanto':c.next<day()?'A previsão era '+short(c.next):'Próxima por volta de '+short(c.next))+'</span></div>':'')+
    set('Fluxo de hoje',chips('flow',['Sem fluxo','Leve','Médio','Intenso'],(_,i)=>i===flow,'radio'))+
    fold('Marcar outro dia',field('Dia','date',day(),'date','required max="'+day()+'"'))+
    say((c.measured?'Seu ciclo médio é de '+c.length+' dias.':'Por enquanto a conta usa 28 dias. Ela se ajusta com seus registros.')+' É uma estimativa: não serve para evitar gravidez.'),'Salvar',d=>change(()=>{
@@ -291,7 +295,7 @@ const Care=(()=>{
     if(!Object.keys(e).length)delete state.diary[d.date]
    },'Ciclo atualizado'),btn('cycleOn',0,'Desligar e esconder','link wide'))
  })
- on('cycleOn',v=>{if(change(()=>{C.own().cycle=!!+v})&&+v)Desk.run('cycleSheet')})
+ on('cycleOn',v=>{if(change(()=>{C.own().cycle=!!+v})&&+v&&Desk.tab!==5)Desk.run('cycleSheet')})
 
  // ---------- Ficha de emergência
  on('emergency',()=>{
@@ -424,8 +428,8 @@ const Care=(()=>{
   if(p)return '<div class="careGoal">'+Desk.meter(p.pct)+'<p>'+esc(p.text)+'</p>'+(p.fast?'<p class="careSlow">O ritmo está rápido. Acima de 1 kg por semana, vale falar com um nutricionista ou médico.</p>':'')+'</div>'
   return f.care||f.hide||C.health().weightGoal?'':buttons(link('foodGoal',0,'Definir um objetivo','link'))
  }
- function curve(kind){
-  const list=C.measures(kind).filter(x=>x.date>shift(day(),-Math.max(span,30))),k=C.KINDS[kind]
+ function curve(kind,subset){
+  const list=subset||C.measures(kind).filter(x=>x.date>shift(day(),-Math.max(span,30))),k=C.KINDS[kind]
   if(!list.length)return line('Nenhum registro neste período.')+buttons(link('measure',kind,'Registrar'))
   const last=list.at(-1),first=list[0],all=list.flatMap(x=>k.pair?[x.v,x.v2]:[x.v]),lo=Math.min(...all),hi=Math.max(...all),room=(hi-lo)||1
   const px=i=>list.length===1?150:8+i*284/(list.length-1),py=v=>12+(hi-v)*76/room
@@ -538,7 +542,87 @@ const Care=(()=>{
  on('setupHealth',()=>Setup.run(0))
  on('logSleep',d=>Tracker.sleepForm(/^\d{4}-/.test(d||'')?d:day()))
  on('cupSize',()=>Tracker.cupForm())
- const page=tab=>tab===1?medicines():tab===2?evolution():tab===3?appointments():today()
+ let cycleMonth='',measureKind='pressure',windowDays=30,mealFilter=''
+ const cycleSymptoms=['Cólica','Dor de cabeça','Inchaço','Cansaço','Sensibilidade','Alteração de humor']
+ const flows=['Sem fluxo','Leve','Médio','Intenso']
+ const calendarDate=d=>fmt(d,{dateStyle:'medium'})
+ function cyclePage(){
+  if(!C.health().cycle)return panel('Seu ciclo, no seu ritmo',line('Registre fluxo e sintomas no calendário. A previsão usa os intervalos registrados e pode variar. Ative só se quiser acompanhar.')+buttons(link('cycleOn',1,'Ativar acompanhamento')))
+  const c=C.cycle(),today=day(),first=(cycleMonth||today.slice(0,7))+'-01',start=new Date(first+'T12:00')
+  const heading=c.last?'Dia '+c.dayOf:'Quando começou?'
+  const range=c.gaps.length>=2&&c.next?shift(c.last,Math.min(...c.gaps))+'|'+shift(c.last,Math.max(...c.gaps)):''
+  const copy=!c.last?'Toque no primeiro dia da menstruação.':!c.next?'Os intervalos variaram ou faltam registros. Sem previsão por enquanto.':(c.next<today?'A estimativa era ':'Próximo início por volta de ')+calendarDate(c.next)+'.'
+  let board=['D','S','T','Q','Q','S','S'].map(x=>'<small>'+x+'</small>').join('')+'<i></i>'.repeat(start.getDay())
+  for(let j=0;j<31;j++){
+   const d=shift(first,j)
+   if(!d.startsWith(first.slice(0,7)))break
+   const f=C.entry(d)?.flow||0,sym=C.entry(d)?.cycleSymptoms||[],pred=d===c.next
+   board+='<button type="button" data-act="cycleLog" data-v="'+d+'" class="'+(f?'bleed ':pred?'estimate ':'')+(sym.length?'symptom':'')+'" '+(d>today?'disabled ':'')+(d===today?'aria-current="date" ':'')+'aria-label="'+esc([calendarDate(d),f?flows[f]:'',pred?'Estimativa':'',...sym].filter(Boolean).join(' · '))+'">'+(j+1)+'</button>'
+  }
+  const history=c.starts.map((d,i)=>{
+   const days=c.days.filter(x=>x>=d&&(!c.starts[i+1]||x<c.starts[i+1]))
+   return row('cycleLog',d,calendarDate(d),days.length+(days.length===1?' dia de fluxo':' dias de fluxo')+(c.starts[i+1]?' · Ciclo de '+c.intervals[i]+' dias':' · Atual'))
+  }).reverse()
+  return panel(heading,line(copy)+buttons(link('cycleLog',today,'Registrar hoje'))+
+   '<div class="careMonth">'+btn('cycleMove',-1,icon('left',18),'round','Mês anterior')+'<h2>'+fmt(first,{month:'long',year:'numeric'})+'</h2>'+btn('cycleMove',1,icon('right',18),'round','Próximo mês')+'</div><div class="cycleBoard">'+board+'</div>'+
+   line('Rosa indica fluxo. Sublinhado indica sintomas. Tracejado indica início estimado.'))+
+   panel('Seu histórico',line(c.measured?'Mediana de '+c.length+' dias com base em '+c.gaps.length+(c.gaps.length===1?' intervalo recente.':' intervalos recentes.'):c.next?'Estimativa inicial de 28 dias, até registrar outro início.':'O calendário continua disponível.')+
+   (range?line('Pelos intervalos anteriores, o início pode variar de '+range.split('|').map(short).join(' a ')+'.'):'')+
+   line('Uma estimativa pode falhar. Não use para evitar gravidez ou prever ovulação. Converse com um ginecologista sobre alterações ou atrasos.')+
+   history.slice(0,12).join('')+link('cycleOn',0,'Desativar sem apagar registros','link wide'))
+ }
+ on('cycleMove',n=>{
+  const d=new Date((cycleMonth||day().slice(0,7))+'-15T12:00')
+  d.setMonth(d.getMonth()+Number(n))
+  if(day(d)>shift(day(),100)||day(d)<'1900-01-01')return
+  cycleMonth=day(d).slice(0,7);Desk.refreshPeriod(+n)
+ })
+ on('cycleLog',d=>{
+  if(!C.health().cycle||d>day())return
+  const record=C.entry(d)||{}
+  form(calendarDate(d),set('Fluxo',chips('flow',flows,(_,i)=>i===(record.flow||0),'radio'))+
+   set('Como você se sentiu?',chips('sx',cycleSymptoms,x=>record.cycleSymptoms?.includes(x)))+
+   line('Para limpar o dia, escolha Sem fluxo e desmarque os sintomas.'),'Salvar dia',data=>{
+    const selected=cycleSymptoms.filter((_,i)=>data['sx'+i]!=null)
+    const undo=checkpoint(['diary'])
+    if(change(()=>{
+     const e=C.write(d)
+     if(+data.flow)e.flow=+data.flow;else delete e.flow
+     if(selected.length)e.cycleSymptoms=selected;else delete e.cycleSymptoms
+     if(!Object.keys(e).length)delete state.diary[d]
+    }))note('Ciclo atualizado',undo)
+   })
+ })
+ const contexts=['Não informado','Em jejum','Antes de comer','Após comer','Outro momento']
+ function metricPage(){
+  const k=C.KINDS[measureKind],all=C.measures(measureKind)
+  const list=all.filter(x=>x.date>shift(day(),-windowDays)&&x.date<=day()&&(!mealFilter||x.context===mealFilter))
+  const pick=(action,v,s,on)=>link(action,v,esc(s),on?'chosen':'')
+  const controls='<div class="metricPick">'+Object.entries(C.KINDS).map(([id,x])=>pick('measureKind',id,x.name,id===measureKind)).join('')+'</div>'+
+    '<div class="metricPick">'+[7,30,90].map(v=>pick('measureSpan',v,v+' dias',windowDays===v)).join('')+'</div>'+
+    (measureKind==='glucose'?'<div class="metricPick">'+['Todos',...contexts.slice(1)].map((x,i)=>pick('measureMeal',i,x,(mealFilter||'Todos')===x)).join('')+'</div>':'')
+  const value=fn=>[...k.pair?['v','v2']:['v']].map(key=>localNum(+fn(list.map(x=>+x[key])).toFixed(1))).join(' / ')
+  const metrics=list.length?curve(measureKind,list)+
+   line(list.length+' registros · '+short(list[0].date)+' a '+short(list.at(-1).date))+
+   Desk.stats(['Média',value(a=>a.reduce((x,y)=>x+y,0)/a.length)],['Mínimo',value(a=>Math.min(...a))],['Máximo',value(a=>Math.max(...a))])+
+   (k.pair?line('Sistólica / diastólica em mmHg. Cada coluna é calculada separadamente.'):''):
+   line('Nenhuma medida com esses filtros.')+buttons(link('measure',measureKind,'Registrar '+k.name.toLowerCase()))
+  return panel('Minhas métricas',controls+metrics)+panel('Histórico',list.slice(-30).reverse().map(x=>row('measureReview',x.id,C.measureText(x),[calendarDate(x.date),x.time,x.context,x.note].filter(Boolean).join(' · '))).join('')+
+   (list.length>30?line('Mostrando as 30 mais recentes.'):'')+buttons(link('doctor',0,'Resumo para a consulta','soft')))
+ }
+ on('measureKind',k=>{measureKind=k;mealFilter='';Desk.refreshPeriod(0)})
+ on('measureSpan',v=>{windowDays=+v;Desk.refreshPeriod(0)})
+ on('measureMeal',v=>{mealFilter=+v?contexts[v]:'';Desk.refreshPeriod(0)})
+ on('measureReview',id=>{
+  const x=state.measures.find(x=>String(x.id)===id)
+  if(!x)return
+  modal(esc(C.measureText(x)),line([calendarDate(x.date),x.time,x.context,x.note].filter(Boolean).join(' · '))+link('measureDrop',id,'Excluir registro','danger wide'))
+ })
+ function examsPage(){
+  return panel('Meus exames',line('Compare dois laudos da mesma pessoa. A Vivi mostra a variação dos resultados com as referências do laboratório.')+
+   buttons(user?link('labCompare','','Ler dois laudos com IA'):'',link('labManual','','Digitar resultados','soft'))+line('Leve os laudos ao profissional que os solicitou. A leitura não substitui uma consulta.')+link('visit',0,'Planejar consulta','soft'))
+ }
+ const page=tab=>tab===5?cyclePage():tab===6?metricPage():tab===7?examsPage():tab===1?medicines():tab===2?evolution():tab===3?appointments():today()
  const weekAverage=k=>{const a=nums(Array.from({length:7},(_,i)=>C.entry(shift(day(),-i))?.[k]));return a.length?mean(a):null}
  Desk.register(0,{tabs:['Hoje','Remédios','Evolução','Consultas'],summary,page,visits,query:q=>{
   if(/\bremedios?\b|medicament|comprimido/.test(q)&&!/comprar|gastei|paguei/.test(q)){
@@ -612,3 +696,5 @@ const Care=(()=>{
   return items.length?'Nesta semana você completou '+completed.length+' de '+items.length+' treinos, com '+minutes+' minutos.':'Me conta o que você treinou ou deixa marcado na agenda, e eu acompanho os minutos da semana.'
  }})
 })()
+
+Desk.modules[0].tabs.push('Ciclo','Métricas','Exames')
