@@ -58,7 +58,7 @@ const Desk=(()=>{
   // Conta as visitas para o Início mostrar as áreas mais usadas.
   if(i>=0&&i<7){state.usage??={};state.usage[i]=(state.usage[i]||0)+1}
   // Sem histórico do navegador: o gesto de arrastar para voltar fica desligado e o botão Voltar do app usa esta trilha.
-  if(historyMode==='pushState'&&typeof Back!=='undefined')Back.push()
+  if(historyMode==='pushState'&&typeof Back!=='undefined'){Back.push();Continuity.page()}
   current=i;tab=section;view=1;date=when
   if(historyMode)history.replaceState(null,'','#'+(ids[i]||'equipe')+(tab?'/'+tab:''))
   render();window.scrollTo(0,0)
@@ -76,10 +76,12 @@ const Desk=(()=>{
  }
  window.addEventListener('popstate',()=>{dlg.close();restore()})
  function select(n){
-  if(!modules[current]?.tabs[n])return
+  if(tab===n||!modules[current]?.tabs[n])return
+  const old=tab
   tab=n
   history.replaceState(null,'','#'+ids[current]+'/'+n)
   render(false);window.scrollTo(0,0)
+  Continuity.glide($('.subnav')?.children[old],$('.subnav .active'))
   $('.subnav .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
  }
  on('section',v=>select(+v))
@@ -108,16 +110,28 @@ const Desk=(()=>{
    (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(i===3&&tab===0&&typeof Team!=='undefined'?Team.panel():'')+(i!==4&&tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
  }
  // Seletor de assistente com o visual da Unyo (no lugar do menu do sistema).
+ function toggleMenu(show){
+  const menu=$('.swapMenu'),button=$('.swapBtn')
+  if(!menu||!button)return
+  button.setAttribute('aria-expanded',String(show))
+  for(const a of menu.getAnimations())a.cancel()
+  menu.hidden=false
+  const source=button.getBoundingClientRect(),panel=menu.getBoundingClientRect()
+  menu.style.transformOrigin=Math.max(18,Math.min(panel.width-18,source.left+source.width/2-panel.left))+'px top'
+  if(show)menu.querySelector('.on')?.scrollIntoView({block:'nearest'})
+  if(Motion.reduced()){menu.hidden=!show;return}
+  const motion=menu.animate([{transform:'scale(.68,.18)',opacity:0},{transform:'scale(1)',opacity:1}],
+   {direction:show?'normal':'reverse',duration:show?340:240,easing:'cubic-bezier(.2,.8,.2,1)'})
+  motion.onfinish=()=>{if(button.getAttribute('aria-expanded')==='false')menu.hidden=true}
+ }
  document.addEventListener('click',e=>{
-  const menu=document.querySelector('.swapMenu'),btn=e.target.closest('[data-act="swap-open"]'),item=e.target.closest('[data-act="swap-go"]')
-  if(item){menu.hidden=true;document.querySelector('.swapBtn')?.setAttribute('aria-expanded','false');const n=+item.dataset.v;if(n!==current)open(n);return}
-  if(btn){const show=menu.hidden;menu.hidden=!show;btn.setAttribute('aria-expanded',show);if(show){
-   const source=btn.getBoundingClientRect(),panel=menu.getBoundingClientRect()
-   menu.style.transformOrigin=Math.max(18,Math.min(panel.width-18,source.left+source.width/2-panel.left))+'px top'
-   if(!Motion.reduced())menu.animate([{transform:'scale(.8,.64)',opacity:0},{transform:'scale(1.012)',opacity:1,offset:.8},{transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.75,.24,1)'})
-   menu.querySelector('.on')?.scrollIntoView({block:'nearest'})
-  }return}
-  if(menu&&!menu.hidden&&!e.target.closest('.swapMenu')){menu.hidden=true;document.querySelector('.swapBtn')?.setAttribute('aria-expanded','false')}
+  const menu=$('.swapMenu'),button=e.target.closest('[data-act="swap-open"]'),item=e.target.closest('[data-act="swap-go"]')
+  if(item){const n=+item.dataset.v;if(n!==current)open(n);else toggleMenu(false);return}
+  if(button){toggleMenu(button.getAttribute('aria-expanded')!=='true');return}
+  if(menu&&!menu.hidden&&!e.target.closest('.swapMenu'))toggleMenu(false)
+ })
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!dlg.open&&$('.swapMenu:not([hidden])')){toggleMenu(false);$('.swapBtn').focus()}
  })
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]')

@@ -13,7 +13,7 @@ const Inbox=(()=>{
   modal('Meus avisos','<form class="bellPrefs">'+(from==='bell'?btn('inbox-return',0,icon('left',16)+'Notificações','link'):'')+
    '<h3>No sino</h3>'+options('mode',modes)+'<p class="fine" id="modeHint"></p><h3>Tom da equipe</h3>'+options('tone',tones)+
    '<div class="alertSample">'+face(0,42)+'<span id="toneHint"></span></div>'+
-   '<details class="moreTask"><summary>Escolher assuntos<small>Rotina, saúde, contas, estudos e Juno</small></summary>'+toggles+'</details>'+
+   '<details class="moreTask"><summary><span>Escolher assuntos<small>Rotina, saúde, contas, estudos e Juno</small></span></summary>'+toggles+'</details>'+
    '<p class="fine">No celular, os avisos de tarefas, hábitos, saúde e finanças seguem os assuntos ligados. Family e Business têm avisos próprios.</p>'+submit('Salvar preferências')+'</form>',d=>{
     const prev=state.inbox
     state.inbox={...prev,prefs:{mode:d.mode,tone:d.tone,...Object.fromEntries(Object.keys(topics).map(k=>[k,!!d[k]]))}}

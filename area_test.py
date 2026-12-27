@@ -13,7 +13,7 @@ with sync_playwright() as p:
  def eq(expr):assert t.evaluate(expr),(expr,errors)
  def submit(**data):
   for k,v in data.items():t.fill('dialog [name="'+k+'"]',v)
-  tap('dialog form button')
+  tap('dialog form button.primary:not([type="button"])')
  def area(i,j=0):
   t.evaluate('i=>Desk.open(i)',i)
   if j:act('section',j)

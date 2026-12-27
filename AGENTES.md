@@ -99,3 +99,13 @@ Arquivos e índices ficam no IndexedDB, separados por perfil neste navegador. Li
 - **Zuri** poderia ter contas a pagar, equipe, propostas, histórico de relacionamento e permissões por função.
 
 A prévia usa regras e cálculos específicos, sem modelo generativo. As áreas compartilham dados do mesmo perfil. A pesquisa externa exige internet. Dados de conta são armazenados em servidor de teste temporário. Não utilize material confidencial ou dados de saúde reais.
+
+## Continuidade visual e interação
+
+A tela deve nascer do controle que a pessoa acionou. Ao voltar, recupere o ponto de origem e a posição de leitura. Mantenha texto e botões legíveis durante o movimento.
+
+- No PWA, use `modal()`, `Back`, `Desk.open()` e a navegação dos grupos. Os efeitos de entrada, volta, expansão e seleção ficam em `public/app/continuity.js`. Use `Continuity.dismiss()` para fechar por ação da pessoa.
+- Abra opções secundárias no próprio formulário, com `details` e `summary`. Mantenha campos essenciais acessíveis, preserve o rascunho e mostre o progresso de operações assíncronas. Sugestões de IA devem ser opcionais e editáveis antes de salvar.
+- Use ícones de seção diretamente na superfície. Evite um quadrado branco atrás de cada símbolo e cartões empilhados dentro de cartões.
+- Edite widgets na própria grade, com toque prolongado e atalho visível. Ofereça botões para reordenar sem arrastar e separe as preferências pessoais dos dados compartilhados.
+- Respeite a preferência de movimento reduzido da pessoa e do sistema. Verifique navegação, teclado e retorno em 320 e 390 px, nos dois temas. Os testes de referência são `continuity_test.py`, `navigation_test.py`, `widgets_test.py` e `groups_test.py`.

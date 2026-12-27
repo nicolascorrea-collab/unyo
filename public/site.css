@@ -177,3 +177,17 @@ header.wrap{position:sticky;top:0;z-index:12;background:var(--paper);box-shadow:
 #inviteStatus:empty{display:none}
 #inviteForm button:disabled{opacity:.7}
 @media(max-width:900px){header.wrap{clip-path:none;box-shadow:none}header.wrap:before{content:"";position:absolute;z-index:-1;inset:0 calc((100% - 100vw)/2);background:var(--paper)}}
+
+@media(prefers-reduced-motion:no-preference){
+ #menu{transform-origin:96% 0}
+ #choices button,#goals button,.btn,#equipe{transition:background-color .36s,color .26s,scale .24s}
+ #choices button:active,#goals button:active,.btn:active{scale:.96}
+ #inviteForm button:disabled{background-image:linear-gradient(105deg,transparent 25%,#ffffff50,transparent 75%);background-size:220% 100%;animation:loadInvite 1.2s linear infinite}
+ @keyframes loadInvite{to{background-position:-220% 0}}
+ @supports (interpolate-size:allow-keywords){
+  details{interpolate-size:allow-keywords}
+  details::details-content{height:0;overflow:clip;transition:height .34s cubic-bezier(.2,.8,.2,1),content-visibility .34s allow-discrete}
+  details[open]::details-content{height:auto}
+ }
+}
+@view-transition{navigation:auto}

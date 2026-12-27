@@ -135,7 +135,7 @@ function planner(){
  return '<div class="planner"><div class="week card"><div class="between">'+btn('shift',-7,icon('left',18),'round','Semana anterior')+btn('date',0,fmt(date,{month:'long',year:'numeric'}),'month')+btn('shift',7,icon('right',18),'round','Próxima semana')+'</div><div class="weekdays">'+days+'</div></div>'+
  '<div class="planSummary">'+face(2,78)+'<div><small>'+summary+'</small><strong>'+msg+'</strong>'+sub+'</div>'+btn('editT',-1,icon('plus',23),'round','Nova tarefa')+'</div></div>'
 }
-function stats(highlight){
+function stats(highlight,layout){
  if(view===3)return planner()
  const a=tasks(),n=a.filter(x=>x.done).length,h=dueCount(date),k=habits(date)
  const week=Array.from({length:7},(_,j)=>shift(date,j-6)),vals=week.map(balance)
@@ -172,6 +172,7 @@ function stats(highlight){
  // No Início a pessoa escolhe os cartões e a ordem (Personalizar início).
  if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
  const map={tasks:base[0],habits:base[1],money:base[2]}
+ if(layout)return layout.order.filter(k=>layout.on.includes(k)).map(k=>Home.widget(k,map[k]??Home.card(k),layout)).join('')
  return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>Home.widget(k,map[k]??Home.card(k))).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
 }
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
@@ -264,10 +265,32 @@ function render(motion=true){syncHabits();if(typeof Checkout!=='undefined'&&Chec
  if(old&&old.classList.contains("slim")===!!state.heroCompact&&old.querySelector("h1").textContent==="Olá, "+state.name+"!")$('.hero').replaceWith(old)
 }
 // Tela de quem ainda não entrou: criar conta ou entrar. O modo de exemplos fica só para testes automáticos (?exemplos=1).
+const introductions=[
+ ['Vivi','Vamos cuidar dos seus hábitos?','Registre água, sono e movimento.'],
+ ['Nico','Quanto sobrou este mês?','Veja gastos, contas e metas em um só lugar.'],
+ ['Lume','Qual é a prioridade de hoje?','Transforme uma tarefa em passos pequenos.'],
+ ['Zuri','Vamos cuidar do negócio?','Acompanhe clientes e vendas no Business.'],
+ ['Pipa','Bora revisar em cinco minutos?','Estude com perguntas e revisões.'],
+ ['Sol','Qual é o próximo passeio?','Monte roteiros e divida a conta.'],
+ ['Juno','Oi! Eu sou o Juno.','Eu ajudo você a organizar o dia.']
+]
 function gate(){
- return '<section class="gate">'+'<div class="gateFaces" aria-hidden="true">'+[2,1,6,0,5].map(i=>face(i,i===6?96:72)).join('')+'</div><h1>Sua equipe de assistentes para organizar a vida.</h1><p>Rotina, finanças, saúde, família e empresa num só lugar.</p>'+
-  btn('access','register','Criar conta','primary wide')+btn('access','login','Já tenho conta','soft wide')+(new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'<small>Beta fechado · Você precisa de um convite para criar sua conta.</small></section>'
+ return '<section class="gate"><div class="meet" style="--wash:'+colors[6]+'"><div class="greeting" aria-live="polite"><b>'+introductions[6][1]+'</b><span>'+introductions[6][2]+'</span></div>'+
+  '<div class="cast">'+[3,4,2,6,0,1,5].map(i=>btn('meet',i,face(i,90),'','Conhecer '+names[i]).replace('<button ','<button aria-pressed="'+(i===6)+'" ')).join('')+'</div>'+
+  '<span class="meetHint">'+icon('spark',16)+'Toque para conhecer a equipe</span></div>'+
+  '<h1>Seu dia, em boa companhia.</h1><p>Sete assistentes para organizar sua rotina, suas finanças e seus planos.</p>'+
+  btn('access','register','Criar minha conta'+icon('arrow',18),'primary wide')+btn('access','login','Já tenho conta','soft wide')+
+  (new URLSearchParams(location.search).has('exemplos')?btn('guest',0,'Explorar com exemplos','link'):'')+'<small>Beta fechado · Cadastro com convite</small></section>'
 }
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act=meet]')
+ if(!b||b.ariaPressed==='true')return
+ const i=+b.dataset.v,stage=b.closest('.meet'),voice=stage.querySelector('.greeting')
+ stage.style.setProperty('--wash',colors[i])
+ for(const el of stage.querySelectorAll('button'))el.setAttribute('aria-pressed',String(el===b))
+ voice.innerHTML='<b>'+(i===6?'':names[i]+' · ')+introductions[i][1]+'</b><span>'+introductions[i][2]+'</span>'
+ if(!Motion.reduced())voice.animate([{scale:'.94',opacity:.55},{scale:'1',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.2,1)'})
+})
 // Um mesmo cabeçalho para os registros, sem alterar login, chat ou checkout.
 function prepareEntry(agent){
  const form=$('#inside form')
@@ -292,22 +315,22 @@ function modal(title,html,submit,agent){
  const replacing=dlg.open
  $('#inside').classList.remove('entrySheet')
  play.pause();talk=-1;summaryDay=null;dlg.className=''
- $('#inside').onchange=null
+ $('#inside').onchange=null;$('#inside').onclick=null
  $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
  const form=$('#inside form')
  const marker=form?.dataset.entry
  if(marker!==undefined)agent=Number(marker)
  if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
  prepareEntry(agent)
- if(replacing&&!state.quiet&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
-  $('#inside').animate([{opacity:.55,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:220,easing:'cubic-bezier(.2,.75,.24,1)'})
+ if(form&&$('#inside').classList.contains('entrySheet'))FriendlyForms.enhance(form)
+ Continuity.present(replacing)
  dlg.setAttribute('aria-labelledby','title')
  if(!dlg.open)dlg.showModal()
  // O teclado só abre quando a pessoa toca num campo.
  // (o navegador foca o primeiro botão ou campo; tiramos o foco para não abrir teclado nem mostrar contorno)
  if(dlg.contains(document.activeElement))document.activeElement.blur()
  dlg.scrollTop=0
- if(submit)$('#inside form').onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(e.target))
+ if(submit)$('#inside form').onsubmit=e=>{e.preventDefault();if(e.target.dataset.saving)return;const data=Object.fromEntries(new FormData(e.target))
   for(const el of e.target.querySelectorAll('[data-decimal]:enabled')){
    if(!el.value&&!el.required)continue
    const n=numberBR(el.value)
@@ -316,10 +339,10 @@ function modal(title,html,submit,agent){
    }
    data[el.name]=String(n)
   }
-  if(data.name!==undefined&&!data.name.trim()){e.target.elements.name.focus();return}submit(data)}
+  if(data.name!==undefined&&!data.name.trim()){e.target.elements.name.focus();return}Continuity.submit(e.target,submit(data))}
 }
 dlg.onclose=()=>{if(!dlg.open){dlg.removeAttribute('data-from-profile');play.pause();window.speechSynthesis?.cancel();talk=-1;summaryDay=null;document.body.append($('#toast'));rollover()}}
-dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()}}
+dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)Continuity.dismiss()}}
 function pickerText(type,value){
  if(type==='time')return value||'Selecionar horário'
  return value?fmt(value,{day:'numeric',month:'short',year:'numeric'}):'Selecionar data'
@@ -370,7 +393,7 @@ function habitFields(x={}){
  x=x||{};const freq=x.freq?.length?x.freq:[0,1,2,3,4,5,6]
  return '<fieldset class="weekpick"><legend>Em quais dias?</legend><div>'+WEEK.map((l,i)=>'<label class="wday"><input type="checkbox" name="f'+i+'"'+(freq.includes(i)?' checked':'')+'><span aria-label="'+WEEKN[i]+'">'+WEEKN[i]+'</span></label>').join('')+'</div>'+
   '<div class="flowchips quickdays">'+btn('wd-all',0,'Todo dia','chip')+btn('wd-week',0,'Seg a sex','chip')+btn('wd-end',0,'Fim de semana','chip')+'</div></fieldset>'+
-  '<details class="moreTask"'+(x.name?' open':'')+'><summary>Mais opções<small>Horário, meta diária e assistente</small></summary><div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
+  '<details class="moreTask"'+(x.name?' open':'')+'><summary><span>Mais opções<small>Horário, meta diária e assistente</small></span></summary><div class="two">'+field('Horário (opcional)','time',x.time||'','time')+'<label>Assistente<select name="agent">'+[0,1,2,4,5,3].map(i=>'<option value="'+i+'"'+((x.agent??0)===i?' selected':'')+'>'+names[i]+'</option>').join('')+'</select></label></div>'+
   '<div class="two">'+field('Meta por dia (opcional)','target',x.target||'','number','min="0" max="100000" step="any" inputmode="decimal" placeholder="Ex.: 30"')+'<label>Unidade<select name="unit">'+Object.entries(UNITS).map(([k,v])=>'<option value="'+k+'"'+((x.unit||'vezes')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
   '<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="2" placeholder="Ex.: depois do café, no parque">'+esc(x.notes||'')+'</textarea></label>'+
   '<p class="fine">Com horário, o hábito também aparece nas notificações e na agenda do celular nos dias escolhidos.</p></details>'
@@ -393,7 +416,7 @@ function edit(kind,id,message,fromDay){
    type+description+dateInput+categoryField(initial?.category)+scope+
    (obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':'')
  }else if(h)fields=description+habitFields(initial)
- else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?'<details class="moreTask"'+(initial?' open':'')+'><summary>Mais opções<small>Repetição, aviso, prioridade e checklist</small></summary>'+taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label></details>':'')
+ else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?'<details class="moreTask"'+(initial?' open':'')+'><summary><span>Mais opções<small>Repetição, aviso, prioridade e checklist</small></span></summary>'+taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label></details>':'')
  modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form data-entry="'+(f?1:h?0:2)+'">'+fields+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
@@ -584,7 +607,9 @@ function showMode(d){
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
  $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
+ const oldMode=dlg.querySelector('.modes [aria-pressed=true]')
  for(const b of dlg.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String((b.dataset.v==='day')===!!d))
+ Continuity.glide(oldMode,dlg.querySelector('.modes [aria-pressed=true]'))
  const box=$('#brief')
  box.hidden=!d
  if(d){
@@ -877,25 +902,31 @@ function celebrate(b){
 }
 function go(i,back){
  const entering=view!==i||Desk.index!==-1
- if(!back&&entering)Back.push()
+ if(!back&&entering){Back.push();Continuity.page()}
  Desk.leave();view=i;render(false);window.scrollTo({top:0,behavior:'instant'})
 }
 // Trilha das telas: o botão Voltar no topo leva para a tela anterior.
 const Back={trail:[],
- push(){const s={view,area:Desk.index,tab:Desk.tab,date};const l=this.trail.at(-1);if(!l||l.view!==s.view||l.area!==s.area||l.tab!==s.tab)this.trail.push(s);if(this.trail.length>30)this.trail.shift()},
+ push(){const s={view,area:Desk.index,tab:Desk.tab,date,point:Continuity.point(),y:scrollY};const l=this.trail.at(-1);if(!l||l.view!==s.view||l.area!==s.area||l.tab!==s.tab)this.trail.push(s);if(this.trail.length>30)this.trail.shift()},
  go(){const s=this.trail.pop();if(!s)return go(0,true)
-  if(s.area>=0)Desk.open(s.area,null,s.date||day(),s.tab||0);else go(s.view,true)},
+  Continuity.page(true,s.point)
+  if(s.area>=0)Desk.open(s.area,null,s.date||day(),s.tab||0);else go(s.view,true)
+  scrollTo({top:s.y||0,behavior:'instant'})},
  show(){return this.trail.length>0&&!(view===0&&Desk.index===-1)}}
 function avatarHTML(size=40){return state.avatar?'<img class="avatarImg" src="'+state.avatar+'" alt="" width="'+size+'" height="'+size+'">':esc(state.name.slice(0,2).toUpperCase())}
 // Perfil organizado em seções: conta, assinatura, notificações, equipe, ajustes e privacidade.
 function profile(){
  const plan=Checkout.PLANS[Checkout.current()],h=state.profile?.health
  const row=(act,v,ic,label,val='')=>'<button type="button" class="prow" data-act="'+act+'" data-v="'+v+'"><span class="pic">'+ic+'</span><span class="plabel">'+label+'</span>'+(val?'<span class="pval">'+val+'</span>':'')+icon('right',16)+'</button>'
- const group=(title,rows)=>'<section class="pgroup"><h3>'+title+'</h3><div>'+rows+'</div></section>'
+ const sections={'Conta':['team','Nome e acesso'],'Assinatura':['credit','Plano e cobrança'],'Notificações':['bell','Avisos e lembretes'],'Premium e Business':['spark','Family, empresa e temas'],'Integrações':['date','Agenda do celular'],'Equipe':['heart','Assistentes e memória'],'Ajustes':['moon','Tema e movimento'],'Suporte':['chat','Ajuda e sugestões'],'Privacidade e dados':['folder','Exportar ou apagar dados']}
+ const group=(title,rows)=>{
+  const [symbol,hint]=sections[title]
+  return '<details class="pgroup" '+(title==='Ajustes'?'open':'')+'><summary>'+icon(symbol,20)+'<span><h3>'+title+'</h3><small>'+hint+'</small></span>'+icon('down',16)+'</summary><div>'+rows+'</div></details>'
+ }
  modal('Meu perfil','<div class="phead"><label class="pavatar" aria-label="Trocar foto">'+(state.avatar?'<img src="'+state.avatar+'" alt="">':'<span>'+esc(state.name.slice(0,2).toUpperCase())+'</span>')+'<i>'+icon('edit',14)+'</i><input type="file" accept="image/*" id="avatarFile" hidden></label>'+
-  '<div><b>'+esc(state.name)+'</b><small>'+(user?esc(user.email):'Modo visitante')+'</small><em class="pplan">'+plan.name+'</em></div></div>'+
+  '<div><b>'+esc(state.name)+'</b><small>'+(user?esc(user.email):'Modo visitante')+'</small><em class="pplan">'+plan.name+'</em></div><span class="profileFriend">'+face(6,58)+icon('spark',17)+'</span></div>'+
   '<label class="prefSearch">'+icon('search',19)+'<input type="search" placeholder="Buscar no perfil" aria-label="Buscar no perfil" autocomplete="off"></label>'+
-  '<div class="prefShortcuts">'+btn('homeEdit',0,icon('edit',17)+'Início')+btn('setupTeam',0,icon('team',17)+'Equipe')+btn('help',0,icon('book',17)+'Ajuda')+'</div>'+
+  '<div class="prefShortcuts">'+btn('homeEdit',0,face(2,34)+'Início')+btn('setupTeam',0,face(0,34)+'Equipe')+btn('help',0,face(5,34)+'Ajuda')+'</div>'+
   '<p class="noPrefs" role="status" hidden>Nenhum ajuste encontrado. Tente “senha” ou “tema”.</p>'+
   group('Conta',row('editName',0,icon('edit',18),'Nome',esc(state.name))+(user?row('password',0,icon('edit',18),'Trocar senha')+row('emailChange',0,icon('edit',18),'Trocar e-mail'):'')+(state.avatar?row('dropAvatar',0,icon('trash',18),'Remover foto'):'')+(user?'':row('access','login',icon('team',18),'Entrar ou criar conta')))+
   group('Assinatura',row('co-manage',0,icon('credit',18),'Plano',plan.name+(state.planCancel?' · até '+fmt(state.planCancel,{day:'numeric',month:'short'}):'')))+
@@ -910,6 +941,9 @@ function profile(){
    (state.seed?row('examples',0,icon('trash',18),'Remover dados de exemplo'):'')+(user?row('erase',0,icon('trash',18),'Excluir minha conta'):row('reset',0,icon('trash',18),'Apagar dados locais')))+
   (user?btn('logout',0,'Sair da conta','wide link'):''))
  dlg.classList.add('profileSheet')
+ const options=[...dlg.querySelectorAll('.pgroup')]
+ const shortcuts=dlg.querySelector('.prefShortcuts')
+ shortcuts.after(options.find(x=>x.querySelector('[data-pref=dark]')))
  const clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
  const search=dlg.querySelector('.prefSearch input')
  search.oninput=()=>{
@@ -922,8 +956,13 @@ function profile(){
     row.hidden=!query.every(word=>content.includes(word))
    }
    group.hidden=!group.querySelector('.prow:not([hidden])')
+   if(search.value.trim()){
+    group.dataset.wasOpen??=String(group.open)
+    group.open=!group.hidden
+   }else if(group.dataset.wasOpen!=null){group.open=group.dataset.wasOpen==='true';delete group.dataset.wasOpen}
    if(!group.hidden)found=true
   }
+  dlg.classList.toggle('filtering',!!search.value.trim())
   dlg.querySelector('.prefShortcuts').hidden=!!search.value.trim()
   const logout=dlg.querySelector('[data-act=logout]')
   if(logout)logout.hidden=!query.every(word=>clean(logout.textContent).includes(word))
@@ -1026,7 +1065,7 @@ document.addEventListener('click',e=>{
  case 'removeBill':state.bills.splice(i,1);save();finance();break
  case 'finance':finance();break
  case 'health':Desk.open(0);break
- case 'close':Setup.dismiss();dlg.close();break
+ case 'close':Setup.dismiss();Continuity.dismiss();break
  case 'go':if(b.disabled)break;date=day();if(i===4&&typeof Family!=='undefined')Family.group.home();if(i===5&&typeof Team!=='undefined')Team.group.home();go(i);break
  case 'back':Back.go();break
  case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}

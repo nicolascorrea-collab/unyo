@@ -13,7 +13,7 @@ with sync_playwright() as p:
     t.locator('[data-act="guest"]').last.tap()
     t.set_default_timeout(4000)
     def tap(act):
-        t.locator(f'dialog [data-act="{act}"]').first.tap()
+        t.locator(f'[data-act="{act}"]').first.tap()
     ev('state=seed();date=day();go(0);scrollTo(0,400)')
     t.wait_for_selector('nav.cruise')
     ev('scrollTo(0,0)')

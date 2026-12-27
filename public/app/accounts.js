@@ -122,7 +122,7 @@ function enter(data){
 function access(mode='login'){
  const reg=mode==='register',reset=mode==='recover'
  modal(reg?'Criar conta':reset?'Recuperar acesso':'Entrar na Unyo',
-  '<div class="welcome">'+face(6,66)+face(0,61)+face(1,60)+'</div><p>'+(reset?'Enviaremos um link para você criar uma nova senha.':'Versão de teste. Use dados fictícios e uma senha exclusiva.')+'</p><form>'+
+  '<div class="authHello">'+face(reset?2:6,53)+'<div><b>'+(reg?'Como posso te chamar?':reset?'Vamos recuperar seu acesso.':'Que bom ter você aqui!')+'</b><small>'+(reset?'Enviaremos um link para criar outra senha.':'Beta fechado. Use dados fictícios e uma senha exclusiva.')+'</small></div></div><form>'+
   (reg?field('Seu nome ou apelido','name','','text','required maxlength="16" autocomplete="given-name"')+
   field('Código de convite','invite','','text','required autocapitalize="characters" autocomplete="off" maxlength="14" placeholder="Recebido da equipe Unyo"')+
 '':'')+
@@ -148,6 +148,23 @@ function access(mode='login'){
      enter(await load());if(location.hash)Desk.restore()
     }catch(e){if(e==='invite')return askInvite();busy(button,false);error.textContent=({401:'E-mail ou senha incorretos. Se não lembra a senha, toque em “Esqueci minha senha”.',409:'E-mail já cadastrado. Tente entrar.',confirm:'Confirme o e-mail pelo link que enviamos antes de entrar.',weak:'Escolha uma senha mais forte.',400:'Verifique os campos.',422:'Verifique os campos.',429:'Muitas tentativas. Aguarde alguns minutos.'})[e]||'Servidor indisponível. Confira a conexão.'}
   })
+ dlg.classList.add('authSheet')
+ const form=dlg.querySelector('form')
+ const password=form.querySelector('[name=password]')
+ if(password){
+  const hint=document.createElement('small')
+  hint.className='passwordHint'
+  password.closest('.passwordField').after(hint)
+  password.oninput=()=>{
+   const n=password.value.length
+   hint.textContent=!reg||!n?'':n>=10?'✓ Tamanho mínimo atingido':(10-n===1?'Falta 1 caractere':'Faltam '+(10-n)+' caracteres')
+   hint.classList.toggle('validLength',n>=10)
+  }
+ }
+ if(reg)form.elements.namedItem('name').oninput=e=>{
+  const name=e.target.value.trim().split(/\s+/)[0]
+  dlg.querySelector('.authHello b').textContent=name?'Prazer, '+name+'!':'Como posso te chamar?'
+ }
 }
 function newPassword(){
  modal('Nova senha','<p>Escolha a nova senha da sua conta.</p><form>'+field('Nova senha','password','','password','required minlength="10" maxlength="72" placeholder="Pelo menos 10 caracteres" autocomplete="new-password"')+'<div role="alert" id="authError"></div>'+submit('Salvar senha')+'</form>',async d=>{

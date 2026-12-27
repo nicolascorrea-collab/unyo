@@ -128,11 +128,27 @@ with sync_playwright() as p:
     assert not ev("state.money.some(x=>String(x.ref||'').startsWith('unyo-plan:'))"), 'sem cobrança no financeiro'
     print('assinatura de teste fora do extrato OK', flush=True)
 
+    def check_dashboard(kind, api):
+        ev(api+".open('home')")
+        before = ev('JSON.stringify('+api+'.P())')
+        key = t.locator('.gw').first.get_attribute('data-widget')
+        click('[data-act=grp-arrange]')
+        assert ev("!dlg.open && document.body.classList.contains('arranging')")
+        click('[data-act=home-size][data-v="2x2"]')
+        click('[data-act=home-save]')
+        assert ev("state.dashboards."+kind+".sizes."+key) == '2x2'
+        assert ev('JSON.stringify('+api+'.P())') == before
+        click('[data-act=grp-arrange]')
+        click('[data-act=home-reset]')
+        click('[data-act=home-reset]')
+        click('[data-act=home-save]')
+        assert ev("!state.dashboards."+kind)
     # Família
     ev('go(4)'); t.wait_for_selector('#grp-family')
     click('[data-act="grp-create"]'); fill(org='Casa Correa', display='Bia')
     t.wait_for_function("Family.group.data&&Family.group.data.name==='Casa Correa'")
     A = "Family.group.api"
+    check_dashboard("family", A)
     assert ev("[...document.querySelectorAll('nav button')].map(b=>b.textContent.trim())")[2] == 'Family'
     ev("Family.group.api.open('house')")
     ev("Family.group.api.change(p=>{const ids=Family.group.data.members.map(m=>m.id);p.tasks=['Lavar a louça','Tirar o lixo','Lavar roupa','Limpar o banheiro','Fazer o mercado'].map((name,i)=>({id:'t'+i,name,room:'Limpeza',effort:1+(i%3),repeat:i<2?'day':'week',date:day(),owner:Family.group.data.me,rotate:ids,done:false,by:Family.group.data.me,hist:[]}))},null)")
@@ -349,6 +365,7 @@ with sync_playwright() as p:
       p.tasks=[1,2,3,4,5,6].map(i=>({id:'t'+i,name:'T'+i,owner:Team.group.data.me,done:false}));p.deals=[]},null)""")
     t.wait_for_function("Team.group.data.rev>=1")
     ev("Team.group.api.open('home')"); t.wait_for_selector('.gwnums')
+    check_dashboard("business", "Team.group.api")
     assert t.locator('.gw').first.get_attribute('data-area')=='numbers'
     ev("Team.group.api.P().tasks[0].date=shift(day(),-1);Team.group.api.redraw()")
     assert t.locator('.gw').first.get_attribute('data-area')=='tasks'

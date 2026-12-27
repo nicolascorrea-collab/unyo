@@ -151,7 +151,7 @@ with sync_playwright() as p:
  fill()
  test('outstanding(state.bills[0])===0&&projected(day().slice(0,7)).length===0')
  ev("profile()")
- action('help')
+ t.locator('.prefShortcuts [data-act=help]').tap()
  action('profile')
  test('dlg.classList.contains("profileSheet")')
  ev("access('login')")

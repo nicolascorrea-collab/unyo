@@ -101,8 +101,17 @@ for(let k=0;k<3;k++){
  ring.innerHTML='<b>'+'ABC'[k]+'</b>'+names.map((n,j)=>{let angle=j*2*Math.PI/7;return '<img alt="" style="left:'+(37.5+50*Math.cos(angle))+'%;top:'+(37.5+50*Math.sin(angle))+'%" src="marca/vetores/'+n+'.svg">'}).join('')
  $('#network').append(ring)
 }
-function menu(open){$('#menu').classList.toggle('open',open);$('#hamb').setAttribute('aria-expanded',open)}
-$('#hamb').onclick=()=>menu(!$('#menu').classList.contains('open'))
+function menu(open){
+ const bar=$('#menu'),hamb=$('#hamb')
+ if(open===(hamb.getAttribute('aria-expanded')==='true'))return
+ hamb.setAttribute('aria-expanded',open)
+ bar.getAnimations().forEach(a=>a.cancel())
+ bar.classList.add('open')
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){bar.classList.toggle('open',open);return}
+ const motion=bar.animate([{transform:'scale(.32,.15)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:open?350:225,direction:open?'normal':'reverse',easing:'cubic-bezier(.22,.8,.24,1)'})
+ motion.onfinish=()=>bar.classList.toggle('open',hamb.getAttribute('aria-expanded')==='true')
+}
+$('#hamb').onclick=()=>menu($('#hamb').getAttribute('aria-expanded')!=='true')
 document.addEventListener('click',e=>{if(!e.target.closest('#hamb'))menu(false)})
 document.onkeydown=e=>{if(e.key==='Escape')menu(false)}
 $('#inviteForm').addEventListener('submit',async e=>{

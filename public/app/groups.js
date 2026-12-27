@@ -48,6 +48,7 @@ function Group(kind,cfg){
  const did=t=>{nextAct=t}
  function redraw(){
   const h=host()
+  if(h?.querySelector(".hlist"))return
   // Fora da página do grupo, atualiza o seu dia (as tarefas do grupo aparecem no Início e na Rotina).
   if(!h){if(typeof view!=='undefined'&&(view===0||view===3))render(false);return}
   // Uma resposta pode chegar enquanto a pessoa já escreve o próximo item.
@@ -171,10 +172,11 @@ function Group(kind,cfg){
    modal('Convite','<p>Mande este código. Ele vale por 7 dias e funciona uma vez.</p><div class="invcode">'+code+'</div><a class="primary wide btnlink" href="https://wa.me/?text='+encodeURIComponent(text)+'" target="_blank" rel="noopener">Mandar pelo WhatsApp</a>'+btn('grp-copy',code,'Copiar código','wide soft')+'<p class="fine">A pessoa também precisa ter acesso ao beta da Unyo.</p>')
   }catch(e){note('Não foi possível criar o convite agora.',null,'error')}
  }
- let homeY=0
+ let homeY=0,entryPoint
  function openTab(next){
   const back=next==='home'
-  if(tab==='home')homeY=window.scrollY
+  if(tab==='home'){homeY=window.scrollY;entryPoint=Continuity.point()}
+  if(next!==tab&&host())Continuity.page(back,back?entryPoint:null)
   tab=next
   redraw()
   window.scrollTo({top:back?homeY:0,behavior:'instant'})
@@ -183,13 +185,40 @@ function Group(kind,cfg){
  function notify(to,text,tag){if(!user||!g||typeof Push==='undefined')return;const ids=[...new Set(to)].filter(id=>id&&id!==g.me&&id!=='fund'&&person(id));const mine=String(person(g.me)?.name||'Alguém').split(' ')[0];Push.group(kind,ids,mine+' '+text,tag)}
  const everyone=()=>g?g.members.map(m=>m.id):[]
  // Grade do início: widgets estreitos sempre em dupla; um que sobrar sozinho ocupa a linha inteira.
- function grid(cards){
-  if(typeof cards==='string')cards=cards.split(/(?=<section[^>]*class="gw[ "])/)
+ function grid(input){
+  const cardsInput=typeof input==='string'?input.split(/(?=<section[^>]*class="gw[ "])/):input
   // Mantém a ordem; numa sequência ímpar de widgets estreitos, o último ocupa a linha inteira.
-  const L=cards.filter(Boolean),wide=c=>/class="gw[^"]*\bwide\b/.test(c)||/data-area="(shop|money|agenda)"/.test(c);let run=[]
+  const L=cardsInput.filter(Boolean),wide=c=>/class="gw[^"]*\bwide\b/.test(c)||/data-area="(shop|money|agenda)"/.test(c);let run=[]
   const close=()=>{if(run.length%2)L[run.at(-1)]=L[run.at(-1)].replace(/class="gw/,'class="gw wide');run=[]}
   L.forEach((c,k)=>{if(wide(c))close();else run.push(k)});close()
-  return '<div class="gwgrid">'+L.join('')+'</div>'}
+  const records={},catalog={},sizes={}
+  for(const card of L){
+   const area=card.match(/data-area="(\w+)"/)?.[1]
+   if(!area)continue
+   const key=records[area]?area+'Extra':area
+   const tabInfo=cfg.tabs.find(x=>x[0]===area)
+   const title=key!==area?'Divisão da casa':area==='activity'?'Atividade':tabInfo?.[1]||'Pessoas'
+   catalog[key]={title,agent:tabInfo?.[3]??6,symbol:WICON[area]||'team',hint:cfg.label+' · '+title}
+   sizes[key]=wide(card)?'2x1':'1x1'
+   records[key]=card.replace('<section ','<section data-widget="'+key+'" ')
+  }
+  const order=Object.keys(records),defaults={order,on:order,sizes,auto:true},saved=state.dashboards?.[kind]
+  const fresh=order.filter(k=>!saved?.order.includes(k))
+  const layout=saved?{order:saved.order.filter(k=>order.includes(k)).concat(fresh),on:saved.on.filter(k=>order.includes(k)).concat(fresh),sizes:{...sizes,...saved.sizes}}:defaults
+  function cards(h){
+   return h.order.filter(k=>h.on.includes(k)).map(k=>{
+    const s=h.sizes[k],art=s==='2x2'?'<div class="largeAgent">'+face(catalog[k].agent,80)+'</div>':''
+    return records[k].replace('<section ','<section data-size="'+s+'" ').replace('</section>',art+'</section>')
+   }).join('')
+  }
+  dashboard={layout,defaults,catalog,kind,cards}
+  const hidden=order.filter(k=>!layout.on.includes(k))
+  return '<div class="gwgrid" data-kind="'+kind+'">'+cards(layout)+'</div>'+
+   (hidden.length?'<div class="hiddenAreas">'+hidden.map(k=>btn('grp-tab',kind+':'+k.replace(/Extra$/,''),catalog[k].title,'chip')).join('')+'</div>':'')+
+   btn('grp-arrange',kind,icon('edit',16)+'Personalizar meu painel','link wide')
+ }
+ let dashboard
+ function arrange(key){if(dashboard)Home.customize(key,dashboard)}
  // Atividade: o que cada pessoa fez no grupo, do mais novo para o mais antigo.
  const actList=()=>(g?.payload?.activity||[]).slice().reverse()
  const unread=()=>{const s=state.seenAct?.[kind]||'';return actList().filter(x=>x.by!==g.me&&x.at>s).length}
@@ -218,12 +247,13 @@ function Group(kind,cfg){
   catch{note('Não foi possível abrir o comprovante agora.',null,'error')}
  }
  async function dropFile(f){try{await Files.req('object/grupos',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[f.path]})})}catch{}}
- const api={attach,viewFile,dropFile,kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
+ const api={arrange,attach,viewFile,dropFile,kids,everyoneHome,actWidget,unread,did,isOffline:()=>offline,grid,notify,everyone,g:()=>g,P,list,person,who,dot,first,uid,change,form,memberSelect,memberChecks,picked,redraw,COLORS,family,hero,crew,widget,open:openTab}
  document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act^="grp-"]');if(!b)return
   const [k,...rest]=(b.dataset.v||'').split(':'),v=rest.join(':')
   if(k!==kind)return
   switch(b.dataset.act){
+   case 'grp-arrange':arrange();break
    case 'grp-ask':chatIn(kind,+v);break
    case 'grp-tab':openTab(v);break
    case 'grp-invite':invite();break

@@ -116,8 +116,8 @@ const Home=(()=>{
   }).join('')+'</div>'
  }
  function emptyDetail(k){return '<div class="widgetEmpty">'+face(catalog[k].agent,64)+'<span>'+catalog[k].hint+'</span></div>'}
- function widget(k,html){
-  const s=size(k)
+ function widget(k,html,h){
+  const s=size(k,h)
   if(k==='mood'&&s==='1x1'&&date<=day()){
    const mood=entry().mood
    html=tile(k,'#036853','Humor','heart',['Muito mal','Mal','Ok','Bem','Ótimo'][mood]||'—','',btn('diary',date,'Registrar','tbtn'),'diary',date)
@@ -127,45 +127,107 @@ const Home=(()=>{
   if(s==='2x1'&&!['tasks','habits','money','mood'].includes(k))out=out.replace('</section>','<aside aria-hidden="true">'+face(catalog[k].agent,70)+'</aside></section>')
   return out
  }
- let draft,chosen,drag
+ let draft,chosen,drag,grid,dock,group,library,fromProfile,observer
  const visible=()=>draft.order.filter(k=>draft.on.includes(k))
- const tint=k=>'--wash:'+colors[catalog[k].agent]+';--dye:'+themes[catalog[k].agent]
- function customize(){
-  const h=conf()
+ const tint=k=>'--wash:'+colors[library[k].agent]+';--dye:'+themes[library[k].agent]
+ function customize(key,scope){
+  if(dock)return
+  fromProfile=dlg.open&&dlg.classList.contains('profileSheet')
+  dlg.close()
+  if(!scope&&view!==0)go(0)
+  group=scope
+  library=scope?.catalog||catalog
+  grid=main.querySelector(scope?'.gwgrid':'.stats.home')
+  if(!grid)return
+  const h=scope?.layout||conf()
   draft={order:h.order.slice(),on:h.on.slice(),sizes:{...h.sizes}}
-  chosen=visible()[0]
-  modal('Personalizar início','<div class="studio"><div class="layoutHead">'+btn('home-gallery',0,icon('plus',17)+'Adicionar','chip')+btn('home-reset',0,'Restaurar padrão','link')+'</div><p class="layoutHelp">Toque para ajustar ou arraste pela alça para mover.</p><div class="hlist" role="group" aria-label="Ordem dos widgets"></div></div><div class="inspector"></div><div class="gallery" hidden></div>')
-  dlg.classList.add('homeStudio')
-  refresh()
+  chosen=visible().includes(key)?key:visible()[0]
+  grid.classList.add('hlist')
+  dock=document.createElement('div')
+  dock.className='layoutDock'
+  dock.innerHTML='<div class="editBar">'+btn('home-cancel',0,'Cancelar','link')+btn('home-gallery',0,icon('plus',16)+'Adicionar','soft')+btn('home-save',0,icon('check',16)+'Concluir','primary')+'</div><div class="inspector"></div><div class="gallery" hidden></div>'
+  document.body.append(dock)
+  document.body.classList.add('arranging')
+  for(let el=grid;el!==document.body;el=el.parentElement){
+   for(const node of el.parentElement.children){
+    if(node===el||node===dock||node.inert||node.matches('script,dialog'))continue
+    node.inert=true;node.dataset.layoutInert=''
+   }
+  }
+  refresh(!key)
+  observer=new MutationObserver(()=>{
+   if(!dock||!grid.isConnected){observer.disconnect();if(dock)finish(false,false)}
+  })
+  observer.observe(main,{childList:true,subtree:true})
+ }
+ function finish(commit,paint=true){
+  if(!dock)return
+  if(commit){
+   const prop=group?'dashboards':'home',before=state[prop]
+   if(group)state.dashboards={...before,[group.kind]:draft.auto?undefined:draft}
+   else state.home={...before,...draft}
+   if(!save()){state[prop]=before;return}
+  }
+  observer.disconnect()
+  dock.remove();dock=null
+  document.body.classList.remove('arranging')
+  for(const el of document.querySelectorAll('[data-layout-inert]')){el.inert=false;delete el.dataset.layoutInert}
+  if(!paint)return
+  render(false)
+  if(commit)note('Organização salva',null,'success','check')
+  else if(fromProfile)profile()
+ }
+ function positions(list){
+  return new Map([...list.children].map(el=>[el.dataset.key,el.getBoundingClientRect()]))
+ }
+ function settle(old,skip){
+  if(Motion.reduced())return
+  for(const el of grid.children){
+   if(el===skip)continue
+   const r=old.get(el.dataset.key)
+   if(!r)continue
+   el.getAnimations().filter(a=>a.id==='layoutMove').forEach(a=>a.cancel())
+   const next=el.getBoundingClientRect()
+   if(!next.width||!next.height)continue
+   el.animate([{transform:'translate('+(r.x-next.x)+'px,'+(r.y-next.y)+'px) scale('+r.width/next.width+','+r.height/next.height+')',transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{id:'layoutMove',duration:320,easing:'cubic-bezier(.2,.76,.24,1)'})
+  }
  }
  function refresh(reveal=false){
-  const list=dlg.querySelector('.hlist'),keys=visible()
-  const previous=dlg.querySelector('.formats')?.style.getPropertyValue('--choice')
-  const old=new Map([...list.children].map(el=>[el.dataset.key,el.getBoundingClientRect()]))
-  list.innerHTML=keys.map(k=>{
-   const a=catalog[k]
-   return '<div data-key="'+k+'" data-size="'+size(k,draft)+'" style="'+tint(k)+'" class="miniWidget'+(k===chosen?' chosen':'')+'">'+
-    btn('home-choose',k,'<b>'+a.title+'</b><small>'+label(size(k,draft))+'</small>'+face(a.agent,44),'pickWidget','Ajustar '+a.title)+
-    btn('home-grip',k,'<span aria-hidden="true"></span>','grip','Mover '+a.title)+'</div>'
-  }).join('')||'<div class="blankGrid">'+face(6,60)+'<b>Escolha seu primeiro widget</b>'+btn('home-gallery',0,'Abrir galeria','chip')+'</div>'
+  const keys=visible(),old=positions(grid)
+  grid.innerHTML=group?group.cards(draft):stats(Home.upcoming(),draft)
+  for(const el of grid.children){
+   const k=el.dataset.widget,a=library[k]
+   el.dataset.key=k
+   el.classList.add('miniWidget')
+   for(const child of el.children)child.inert=true
+   el.insertAdjacentHTML('beforeend',btn('home-choose',k,'','pickWidget','Ajustar '+a.title)+
+    btn('home-remove',k,'−','takeOff','Remover '+a.title)+
+    btn('home-grip',k,'<span aria-hidden="true"></span>','grip','Mover '+a.title)+
+    btn('home-cycle',k,'','corner','Mudar tamanho de '+a.title))
+  }
+  if(!keys.length)grid.innerHTML='<div class="blankGrid">'+face(6,60)+btn('home-gallery',0,'Adicionar widget','chip')+'</div>'
+  inspect()
+  settle(old)
+  const selected=grid.querySelector('.chosen')||grid
+  const r=selected.getBoundingClientRect()
+  if(reveal||r.top<70||r.bottom>innerHeight-148)selected.scrollIntoView({block:'center',behavior:Motion.reduced()?'instant':'smooth'})
+ }
+ function inspect(){
+  const keys=visible(),previous=dock.querySelector('.formats')?.style.getPropertyValue('--choice')
+  for(const el of grid.children)el.classList.toggle('chosen',el.dataset.key===chosen)
   const i=keys.indexOf(chosen)
-  dlg.querySelector('.inspector').innerHTML=(i<0?'':'<div class="layoutHead"><strong>'+catalog[chosen].title+'</strong><div class="moveTools">'+
+  dock.querySelector('.inspector').innerHTML=(i<0?'':'<div class="layoutHead"><strong>'+library[chosen].title+'</strong><div class="moveTools">'+
     btn('home-up',chosen,icon('collapse',18),'','Mover para cima').replace('<button ',i?'<button ':'<button disabled ')+
     btn('home-down',chosen,icon('down',18),'','Mover para baixo').replace('<button ',i<keys.length-1?'<button ':'<button disabled ')+
-    btn('home-remove',chosen,icon('trash',18),'','Remover do Início')+'</div></div>'+
+    btn('home-reset',0,'Restaurar','link')+'</div></div>'+
     '<div class="formats">'+formats.map(s=>btn('home-size',s,'<i></i>'+label(s),'').replace('<button ','<button aria-pressed="'+(size(chosen,draft)===s)+'" ')).join('')+'</div>')+
-    btn('home-save',0,'Salvar alterações','primary wide')
-  const pill=dlg.querySelector('.formats')
+    (i<0?btn('home-reset',0,'Restaurar padrão','link'):'')
+  const pill=dock.querySelector('.formats')
   if(pill){
    const idx=String(formats.indexOf(size(chosen,draft)))
    pill.style.setProperty('--choice',previous||idx)
    if(previous&&previous!==idx){void pill.offsetWidth;pill.style.setProperty('--choice',idx)}
   }
-  for(const el of list.children){
-   const r=old.get(el.dataset.key),next=el.getBoundingClientRect()
-   if(r&&!Motion.reduced()&&(r.x!==next.x||r.y!==next.y))el.animate([{transform:'translate('+(r.x-next.x)+'px,'+(r.y-next.y)+'px)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.76,.24,1)'})
-  }
-  if(reveal)list.querySelector('.chosen')?.scrollIntoView({block:'nearest',behavior:Motion.reduced()?'instant':'smooth'})
  }
  function move(k,j){
   const keys=visible()
@@ -174,14 +236,15 @@ const Home=(()=>{
   chosen=k;refresh(true)
  }
  function gallery(){
-  const box=dlg.querySelector('.gallery')
+  const box=dock.querySelector('.gallery')
   box.hidden=false
-  dlg.querySelector('.studio').hidden=dlg.querySelector('.inspector').hidden=true
-  const keys=Object.keys(catalog).sort((a,b)=>Number(draft.on.includes(a))-Number(draft.on.includes(b)))
+  dock.querySelector('.inspector').hidden=true
+  dock.querySelector('.editBar [data-act=home-gallery]').hidden=true
+  const keys=Object.keys(library).sort((a,b)=>Number(draft.on.includes(a))-Number(draft.on.includes(b)))
   box.innerHTML=btn('home-back',0,icon('left',16)+'Meus widgets','link')+'<h3>Galeria de widgets</h3><div class="deck">'+keys.map(k=>{
-   const a=catalog[k]
+   const a=library[k]
    return btn('home-add',k,face(a.agent,74)+'<b>'+a.title+'</b><span>'+a.hint+'</span><strong>'+icon(draft.on.includes(k)?'edit':'plus',16)+(draft.on.includes(k)?'Ajustar':'Adicionar')+'</strong>','deckCard').replace('<button ','<button style="'+tint(k)+'" ')
-  }).join('')+'</div><div class="widgetIndex">'+keys.map(k=>btn('home-add',k,icon(catalog[k].symbol,17)+'<span>'+catalog[k].title+'</span>'+icon(draft.on.includes(k)?'check':'plus',17))).join('')+'</div>'
+  }).join('')+'</div><div class="widgetIndex">'+keys.map(k=>btn('home-add',k,icon(library[k].symbol,17)+'<span>'+library[k].title+'</span>'+icon(draft.on.includes(k)?'check':'plus',17))).join('')+'</div>'
   const deck=box.querySelector('.deck')
   function depth(){
    if(Motion.reduced())return
@@ -194,34 +257,39 @@ const Home=(()=>{
   deck.onscroll=depth;depth()
  }
  function back(){
-  dlg.querySelector('.gallery').hidden=true
-  dlg.querySelector('.studio').hidden=dlg.querySelector('.inspector').hidden=false
+  dock.querySelector('.gallery').hidden=true
+  dock.querySelector('.inspector').hidden=false
+  dock.querySelector('.editBar [data-act=home-gallery]').hidden=false
   refresh(true)
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="home-"]')
-  if(!b||!dlg.classList.contains('homeStudio')||drag)return
+  if(!b||!dock||drag)return
   const k=b.dataset.v,i=visible().indexOf(k)
+  if(['home-add','home-size','home-cycle','home-up','home-down','home-remove'].includes(b.dataset.act))draft.auto=false
   switch(b.dataset.act){
+   case 'home-cancel':return finish(false)
+   case 'home-cycle':chosen=k;draft.sizes[k]=formats[(formats.indexOf(size(k,draft))+1)%formats.length];break
    case 'home-back':return back()
    case 'home-gallery':return gallery()
    case 'home-add':
     if(!draft.on.includes(k)){draft.on.push(k);draft.order=[...draft.order.filter(x=>x!==k),k]}
     chosen=k;return back()
-   case 'home-grip':case 'home-choose':chosen=k;break
+   case 'home-grip':case 'home-choose':chosen=k;return inspect()
    case 'home-size':draft.sizes[chosen]=k;break
    case 'home-up':case 'home-down':return move(k,i+(b.dataset.act==='home-up'?-1:1))
    case 'home-remove':{
-    const el=dlg.querySelector('.miniWidget.chosen')
+    const el=b.closest('.miniWidget')
     if(el&&!Motion.reduced()){
      const box=el.getBoundingClientRect(),ghost=el.cloneNode(true)
-     ghost.inert=true
+     ghost.inert=true;ghost.removeAttribute("data-widget")
      Object.assign(ghost.style,{position:'fixed',top:box.top+'px',left:box.left+'px',width:box.width+'px',height:box.height+'px',zIndex:5,overflow:'hidden'})
-     dlg.append(ghost)
+     grid.after(ghost)
      ghost.animate([{opacity:1},{opacity:0,transform:'scale(.88,.1)'}],{duration:215,easing:'ease-in',fill:'forwards'}).finished.then(()=>ghost.remove())
     }
+    const removed=visible().indexOf(k)
     draft.on=draft.on.filter(x=>x!==k)
-    chosen=visible()[Math.min(i,visible().length-1)]
+    chosen=visible()[Math.min(removed,visible().length-1)]
     refresh()
     return
    }
@@ -229,21 +297,17 @@ const Home=(()=>{
     if(b.dataset.held){delete b.dataset.held;return}
     if(!b.dataset.armed){
      b.dataset.armed='1';b.textContent='Confirmar padrão?'
-     setTimeout(()=>{delete b.dataset.armed;b.textContent='Restaurar padrão'},3500)
+     setTimeout(()=>{delete b.dataset.armed;b.textContent='Restaurar'},3500)
      return
     }
     resetLayout();return
-   case 'home-save':{
-    const previous=state.home
-    state.home={...previous,...draft}
-    if(!save()){state.home=previous;return}
-    dlg.close();render(false);note('Início personalizado',null,'success','check');return
-   }
+   case 'home-save':return finish(true)
   }
-  refresh(true)
+  refresh()
  })
  function resetLayout(){
-  draft={on:DEFAULT.slice(),order:ALL.map(x=>x[0]),sizes:{}};chosen=draft.on[0];refresh(true)
+  draft=group?structuredClone(group.defaults):{on:DEFAULT.slice(),order:ALL.map(x=>x[0]),sizes:{}}
+  chosen=draft.on[0];refresh(true)
  }
  document.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-act="home-reset"]')
@@ -252,9 +316,9 @@ const Home=(()=>{
   b.setPointerCapture(e.pointerId)
   b.classList.add('holding')
   const id=setTimeout(()=>{
-   if(!b.isConnected||!dlg.open)return
+   if(!b.isConnected||!dock)return
    b.dataset.held=1;b.textContent='Padrão restaurado';resetLayout()
-   setTimeout(()=>{b.textContent='Restaurar padrão';delete b.dataset.held},1200)
+   setTimeout(()=>{b.textContent='Restaurar';delete b.dataset.held},1200)
   },780)
   function stop(){
    clearTimeout(id);b.classList.remove('holding')
@@ -262,51 +326,86 @@ const Home=(()=>{
   }
   b.addEventListener('lostpointercapture',stop)
  })
- // A alça captura só o gesto de mover. Fora dela, o painel rola normalmente.
+ // Um toque comum continua abrindo o cartão. Uma rolagem cancela a espera.
+ let press,suppressUntil=0
+ function cancelPress(){clearTimeout(press?.timer);press=null}
  document.addEventListener('pointerdown',e=>{
-  const handle=e.target.closest('.miniWidget .grip')
-  if(!handle||drag||!e.isPrimary||e.button!==0)return
-  const el=handle.parentElement,list=el.parentElement,scroller=dlg.querySelector('.studio')
-  const start=el.getBoundingClientRect(),top=scroller.scrollTop
+  cancelPress()
+  if(!e.isPrimary||e.button!==0||dlg.open)return
+  suppressUntil=0
+  const card=e.target.closest('.stats.home [data-widget],.gwgrid [data-widget]')
+  if(!card)return
+  if(dock){
+   if(e.target.closest('.grip,.pickWidget'))lift(card,e)
+   return
+  }
+  press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+   if(!card.isConnected)return
+   suppressUntil=performance.now()+600
+   const kind=card.closest('.gwgrid')?.dataset.kind
+   if(kind)(kind==='family'?Family:Team).group.api.arrange(card.dataset.widget)
+   else customize(card.dataset.widget)
+   cancelPress()
+  },480)}
+ })
+ document.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)cancelPress()},{passive:true})
+ for(const name of ['pointerup','pointercancel','scroll'])document.addEventListener(name,cancelPress,{passive:true})
+ document.addEventListener('contextmenu',e=>{if(e.target.closest('.stats.home [data-widget],.gwgrid [data-widget]'))e.preventDefault()})
+ document.addEventListener('click',e=>{
+  if(performance.now()<suppressUntil&&e.target.closest('.hlist')){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
+ },true)
+ document.addEventListener('keydown',e=>{if(dock&&e.key==='Escape')finish(false)})
+ function lift(el,e){
+  if(drag)return
+  const handle=e.target.closest('button'),k=el.dataset.key
+  const start=el.getBoundingClientRect(),saved=draft.order.slice()
   handle.setPointerCapture(e.pointerId)
-  drag={el}
-  let x=e.clientX,y=e.clientY,frame,target,active=false,stamp=e.timeStamp,tilt=0
+  drag=el
+  let x=e.clientX,y=e.clientY,frame,active=false,stamp=e.timeStamp,tilt=0,lastX=x,lastY=y
   function tick(){
-   if(!el.isConnected||!dlg.open)return stop()
-   const bounds=scroller.getBoundingClientRect()
-   const speed=y<bounds.top+32?-7:y>bounds.bottom-32?7:0
-   scroller.scrollTop+=speed
+   if(!el.isConnected||!dock)return stop()
+   const speed=y<98?-8:y>innerHeight-146?8:0
+   if(speed)scrollBy(0,speed)
    if(!Motion.reduced()){el.style.setProperty('--tilt',tilt+'deg');tilt*=.92}
-   el.style.translate=(x-e.clientX)+'px '+(y-e.clientY+scroller.scrollTop-top)+'px'
-   const next=[...list.children].find(c=>{
-    const r=c===el?{left:start.left,right:start.right,top:start.top+top-scroller.scrollTop,bottom:start.bottom+top-scroller.scrollTop}:c.getBoundingClientRect()
-    return x>=r.left-5&&x<=r.right+5&&y>=r.top-5&&y<=r.bottom+5
-   })
-   if(next&&target!==next){
-    target?.classList.remove('dropHere')
-    target=next;target.classList.add('dropHere')
+   if(speed||Math.hypot(x-lastX,y-lastY)>10){
+    const target=[...grid.children].find(c=>{
+     if(c===el)return false
+     const r=c.getBoundingClientRect()
+     return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom
+    })
+    if(target){
+     const old=positions(grid),keys=visible(),idx=keys.indexOf(target.dataset.key)
+     keys.splice(keys.indexOf(k),1);keys.splice(idx,0,k)
+     draft.order=keys.concat(draft.order.filter(id=>!keys.includes(id)))
+     draft.auto=false
+     for(const c of grid.children)c.style.order=keys.indexOf(c.dataset.key)
+     settle(old,el);lastX=x;lastY=y
+    }
    }
+   el.style.translate='none'
+   const box=el.getBoundingClientRect()
+   el.style.translate=(start.x+x-e.clientX-box.x)+'px '+(start.y+y-e.clientY-box.y)+'px'
    frame=requestAnimationFrame(tick)
   }
-  function track(event){
-   tilt=Math.max(-7,Math.min(7,(event.clientX-x)*5/Math.max(5,event.timeStamp-stamp)))
-   stamp=event.timeStamp
-   x=event.clientX;y=event.clientY
-   if(!active&&Math.hypot(x-e.clientX,y-e.clientY)>5){
-    active=true;el.classList.add('lifted');tick()
+  function track(ev){
+   tilt=Math.max(-6,Math.min(6,(ev.clientX-x)*5/Math.max(5,ev.timeStamp-stamp)))
+   stamp=ev.timeStamp;x=ev.clientX;y=ev.clientY
+   if(!active&&Math.hypot(x-e.clientX,y-e.clientY)>6){
+    active=true;chosen=k;inspect();el.classList.add('lifted');tick()
    }
   }
-  function stop(event){
+  function stop(ev){
    cancelAnimationFrame(frame)
    handle.removeEventListener('pointermove',track)
    for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.removeEventListener(type,stop)
-   target?.classList.remove('dropHere')
-   el.classList.remove('lifted');el.style.translate=''
    drag=null
-   if(active&&event?.type==='pointerup'&&target)move(el.dataset.key,visible().indexOf(target.dataset.key))
+   if(!active||!dock)return
+   if(ev?.type!=='pointerup')draft.order=saved
+   suppressUntil=performance.now()+260
+   refresh()
   }
   handle.addEventListener('pointermove',track)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop)
- })
+ }
  return {order,card,widget,customize,quick,focus,upcoming}
 })()

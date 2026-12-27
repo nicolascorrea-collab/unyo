@@ -119,7 +119,7 @@ with sync_playwright() as p:
     search.fill('')
     t.locator('.prefShortcuts [data-act=homeEdit]').tap()
     assert t.locator('.hlist').is_visible()
-    t.locator('dialog [data-act=profile]').tap()
+    t.locator('[data-act=home-cancel]').tap()
     assert t.locator('.prefSearch').is_visible()
     ev("dlg.close();chat(6)")
     examples=t.locator('.promptList button')
