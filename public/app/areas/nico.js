@@ -36,7 +36,7 @@
   return '<div class="pieBox"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices.join('')+'<circle pointer-events="none" cx="100" cy="100" r="63" fill="var(--surface)"/><text pointer-events="none" x="100" y="107" text-anchor="middle" font-weight="650" font-size="'+Math.min(24,184/money(out).length)+'" fill="var(--ink)">'+esc(money(out))+'</text></svg><div>'+legend.join('')+'</div></div>'
  }
  function expenseRows(items,group=false){
-  return items.map((x,j)=>(group&&x.date!==items[j-1]?.date?'<h3 class="dateGroup">'+(x.date===day()?'Hoje':fmt(x.date,{day:'numeric',month:'short',year:'numeric'}))+'</h3>':'')+row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x),x.name,(group?'':short(x.date)+' · ')+(x.adjustment?'Ajuste':x.amount>0?x.category||'Receita':x.category||category(x.name)),'<b class="'+(x.amount>0?'gain':'')+'">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
+  return items.map((x,j)=>(group&&x.date!==items[j-1]?.date?'<h3 class="dateGroup">'+(x.date===day()?'Hoje':fmt(x.date,{day:'numeric',month:'short',year:'numeric'}))+'</h3>':'')+row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x.source||x),x.name,(group?'':short(x.date)+' · ')+(x.adjustment?'Ajuste':x.amount>0?isRefund(x)?'Reembolso':x.category||'Receita':x.category||category(x.name))+(x.refunded?' · '+money(x.refunded)+' devolvido':''),'<b class="'+(x.amount>0?'gain':'')+'" style="white-space:nowrap">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
  }
  on('category',v=>{
   const f=finances(),i=+v
@@ -91,7 +91,7 @@
    '<div class="overviewPie">'+panel('Gastos por categoria',pie(f),link('section',3,'Limites','soft'))+'</div>'+
    panel('A pagar · '+money(f.pending),reminder(f),link('section',2,'Contas','soft'))+
    panel('Últimos lançamentos',expenseRows(f.items.slice(0,4)),link('section',1,'Ver todos','soft'))
-  if(tab===1)return '<div class="widePanel">'+panel('Extrato',stats(['Entradas',money(f.income)],['Saídas',money(-f.items.reduce((s,x)=>s+(x.amount<0&&!x.adjustment?x.amount:0),0))])+
+  if(tab===1)return '<div class="widePanel">'+panel('Extrato',stats(['Entradas',money(f.income)],['Saídas',money(-netMoney().filter(x=>x.date.startsWith(month())).reduce((s,x)=>s+(x.amount<0&&!x.adjustment?x.amount:0),0))])+
    '<div class="ledgerTools">'+field('Buscar em todos os meses','find','','search','id="ledgerSearch" placeholder="Descrição, categoria ou valor"')+'<select id="ledgerFilter" aria-label="Filtrar lançamentos"><option value="">Todos os tipos</option><option value="-1">Saídas</option><option value="1">Entradas</option></select></div><div id="entries">'+expenseRows(f.items,true)+'</div>',add)+'</div>'
   if(tab===2)return carry+panel('Vencimentos',Desk.value(money(f.pending),'Em aberto neste mês · selecione para pagar')+reminder(f)+buttons(fixed,link('income',0,'Receita fixa','soft'),split))+
    panel('Contas fixas',(state.bills||[]).map((x,i)=>x.repeat&&!x.stop?row('bill',i,x.name,'Todo dia '+x.date.slice(-2)+' · '+money(x.amount)):'' ).join('')||line('Cadastre o primeiro vencimento e o Nico repete todo mês.'))

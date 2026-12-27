@@ -99,7 +99,7 @@ const Statement=(()=>{
   }).sort((a,b)=>a.date.localeCompare(b.date))
   const dup=list.length-found.length
   if(!list.length&&!ledger)return modal('Importar extrato','<p>Nenhum lançamento reconhecido em “'+esc(fileName)+'”. Confira o formato OFX ou CSV.</p>'+btn('stmt-pick',0,'Escolher outro arquivo','primary wide'))
-  const rows=found.map((x,i)=>'<div><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><span><b>'+esc(x.name)+'</b><small>'+fmt(x.date,{dateStyle:'short'})+'</small>'+categoryField(x.amount>0?'Outras receitas':category(x.name))+'</span><em>'+money(x.amount)+'</em></div>').join('')
+  const rows=found.map((x,i)=>'<div><input type="checkbox" aria-label="Incluir '+esc(x.name)+'" data-include="'+i+'" checked><span><b>'+esc(x.name)+'</b><small>'+fmt(x.date,{dateStyle:'short'})+'</small>'+categoryField(x.amount>0?incomeCategory(x.name):category(x.name))+'</span><em>'+money(x.amount)+'</em></div>').join('')
   modal('Importar extrato','<p class="fine">Revise os valores e as categorias. Saldos, aplicações e pagamentos de fatura reconhecidos ficam de fora.</p>'+
    '<div class="stmtsum"></div><div class="stmtlist">'+rows+'</div>'+
    (dup?'<p class="fine">Já registrados ou repetidos · '+dup+'</p>':'')+

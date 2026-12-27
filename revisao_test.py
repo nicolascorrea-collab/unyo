@@ -83,6 +83,23 @@ with sync_playwright() as p:
  t.check('#ofxBalance')
  action('stmt-save')
  test('balance(day())===15050&&Desk.modules[1].finances("2026-05").out===6070')
+ ev('state=fresh("Alex")')
+ ev('s=>Statement.preview(Statement.read(s),"pix.csv")','Data;Descrição;Valor\n01/05/2026;Recebimento Devolução Pix Cinema;75,74\n02/05/2026;Pix recebido Ana;50,00\n03/05/2026;Devolucao Pix Ana;-20,00')
+ action('stmt-save')
+ test('state.money.map(x=>x.category).join()==="Reembolso,Outras receitas,Outros"')
+ test('incomeCategory("Estorno loja")==="Reembolso"&&incomeCategory("Salário")==="Outras receitas"')
+ ev("""m=>{state=fresh("Alex");date=day();state.money=m}""",[
+  dict(name='Cinema',category='Lazer',amount=-7574,date='2026-05-01'),
+  dict(name='Recebimento Devolução Pix Cinema',category='Reembolso',amount=7574,date='2026-05-02'),
+  dict(name='Passagem',category='Transporte',amount=-18471,date='2026-05-03'),
+  dict(name='Devolução Passagem',category='Outras receitas',amount=14429,date='2026-05-03'),
+  dict(name='Ana',category='Outras receitas',amount=75000,date='2026-05-04'),
+  dict(name='Devolução Ana',category='Outros',amount=-28000,date='2026-05-05'),
+  dict(name='Reembolso do trabalho',category='Reembolso',amount=3000,date='2026-05-06'),
+  dict(name='Uber',category='Transporte',amount=-1000,date='2026-05-07'),
+  dict(name='Devolução Uber',category='Reembolso',amount=5000,date='2026-05-07')])
+ test('(f=>f.out===5042&&f.spent[5]===0&&f.spent[2]===5042&&f.income===55000)(Desk.modules[1].finances("2026-05"))')
+ test('state.money.length===9&&balance("2026-05-31")===7574*0+75000-28000+3000+14429-18471-1000+5000')
  ev("state.bills=[{id:'a',name:'Luz',repeat:true,amount:1000,date:shift(date.slice(0,7)+'-01',-1)}];date=day()")
  test('overdueBills().length===1&&Desk.modules[1].page(2).includes("Vencidas")')
  ev("pay(0,overdueBills()[0].when)")

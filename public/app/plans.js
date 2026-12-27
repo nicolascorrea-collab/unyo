@@ -36,8 +36,8 @@ const Plans=(()=>{
   const days=Object.entries(state.diary||{}).filter(([d])=>inM(d)).map(([,e])=>e)
   const avg=k=>{const v=days.map(e=>e[k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
   const goal=state.profile?.health?.goal,waterDays=goal?days.filter(e=>(e.water||0)>=goal).length:null
-  const spent=mm=>-state.money.filter(x=>inM2(x.date,mm)&&x.amount<0).reduce((s,x)=>s+x.amount,0),inM2=(d,mm)=>d&&d.slice(0,7)===mm
-  const byCat={};for(const x of state.money.filter(x=>inM(x.date)&&x.amount<0))byCat[x.category||'Outros']=(byCat[x.category||'Outros']||0)-x.amount
+  const spent=mm=>-netMoney().filter(x=>inM2(x.date,mm)&&x.amount<0).reduce((s,x)=>s+x.amount,0),inM2=(d,mm)=>d&&d.slice(0,7)===mm
+  const byCat={};for(const x of netMoney().filter(x=>inM(x.date)&&x.amount<0))byCat[x.category||'Outros']=(byCat[x.category||'Outros']||0)-x.amount
   const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,4)
   const habitDone=state.habits.reduce((s,h)=>s+h.days.filter(inM).length,0)
   const s1=spent(m),s0=spent(prev),moods=['Muito mal','Mal','Ok','Bem','Ótimo'],mood=avg('mood')

@@ -481,7 +481,7 @@ function edit(kind,id,message,fromDay){
   Object.assign(x,{freq:fq.length===7?undefined:fq,time:d.time||undefined,agent:+d.agent,target:+String(d.target||'').replace(',','.')||undefined,unit:d.target?d.unit:undefined,notes:(d.notes||'').trim()||undefined})}
  else{
   if(f){
-   x.category=d.category||(Number(d.type)>0?'Outras receitas':category(x.name))
+   x.category=d.category||(Number(d.type)>0?incomeCategory(x.name):category(x.name))
    x.amount=Number(d.type)*amountOf(d.amount)
    if(!x.amount)return warn('Digite um valor positivo, como 24,90.')
    if(d.rule&&d.category){
@@ -621,7 +621,7 @@ function interpret(message){
   if(!/^\d{1,9}([,.]\d{1,2})?$/.test(raw)||!Number(raw.replace(',','.'))||/\d+\s*reais|r\$|\b(?:gastei|recebi|paguei)\b/i.test(cost[3]||''))return answer(1,'Envie um valor por vez, como “Gastei 24,90 no almoço”.')
   const amount=Math.round(Number(raw.replace(',','.'))*100)*(income?1:-1)
   const name=clean(cost[3]||'')||type
-  return answer(1,[type,money(Math.abs(amount)),name===type?'':name,income?'':category(name),label].filter(Boolean).join(' · '),{kind:'money',name,amount,category:income?'Outras receitas':category(name),date:target})
+  return answer(1,[type,money(Math.abs(amount)),name===type?'':name,income?'':category(name),label].filter(Boolean).join(' · '),{kind:'money',name,amount,category:income?incomeCategory(name):category(name),date:target})
  }
  const habit=text.match(/^(?:(?:criar|adicionar|novo|crie)\s+(?:um )?)?h[áa]bito(?: de)?[: ]+(.+)$/i)||text.match(/^(?:quero )?(.+?) (?:todos os dias|todo dia|diariamente)$/i)
  if(habit){
@@ -1331,5 +1331,5 @@ document.addEventListener('input',e=>{
  const auto=form.querySelector('select[name=category] option[value=""]')
  if(!auto)return
  const text=form.elements.namedItem('name').value.trim()
- auto.textContent=text?'Automática · '+(Number(form.elements.namedItem('type').value)>0?'Outras receitas':category(text)):'Identificar pela descrição'
+ auto.textContent=text?'Automática · '+(Number(form.elements.namedItem('type').value)>0?incomeCategory(text):category(text)):'Identificar pela descrição'
 })

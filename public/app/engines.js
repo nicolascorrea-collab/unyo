@@ -10,6 +10,8 @@ function category(name){
  if(i>=0)return categories[i]
  return categories[8+[/shopping|roupa|amazon|loja/,/\bpet|veterinar|racao/,/cabelo|salao|barbear/,/aplicacao|investimento|tesouro/,/tarifa|anuidade|taxa bancaria/].findIndex(r=>r.test(s))]
 }
+// Dinheiro que voltou (devolução de Pix, estorno) é reembolso, não renda nova.
+function incomeCategory(name){return /\b(?:devoluc|devolvid|reembols|estorn)/.test(ruleKey(name))?'Reembolso':'Outras receitas'}
 function categoryField(selected){
  return '<label>Categoria<select name="category"><option value="">Identificar pela descrição</option>'+categories.concat(incomes).map(c=>'<option '+(selected===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>'
 }
@@ -176,9 +178,27 @@ function setBalanceBR(raw){
  return true
 }
 
+// Devolução cancela o lançamento original: mesma pessoa ou loja, até o valor que ainda resta dele.
+// O saldo não muda; só os totais de gastos e entradas. Sem original encontrado, o lançamento fica como está.
+const isRefund=x=>!x.adjustment&&!x.cardId&&(x.amount>0&&x.category==='Reembolso'||
+ incomeCategory(x.name)==='Reembolso'&&['','Outras receitas','Outros'].includes(x.category||''))
+const refundKey=name=>ruleKey(name).replace(/\b(?:recebimento|recebid[oa]|enviad[oa]|pagamento|compra|cartao|debito|credito|pix|devoluc\w*|devolvid\w*|reembols\w*|estorn\w*|de|do|da|no|na|em)\b/g,' ').replace(/\s+/g,' ').trim()
+function netMoney(){
+ const list=state.money||[],refunds=list.filter(isRefund)
+ if(!refunds.length)return list
+ const left=new Map(),gone=new Set(),keys=new Map(list.map(x=>[x,refundKey(x.name)]))
+ const rest=x=>left.get(x)??x.amount
+ for(const r of refunds.sort((a,b)=>a.date.localeCompare(b.date))){
+  const k=keys.get(r);if(!k)continue
+  const found=list.filter(x=>x!==r&&!x.adjustment&&!x.cardId&&!isRefund(x)&&x.date<=r.date&&keys.get(x)===k&&Math.sign(x.amount)===-Math.sign(r.amount)&&Math.abs(rest(x))>=Math.abs(r.amount))
+   .sort((a,b)=>(rest(b)===-r.amount)-(rest(a)===-r.amount)||b.date.localeCompare(a.date))[0]
+  if(found){left.set(found,rest(found)+r.amount);gone.add(r)}
+ }
+ return list.filter(x=>!gone.has(x)&&rest(x)).map(x=>left.has(x)?{...x,amount:rest(x),refunded:Math.abs(x.amount-rest(x)),source:x}:x)
+}
 // O extrato segue as datas de pagamento. A distribuição de gastos usa a data da compra.
 function spendingItems(month,through=month+'-31'){
- const entries=state.money.filter(x=>!x.adjustment&&!x.cardId&&x.date.startsWith(month)&&x.date<=through)
+ const entries=netMoney().filter(x=>!x.adjustment&&!x.cardId&&x.date.startsWith(month)&&x.date<=through)
  for(const b of state.bills||[]){
   if(!b.cardId)continue
   const d=b.purchaseDate||b.date

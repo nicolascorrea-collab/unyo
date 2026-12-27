@@ -131,7 +131,7 @@ Desk.unlink=t=>{
   const within=a=>(a||[]).filter(x=>days.includes(x.date))
   const tasks=within(state.tasks)
   const focus=total(within(state.sessions),'minutes')
-  const movements=within(state.money)
+  const movements=within(netMoney())
   const out=-total(movements.filter(m=>m.amount<0),'amount')
   const income=total(movements.filter(m=>m.amount>0),'amount')
   const quizzes=within(state.quizzes),questions=total(quizzes,'total')
