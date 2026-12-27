@@ -14,7 +14,7 @@ return true`)()
 new Function(`const state={diary:{},profile:{health:{cycle:true}},measures:[],tasks:[]}
 function day(d=new Date('2026-12-27T12:00'),n=0){let a=new Date(d);a.setDate(a.getDate()+n);return a.toISOString().slice(0,10)}
 const shift=(s,n)=>day(s+'T12:00',n),noop=()=>'',localNum=String,fmt=String,pad=n=>String(n).padStart(2,'0'),btn=noop,icon=noop,esc=String,user={id:1},document={addEventListener:noop}
-const Desk=new Proxy({plain:s=>s.toLowerCase(),panel:(a,b)=>a+b,line:String,modules:[],register(i,m){this.modules[i]=m},addTool(i,x){this.modules[i].tool=x;x.tab=this.modules[i].tabs.push(x.label)-1}}, {get:(o,k)=>o[k]||noop})
+const Desk=new Proxy({plain:s=>s.toLowerCase(),link:(a,v,content)=>content,panel:(a,b)=>a+b,line:String,modules:[],register(i,m){this.modules[i]=m},addTool(i,x){this.modules[i].tool=x;x.tab=this.modules[i].tabs.push(x.label)-1}}, {get:(o,k)=>o[k]||noop})
 `+source('areas/vivi.js')+'\n'+source('files.js')+`
 const page1=readLabText(['Data de coleta: 13/09/2026','Ferro sérico: 33,3 µg/dL 50 a 140','Ferritina 40 ng/mL'])
 const page2=readLabText(['Coleta em 28/10/2026','Ferro sérico','Resultado: 75 µg/dL 50 a 140','Ferritina <20 ng/mL'])

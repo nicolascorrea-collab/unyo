@@ -195,8 +195,8 @@ function compareLabs(reports){
    rows.map(({x,y,trend,note,changed})=>'<div class="labRow"><b>'+esc(x.name)+' · '+trend+'</b><strong>'+val(y)+' → '+val(x)+'</strong>'+
     line(note)+(changed?line('As faixas de referência mudaram.'):'')+
     '<small>Referência anterior · '+range(y)+'<br>Atual · '+range(x)+'</small>'+
-    line([x.sample,x.method].filter(Boolean).join(' · ')||'Amostra e método não identificados. Confirme se são comparáveis.')+'</div>').join('')+
-   line(rows.length?'Só mostramos resultados numéricos equivalentes encontrados nos dois laudos.':'Não encontrei pares seguros com o mesmo nome, unidade, amostra e método.')+
+    (manual?'':line([x.sample,x.method].filter(Boolean).join(' · ')||'Confira o material e o método nos originais.'))+'</div>').join('')+
+   (rows.length?'':line('Não encontrei resultados com o mesmo nome e a mesma unidade. Confira os originais.'))+
    line('Converse com o médico que pediu os exames ou um médico de família. Leve os dois laudos. Se o laboratório sinalizou um valor crítico, procure atendimento imediatamente.')+
    buttons(link('visit',0,'Planejar consulta'),link(manual?'labManual':'labCompare','','Outra comparação','soft')),null,0)
  }
@@ -204,8 +204,8 @@ function compareLabs(reports){
   const item=(id,title)=>'<h3>'+title+'</h3>'+
    field('Coleta','date'+id,'','date','required max="'+day()+'"')+
    field('Resultado','value'+id,'','text','required inputmode="decimal" maxlength="14"')+
-   '<div class="two">'+field('Mínimo','low'+id,'','text','inputmode="decimal"')+field('Máximo','high'+id,'','text','inputmode="decimal"')+'</div>'
-  modal('Comparar um indicador','<form>'+line('Transcreva o mesmo exame, com a mesma unidade, amostra e método. Use vírgula para decimais. As referências são opcionais.')+
+   '<details class="foldy"><summary>Faixa de referência (opcional)'+icon('right',15)+'</summary><div class="two">'+field('Mínimo','low'+id,'','text','inputmode="decimal"')+field('Máximo','high'+id,'','text','inputmode="decimal"')+'</div></details>'
+  modal('Comparar um indicador','<form>'+line('Use a mesma unidade, amostra e método nos dois laudos. Digite decimais com vírgula.')+
    field('Indicador','analyte','','text','required maxlength="60" placeholder="Ferro sérico"')+
    field('Unidade','unit','','text','required maxlength="24" placeholder="µg/dL"')+
    item(1,'Primeiro laudo')+item(2,'Segundo laudo')+submit('Comparar')+'</form>',d=>{

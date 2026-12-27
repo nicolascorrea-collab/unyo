@@ -157,6 +157,7 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 
 /* A barra interna fica acima das abas, mas sempre atrás do cabeçalho e do rodapé. */
 .workspace .workNav{z-index:3}
+.workspace .subnav{z-index:2}
 .workspace[data-id="0"] .subnav{display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:6px;background:var(--surface);border:1px solid var(--line);box-shadow:0 5px 16px #14142708}
 .workspace[data-id="0"] .subnav::-webkit-scrollbar{display:none}
 .workspace[data-id="0"] .subnav::after,.workspace[data-id="0"] .subnav::before{display:none}
@@ -181,3 +182,52 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 .labRow{padding:15px;border-radius:18px;background:var(--pale);margin:12px 0;overflow-wrap:anywhere}
 .labRow strong{font-size:19px;display:block;margin:6px 0}
 .labRow small{color:var(--sub)}
+
+/* Saúde • uma entrada por medida, com os detalhes no segundo nível. */
+.workspace[data-id="0"] .workGrid{align-items:start}
+.vMeasures h2,.vDetail h2{margin:0;font-size:22px;letter-spacing:-.05em}
+.vMeasures>.workHint{margin:5px 0 12px}
+.vMeasure,.vMetric,.vReading small{display:flex;align-items:center}
+.vMeasure{gap:6px}
+.vMeasure+.vMeasure{border-top:1px solid var(--line)}
+.vMeasure:last-child{margin-bottom:-8px}
+.vMetric{flex:1;min-width:0;gap:12px;text-align:left;padding:13px 0;min-height:70px;background:none;justify-content:flex-start}
+.vMetric span{flex:1;min-width:0}
+.vMetric b,.vMetric small{display:block}
+.vMetric b{font-size:17px;letter-spacing:-.035em;font-weight:600}
+.vMetric small{margin-top:3px;font-size:13px;font-weight:450;color:var(--sub)}
+.vMetric i,.vAdd{display:grid;place-items:center;flex:none;border-radius:15px;width:42px;height:42px}
+.vAdd{background:var(--pale);color:var(--ink);border-radius:50%}
+.vMetric>.ic{color:var(--sub);flex:none}
+.vMeasure.weight,.vReading.weight{--vColor:#8360df}
+.vMeasure.pressure,.vReading.pressure{--vColor:#ed506a}
+.vMeasure.glucose,.vReading.glucose{--vColor:#2874eb}
+.vMeasure.temp,.vReading.temp{--vColor:#e9771e}
+.vMeasure.pulse,.vReading.pulse{--vColor:#009f81}
+.vMetric i,.vReading{color:color-mix(in srgb,var(--vColor) 78%,var(--ink));background:color-mix(in srgb,var(--vColor) 12%,var(--surface))}
+.vReading{padding:18px;border-radius:18px;margin-top:6px}
+.vReading small{font-size:15px;font-weight:600;gap:7px}
+.vReading b{display:block;font-size:clamp(23px,6.2vw,32px);letter-spacing:-.05em;margin:10px 0 3px;color:var(--ink)}
+.vReading span{font-size:14px;color:var(--ink)}
+.vDetail>.link{padding:0;margin-top:-8px;gap:4px}
+.vDetail .careSpan,.vDetail .vMoment{margin-bottom:14px}
+.vMoment{font-size:14px;display:grid;gap:4px}
+.vReport .workRow{border:0;padding:0}
+.vDetail .careAxis{margin:-6px 0 12px}
+.vDetail .careCurve .second{stroke-dasharray:5 4;opacity:.68}
+@media(max-width:360px){.vMetric{gap:8px}.vMetric i{width:36px;height:36px;border-radius:12px}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .vDetail .careCurve>polyline{stroke-dasharray:1;animation:vTrace .75s ease-out both}
+ @keyframes vTrace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+}
+.cycleKey{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--sub);margin:8px 0 12px}
+.cycleKey span{display:flex;align-items:center;gap:5px}
+.cycleKey span::before{content:"";width:12px;height:12px;border-radius:4px;background:#ffd4e5;box-sizing:border-box}
+.cycleKey span:nth-child(2)::before{background:var(--sub);height:2px}
+.cycleKey span:nth-child(3)::before{border:2px dashed #cd6397;background:none}
+.workspace[data-id="0"] .workPanel>.moodStrip{margin:20px 0 8px}
+.workspace[data-id="0"] .workPanel>.moodStrip button{background:transparent;padding:6px 2px}
+.workspace[data-id="0"] .workPanel>.careSpan{margin-top:12px}
+.workspace[data-id="0"] .workPanel .link{color:var(--tone)}
+.dark .workspace[data-id="0"] .workPanel .link{color:var(--tint)}
+.workspace[data-id="0"] .workPanel .soft.wide{margin-top:10px}

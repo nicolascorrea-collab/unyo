@@ -33,3 +33,12 @@ No Início, Family e Business, segurar o corpo por 480 ms abre a grade. Dentro d
 Com o diretório public servido em localhost na porta 3010 e Playwright disponível, executar python gestures_test.py, python design_test.py, python motion_test.py, python micro_test.py e python period_test.py. Para outra porta, definir UNYO_TEST_URL com o caminho /app/?exemplos=1.
 
 No iPhone, testar também a busca com teclado aberto, rolagem nas duas pontas e mudança de semana com toques seguidos. Confirmar que o cabeçalho e o rodapé permanecem no lugar e que o último dia escolhido corresponde aos dados exibidos.
+
+## Clareza antes da quantidade
+
+- Cada tela começa pela decisão mais útil naquele momento. Quando ainda não há dados, o primeiro toque inicia um registro. Evitar filtros, gráficos e históricos vazios.
+- Quando há dados, mostrar o último valor com data e unidade. Um toque abre os detalhes. O sinal de mais adiciona um registro sem exigir que a pessoa entre no histórico.
+- Mostrar controles de período quando houver resultados a comparar. Identificar claramente quando o último valor disponível estiver fora do filtro selecionado.
+- Manter uma ação principal por etapa. Deixar configurações e campos opcionais próximos do que modificam, recolhidos quando não forem necessários.
+- A navegação de áreas fica acima das abas internas e abaixo do cabeçalho e rodapé fixos. Em altura reduzida o menu deve rolar internamente. Verificar se cada opção pode ser tocada, inclusive com o menu aberto sobre a aba ativa.
+- A troca de contexto preserva as barras. Movimentos curtos acompanham a seleção, respeitando a preferência de redução de movimento.

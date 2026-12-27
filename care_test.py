@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 url=os.getenv('UNYO_TEST_URL','http://localhost:3010/app/?exemplos=1')
 with sync_playwright() as p:
  b=p.chromium.launch(**({'executable_path':os.environ['CHROMIUM']} if os.getenv('CHROMIUM') else {}),args=['--no-sandbox'])
- t=b.new_page(viewport={'width':375,'height':760},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
+ t=b.new_page(timezone_id='America/Sao_Paulo',viewport={'width':375,'height':760},has_touch=True,is_mobile=True,reduced_motion='reduce',service_workers='block')
  t.set_default_timeout(4000)
  t.clock.set_fixed_time('2026-12-28T12:30:00-03:00')
  errors=[];t.on('pageerror',lambda e:errors.append(str(e)))
@@ -150,11 +150,47 @@ with sync_playwright() as p:
   t.set_viewport_size({'width':w,'height':760})
   for dark in(False,True):
    ev("d=>{state.dark=d;state.profile.health.cycle=true}",dark)
-   for tab in range(5):
+   for tab in range(8):
     ev("n=>Desk.open(0,'pushState',day(),n)",tab);assert ev("document.documentElement.scrollWidth<=innerWidth"),(w,dark,tab)
    for act,v in(('careMore',0),('measureMenu',0),('med',''),('moodSheet',ev('day()')),('cycleSheet',0),('emergency',0),('emergencyEdit',0),('doctor',0),('daySheet',ev('day()')),('meal',''),('foodSheet',0),('foodGoal',0),('symptom',0),('quickWorkout',0),('breathe',0),('logSleep',0),('sip',0),('dayClose',''),('dayNext',0),('setupHealth',0)):
     ev("dlg.open&&dlg.close()");run(act,v);assert ev("dlg.open&&dlg.scrollWidth<=dlg.clientWidth+1"),(w,dark,act)
    ev("dlg.close()")
+ # A barra fixa e as abas não podem cobrir o seletor. A medição pode ser corrigida sem duplicar.
+ ev("state.setup={health:true,finance:true,study:true,focus:true,business:true,leisure:true}")
+ for w,h in [(320,568),(390,844)]:
+  t.set_viewport_size({'width':w,'height':h})
+  for i in range(7):
+   ev("i=>{Desk.open(i,'replaceState');if(dlg.open)dlg.close();scrollTo(0,0)}",i)
+   if not t.locator('.swapBtn').count():continue
+   t.wait_for_timeout(200)
+   t.locator('.swapBtn').tap()
+   t.wait_for_timeout(120)
+   for n in range(7):
+    item=t.locator('.swapItem').nth(n)
+    ev("n=>{const b=document.querySelectorAll('.swapItem')[n];b.parentElement.scrollTop=b.offsetTop-60}",n)
+    t.wait_for_timeout(30)
+    assert item.evaluate("b=>{let r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}"),(w,i,n,errors)
+   ev("document.querySelector('.swapBtn').click()")
+ print("menu ok",flush=True)
+ ev("state=fresh('Alex');state.profile={health:{}};state.setup={health:true};Desk.open(0,'replaceState',day(),6);state.dark=true;render(false)")
+ test("!document.querySelector('.vDetail')&&document.querySelectorAll('.vMeasure').length===5")
+ t.locator('.vMeasure.temp button').tap()
+ send(v='36,7')
+ test("state.measures[0].v===36.7&&!document.querySelector('.careCurve')")
+ t.locator('[data-act=measureReview]').tap()
+ send(v='36,6')
+ test("state.measures[0].v===36.6&&state.measures.length===1")
+ run('measure','temp');send(v='36,9')
+ test("!!document.querySelector('.careCurve')")
+ run('measureBack');test("!!document.querySelector('.vMeasures')")
+ ev("Desk.select(5);Desk.run('cycleOn',1);Desk.run('periodLog')")
+ send(start='2026-12-12',end='2026-12-16')
+ test("Care.cycle().starts.length===1&&Care.cycle().days.length===5&&Care.cycle().next==='2027-01-09'")
+ ev("scrollTo(0,document.querySelector('.workGrid').getBoundingClientRect().top+scrollY-150)")
+ test("document.querySelectorAll('.cycleBoard .bleed').length===5")
+ ev("Desk.select(7);Desk.run('labManual')")
+ send(analyte='Ferro',unit='ug/dL',date1='2026-12-20',date2='2026-12-23',value1='37',value2='56',low1='50',low2='50',high1='155',high2='155')
+ test("dlg.innerText.includes('Subiu')")
  assert not errors,errors
  print('OK · conversa, alimentação, remédios, humor, sono, medidas, sintomas, ciclo, descobertas, consultas, vacinas, treinos e saldo do fim do mês')
  b.close()

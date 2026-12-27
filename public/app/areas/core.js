@@ -191,9 +191,18 @@ const Desk=(()=>{
   button.setAttribute('aria-expanded',String(show))
   for(const a of menu.getAnimations())a.cancel()
   menu.hidden=false
-  const source=button.getBoundingClientRect(),panel=menu.getBoundingClientRect()
+  const source=button.getBoundingClientRect()
+  if(show){
+   const bottom=document.querySelector('nav')?.getBoundingClientRect()
+   const edge=bottom&&bottom.top>source.bottom?Math.min(innerHeight,bottom.top):innerHeight
+   menu.style.maxHeight=Math.max(112,Math.min(470,edge-source.bottom-20))+'px'
+  }
+  const panel=menu.getBoundingClientRect()
   menu.style.transformOrigin=Math.max(18,Math.min(panel.width-18,source.left+source.width/2-panel.left))+'px top'
-  if(show)menu.querySelector('.on')?.scrollIntoView({block:'nearest'})
+  if(show){
+   const active=menu.querySelector('.on')
+   menu.scrollTop=active?active.offsetTop-(menu.clientHeight-active.offsetHeight)/2:0
+  }
   if(Motion.reduced()){menu.hidden=!show;return}
   const motion=menu.animate([{transform:'scale(.68,.18)',opacity:0},{transform:'scale(1)',opacity:1}],
    {direction:show?'normal':'reverse',duration:show?340:240,easing:'cubic-bezier(.2,.8,.2,1)'})
