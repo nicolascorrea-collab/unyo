@@ -5,7 +5,7 @@ const Desk=(()=>{
  const themes=['#036853','#204eb8','#a13a11','#6535be','#af225a','#875100','#5634b5']
  const modules=[],actions=new Map()
  const symbols=[
-  ['heart','book','chart','date','activity'],['chart','list','date','wallet','credit'],
+  ['heart','pill','chart','date','activity'],['chart','list','date','wallet','credit'],
   ['date','list','clock','folder'],['funnel','team','chart','wallet'],
   ['date','book','stack','circle','quiz'],['sun','pin','team','arrows'],
   ['home','date','list','chart']
@@ -159,7 +159,7 @@ const Desk=(()=>{
    nav(m,i)+(m.before?.(tab)||'')+'<div class="workGrid">'+
    sectionContent(m)+'<!--end-period-->'+
    // Depois do conteúdo da área: progresso, extrato (Nico) e arquivos.
-   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(i===3&&tab===0&&typeof Team!=='undefined'?Team.panel():'')+(i!==4&&tab===0&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
+   (tab===0&&m.tool.tab!==tab&&typeof Goals!=='undefined'?Goals.panel(i):'')+(i===1&&tab===0&&m.tool.tab!==tab&&typeof Statement!=='undefined'?Statement.panel():'')+(i===3&&tab===0&&typeof Team!=='undefined'?Team.panel():'')+(i!==4&&tab===(i===0?3:0)&&m.tool.tab!==tab&&typeof Files!=='undefined'?Files.panel(i):'')+'</div></div>'
  }
  // Seletor de assistente com o visual da Unyo (no lugar do menu do sistema).
  function toggleMenu(show){

@@ -360,7 +360,7 @@ nav{gap:0}nav button{min-width:0!important;flex:1 1 0;padding:7px 0}
 .grpcrew{overflow-x:auto;scrollbar-width:none;margin-left:-4px;margin-right:-4px;padding:2px 4px}.grpcrew::-webkit-scrollbar{display:none}.grpcrew button{flex:none}
 .grphero .date{text-transform:none}
 .gwload div span{display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden}
-.grp{overflow-x:hidden}
+.grp{overflow:visible}
 .grphero .date{justify-content:flex-start}
 
 /* Widgets do Family e do Business no padrão dos cartões do Início: cor e rosto do assistente */

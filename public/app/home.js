@@ -63,7 +63,7 @@ const Home=(()=>{
   }
   if(k==='sleep'){
    if(e.sleep==null)return tile(k,'#7655e0','Sono','clock','—','Como você dormiu?',btn(sleepAct,date,'Registrar','tbtn'))
-   return tile(k,'#7655e0','Sono','clock',Tracker.dur(e.sleep).replace(' min','').replace(' h ','h'),e.bed?e.bed+' → '+e.wake:'Última noite',bar(e.sleep*100/8),sleepAct,date)
+   return tile(k,'#7655e0','Sono','clock',Tracker.dur(e.sleep).replace(' min','').replace(' h ','h'),e.bed?e.bed+' → '+e.wake:'Última noite',bar(e.sleep*100/Care.sleepGoal()),sleepAct,date)
   }
   if(k==='spend'){
    const m=date.slice(0,7),spent=Math.max(0,-spendingItems(m,date).filter(x=>x.amount<0).reduce((s,x)=>s+x.amount,0))

@@ -96,7 +96,7 @@
   const carry=f.late.length?panel('Vencidas de meses anteriores',reminder({bills:f.late})):''
   const prefs=state.profile?.finance||{}
   const start=!state.money.length?panel('Comece aqui',buttons(link('balanceAdjust',0,'Ajustar saldo'),link('stmt-pick',0,'Importar extrato','soft'),fixed)):''
-  if(tab===0)return start+panel('Seu mês',banner(date===day()?'Saldo hoje':'Saldo em '+short(date),money(balance(date)),'Após as previsões do mês · '+money(f.free))+
+  if(tab===0)return start+panel('Seu mês',banner(date===day()?'Saldo hoje':'Saldo em '+short(date),money(balance(date)),f.free===balance(date)?'Nada mais previsto para este mês':'No fim do mês deve ficar '+money(f.free),f.free===balance(date)?'':link('monthEnd',0,'Entenda a conta','bannerLink'))+
    stats(['Entradas',money(f.income)],['Gastos por compra',money(f.out)])+line([prefs.payday?'Pagamento dia '+prefs.payday:'',prefs.income?'Renda '+money(prefs.income*100):'',prefs.save?'Reserva desejada '+money(prefs.save*100):''].filter(Boolean).join(' · '))+(state.money.length?buttons(add,link('section',1,'Ver extrato','soft'))+'<details><summary>Contas e ajustes</summary>'+buttons(fixed,split,link('balanceAdjust',0,'Ajustar saldo','soft'))+'</details>':buttons(add))+alerts(f).map(line).join(''),link('hideMoney',0,eyeMarkup(),'soft'))+carry+
    '<div class="overviewPie">'+panel('Gastos por categoria',pie(f),link('section',3,'Limites','soft'))+'</div>'+
    panel('A pagar · '+money(f.pending),reminder(f),link('section',2,'Contas','soft'))+
@@ -129,6 +129,15 @@
   if(amountOf(d.amount)<+d.months)return note('Confira a meta.')
   chat(1);send('Quero juntar '+Desk.decimal(amountOf(d.amount))+' em '+d.months+' meses')
  }))
+ // De onde vem o saldo do fim do mês, linha por linha.
+ on('monthEnd',()=>{
+  const f=finances(),now=balance(date),end=month()+'-31',ahead=state.money.filter(x=>x.date>date&&x.date<=end)
+  const plus=ahead.filter(x=>x.amount>0).reduce((s,x)=>s+x.amount,0),minus=-ahead.filter(x=>x.amount<0).reduce((s,x)=>s+x.amount,0)
+  const income=f.bills.reduce((s,b)=>s+(b.income?b.amount:0),0),bills=f.pending+f.late.reduce((s,b)=>s+b.amount,0)
+  const part=(k,v,sign)=>v?'<div class="careLine"><span>'+k+'</span><b>'+(sign||'')+money(v)+'</b></div>':''
+  modal('Saldo no fim do mês',part(date===day()?'Você tem hoje':'Saldo em '+short(date),now)+part('Entradas já lançadas para os próximos dias',plus,'+ ')+part('Gastos já lançados para os próximos dias',minus,'− ')+part('Receitas fixas a receber',income,'+ ')+part('Contas a pagar',bills,'− ')+
+   '<div class="careLine total"><span>Deve ficar</span><b>'+money(f.free)+'</b></div><p class="fine">'+(ahead.length?'O banco costuma marcar compras de fim de semana e feriado para o próximo dia útil. Elas já aconteceram, só entram na conta nessa data.':'Conta só o que já está lançado no app.')+'</p>')
+ })
  function shares(total,n){
   return Array.from({length:n},(_,j)=>Math.floor(total/n)+(j<total%n?1:0))
  }

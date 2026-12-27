@@ -9,7 +9,9 @@ const Tracker=(()=>{
  function hours(bed,wake){let d=wake-bed;if(d<=0)d+=1440;return Math.round(d/60*100)/100}
  const dur=h=>{const m=Math.round(h*60);return Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0')+' min':'')}
  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
- function water(ml){const d=entryOf();delete d.sample;d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push([Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
+ // Outras bebidas sem álcool também hidratam: entram na conta e guardam o nome.
+ const DRINKS=['Água','Café ou chá','Suco','Leite']
+ function water(ml,drink=0){const d=entryOf();delete d.sample;d.water=Math.max(0,(d.water||0)+ml);(d.sips??=[]).push(drink?[Date.now(),ml,drink]:[Date.now(),ml]);if(d.sips.length>40)d.sips.shift();return d.water}
  // Janela da água: escolhe a quantidade, confirma, e dá para desfazer o que foi registrado hoje.
  function waterSheet(pre){
   const d=state.diary?.[day()]||{},goal=state.profile?.health?.goal||2000,cup=cup_(),w=d.water||0
@@ -19,10 +21,10 @@ const Tracker=(()=>{
   modal('Água de hoje','<div class="waterSummary"><div class="wsum"><b>'+Setup.liters(w)+'</b>'+(goal?'<span> de '+Setup.liters(goal)+'</span>':'')+'</div>'+
    (goal?'<div class="waterbar"><i style="width:'+Math.min(100,Math.round(w*100/goal))+'%"></i></div>':'')+
    '<small class="waterPreview" aria-live="polite"></small></div><p class="wq">Quanto você bebeu agora?</p><div class="flowchips wchips">'+amounts.map(v=>'<button type="button" class="chip'+(v===sel?' on':'')+'" data-ml="'+v+'">'+v+' ml'+(v===cup?' · copo':'')+'</button>').join('')+'</div>'+
-   '<form data-entry="0">'+field('Quantidade em ml','ml',sel,'number','required min="10" max="3000" inputmode="numeric"')+'<button class="primary wide">Confirmar</button></form>'+
-   (log.length?'<p class="wq">Registrado hoje</p><div class="wlog">'+log.map(([ts,ml])=>'<div><span>'+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+ml+' ml</b>'+btn('sip-undo',ts,icon('x',16),'round mini','Apagar '+ml+' ml')+'</div>').join('')+'</div>':''),f=>{
+   '<form data-entry="0"><fieldset class="chipset drinks"><legend class="srOnly">Bebida</legend>'+DRINKS.map((n,i)=>'<label><input type="radio" name="drink" value="'+i+'" '+(i?'':'checked')+'><span>'+n+'</span></label>').join('')+'</fieldset>'+field('Quantidade em ml','ml',sel,'number','required min="10" max="3000" inputmode="numeric"')+'<button class="primary wide">Confirmar</button></form>'+
+   (log.length?'<p class="wq">Registrado hoje</p><div class="wlog">'+log.map(([ts,ml,drink])=>'<div><span>'+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(drink?' · '+DRINKS[drink]:'')+'</span><b>'+ml+' ml</b>'+btn('sip-undo',ts,icon('x',16),'round mini','Apagar '+ml+' ml')+'</div>').join('')+'</div>':''),f=>{
    const ml=Math.round(+f.ml);if(!(ml>0))return
-   const undo=checkpoint(['diary']);water(ml);if(save()){dlg.close();render(false);note('+'+ml+' ml de água',undo,'info','water')}
+   const undo=checkpoint(['diary']);water(ml,+f.drink||0);if(save()){dlg.close();render(false);note('+'+ml+' ml'+(+f.drink?' · '+DRINKS[+f.drink]:' de água'),undo,'info','water')}
   })
   const fieldMl=$('#inside [name=ml]'),confirm=$('#inside .entrySave button')
   function selectAmount(){
@@ -87,14 +89,18 @@ const Tracker=(()=>{
   }
   return out.length?out:null
  }
- function sleepForm(){
-  const x=state.diary?.[day()]||{}
-  modal('Como você dormiu?','<form data-entry="0"><div class="two">'+field('Dormi às','bed',x.bed||state.profile?.health?.sleep||'23:00','time','required')+field('Acordei às','wake',x.wake||state.profile?.health?.wake||'07:00','time','required')+'</div><p class="fine" id="sleepcalc"></p>'+submit('Registrar sono')+'</form>',d=>{
+ function sleepForm(on=day()){
+  const x=state.diary?.[on]||{},nights=[0,1,2].map(n=>shift(day(),-n))
+  if(!nights.includes(on))nights.push(on)
+  const quality=['Mal','Mais ou menos','Bem']
+  modal('Como você dormiu?','<form data-entry="0"><fieldset class="chipset"><legend>Acordei</legend>'+nights.map((n,i)=>'<label><input type="radio" name="on" value="'+n+'" '+(n===on?'checked':'')+'><span>'+(n===day()?'Hoje':n===shift(day(),-1)?'Ontem':fmt(n,{day:'numeric',month:'short'}))+'</span></label>').join('')+'</fieldset><div class="two">'+field('Dormi às','bed',x.bed||state.profile?.health?.sleep||'23:00','time','required')+field('Acordei às','wake',x.wake||state.profile?.health?.wake||'07:00','time','required')+'</div><p class="fine" id="sleepcalc"></p><fieldset class="chipset"><legend>E o descanso? <small>opcional</small></legend>'+quality.map((q,i)=>'<label><input type="radio" name="rest" value="'+i+'" '+(x.rest===i?'checked':'')+'><span>'+q+'</span></label>').join('')+'</fieldset>'+submit('Registrar sono')+'</form>',d=>{
    const b=clock(d.bed),w=clock(d.wake),h=hours(b,w)
-   const undo=checkpoint(['diary']);sleep(h,b,w);if(save()){dlg.close();render(false);note(dur(h)+' de sono',undo)}
+   const undo=checkpoint(['diary']);const e=sleep(h,b,w,d.on||on);if(d.rest!==undefined)e.rest=+d.rest;if(save()){dlg.close();render(false);note(dur(h)+' de sono',undo)}
   })
-  const f=$('#inside form'),calc=()=>{const b=clock(f.bed.value),w=clock(f.wake.value);$('#sleepcalc').textContent=b!=null&&w!=null?dur(hours(b,w))+(b>w?' · de ontem para hoje':' de sono'):''}
+  const f=$('#inside form'),calc=()=>{const b=clock(f.bed.value),w=clock(f.wake.value);$('#sleepcalc').textContent=b!=null&&w!=null?dur(hours(b,w))+' de sono. '+Care.sleepText(hours(b,w)):''}
   f.addEventListener('input',calc);calc()
+  // Trocar o dia mostra o que já estava registrado nele.
+  f.addEventListener('change',e=>{if(e.target.name!=='on')return;const y=state.diary?.[e.target.value]||{};if(y.bed){f.bed.value=y.bed;f.wake.value=y.wake;for(const i of [f.bed,f.wake])i.dispatchEvent(new Event('input',{bubbles:true}))}calc()})
  }
  function cupForm(){
   const c=cup()

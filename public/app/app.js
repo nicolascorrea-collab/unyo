@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),main=$('main')
-const paths={file:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4.2-4.2',cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
+const paths={pill:'M10.5 20.5L20.5 10.5a5 5 0 0 0-7-7L3.5 13.5a5 5 0 0 0 7 7ZM8.5 8.5l7 7',scale:'M4 4H20V20H4ZM8 9Q12 5 16 9L13.5 11H10.5Z',food:'M7 3V21M4 3V8Q4 11 7 11Q10 11 10 8V3M17 21V3Q13 6 13 12H17',pulse:'M3 12H7L10 5L14 19L17 12H21',note:'M5 3H19V21H5ZM9 8H15M9 12H15M9 16H12',wind:'M3 9H14Q18 9 18 6Q18 4 16 4M3 13H19Q22 13 22 16Q22 18 20 18M3 17H12Q15 17 15 19',drop:'M12 3Q6 11 6 15A6 6 0 0 0 18 15Q18 11 12 3Z',card:'M4 5H20V19H4ZM12 8V16M8 12H16',shield:'M12 3L20 6V12Q20 18 12 21Q4 18 4 12V6ZM8.5 12l2.5 2.5 4.5-5',
+file:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4.2-4.2',cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
 chart:'M4 19V9M12 19V4M20 19v-6',list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',
 activity:'M2 12h5l3-9 4 18 3-9h5',credit:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
 folder:'M2 7q0-2 2-2h5l3 3h8q2 0 2 2v8q0 2-2 2H4q-2 0-2-2Z',funnel:'M3 5h18l-7 9v5l-4 2v-7Z',
@@ -533,7 +534,7 @@ function edit(kind,id,message,fromDay){
  // Comentários só seus, embaixo da tarefa ou do hábito.
  if(obj&&(h||kind==='tasks')&&typeof Comments!=='undefined')Comments.attach(kind,id)
 }
-const prompts=[['Planejar consulta','Hábito: caminhar 15 minutos','Quero me movimentar','Melhorar meu sono'],['Meu saldo','Quero juntar R$ 1.200 em 4 meses','Gastei 24,90 no almoço','Recebi 150 de um cliente','Economizar','Revisar gastos'],['Tarefas de hoje','Tarefa: ligar para Ana amanhã às 14h','Preciso de foco','Organizar o dia'],['Testar uma ideia','Quero vender mais'],['Tenho prova','Praticar inglês'],['Quero viajar','Quero relaxar'],['Tarefas de hoje','Quero juntar R$ 1.200 em 4 meses','Meu saldo','Tarefa: ligar para Ana amanhã às 14h','Hábito: ler 10 minutos','Gastei 24,90 no almoço','Planejar meu dia','Economizar','Quero viajar','Estudar']]
+const prompts=[['Hoje eu comi ','Me lembre de tomar vitamina D às 8h','Monte um cardápio simples para hoje','Planejar consulta'],['Meu saldo','Quero juntar R$ 1.200 em 4 meses','Gastei 24,90 no almoço','Recebi 150 de um cliente','Economizar','Revisar gastos'],['Tarefas de hoje','Tarefa: ligar para Ana amanhã às 14h','Preciso de foco','Organizar o dia'],['Testar uma ideia','Quero vender mais'],['Tenho prova','Praticar inglês'],['Quero viajar','Quero relaxar'],['Tarefas de hoje','Quero juntar R$ 1.200 em 4 meses','Meu saldo','Tarefa: ligar para Ana amanhã às 14h','Hábito: ler 10 minutos','Gastei 24,90 no almoço','Planejar meu dia','Economizar','Quero viajar','Estudar']]
 const ideas=['Caminhar por 15 minutos','Revisar os gastos desta semana','Focar por 25 minutos na prioridade do dia','Entrevistar um possível cliente','Revisar a última aula','Ouvir um álbum novo']
 // Money only moves through the ledger. A savings plan creates dated tasks.
 function savingsRequest(text){
@@ -664,7 +665,7 @@ function showMode(d){
  const before=summaryDay
  summaryDay=d
  dlg.classList.toggle('summary',!!d)
- $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?'Não envie dados sensíveis':'Simulação local · Use exemplos fictícios')
+ $('.sim').textContent=d?(state.seed?'Neste dispositivo · Inclui dados de exemplo':(user?'Dados da conta':'Dados neste dispositivo')):(user?(talk===0?'Saúde só vai para a IA se você permitir':'Não envie dados sensíveis'):'Simulação local · Use exemplos fictícios')
  const oldMode=dlg.querySelector('.modes [aria-pressed=true]')
  for(const b of dlg.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String((b.dataset.v==='day')===!!d))
  Continuity.glide(oldMode,dlg.querySelector('.modes [aria-pressed=true]'))
@@ -776,13 +777,13 @@ function scrollReplies(area){
 }
 function messages(){
  const log=LOG()[talk]||[],area=$('.history')
- area.innerHTML='<div class="bubble hello">'+greetings[talk]+' '+['Experimente “dormi 7h15”.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan"><strong>Plano da equipe</strong>'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
+ area.innerHTML='<div class="bubble hello">'+greetings[talk]+' '+['Me conta o que comeu, como dormiu ou o remédio que precisa lembrar.','Tente “gastei 50 no mercado”.','Peça “me lembre de ligar sexta às 14h”.','Podemos estimar seu ponto de equilíbrio.','Vamos planejar as revisões da sua próxima prova?','Posso dividir uma conta entre amigos.','Posso mostrar seu resumo de hoje.'][talk]+'</div>'+log.map((m,j)=>{const {agent,text,plan}=m;return agent===-1?'<div class="mine bubble">'+esc(text)+'</div>':'<div class="bubble ag'+agent+'"><b>'+face(agent,27)+names[agent]+'</b>'+esc(text)+Records.controls(m,j)+'</div>'+(plan?'<div class="aiplan"><strong>Plano da equipe</strong>'+plan.map((p,k)=>'<div style="--step:'+k+'">'+face(p.agent,22)+'<span>'+esc(p.name)+'</span><small>'+(p.kind==='habit'?'Todo dia':(p.when?'Amanhã':'Hoje')+(p.time?' · '+p.time:''))+'</small></div>').join('')+'</div>':'')}).join('')
  const last=log.at(-1)
  // Exemplos ficam na conversa inicial. Tocá-los apenas preenche o campo.
  if(!log.length&&!window.chatScope){
   area.insertAdjacentHTML('beforeend','<div class="promptList"><small>Toque para editar uma sugestão</small>'+prompts[talk].slice(0,3).map((s,j)=>btn('ask',j,esc(s)+icon('edit',15))).join('')+'</div>')
  }
- $('#suggest').innerHTML=last?.flow?Flow.chips(last.flow):last?.login?btn('access','login',icon('team')+'Entrar para conversar com a IA','primary wide'):last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft?'':last?.plan?btn('flow-start',0,icon('team',17)+'Montar o plano com a equipe','primary wide'):last?.suggestTask?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
+ $('#suggest').innerHTML=last?.flow?Flow.chips(last.flow):last?.login?btn('access','login',icon('team')+'Entrar para conversar com a IA','primary wide'):last?.tool!==undefined?btn('tool',last.tool,icon('up')+'Abrir '+Desk.modules[last.tool].tool.label,'primary wide'):last?.search!==undefined?btn('papers',esc(last.search),icon('book')+'Pesquisar artigos','primary wide'):last?.workspace!==undefined?btn('area',last.workspace,icon('up')+'Abrir '+Desk.titles[last.workspace],'primary wide'):last?.visit?btn('visit',0,icon('date')+'Planejar consulta','primary wide'):last?.goal?btn('reviewGoal',0,icon('date',18)+'Revisar plano de economia','primary wide'):last?.draft||last?.cact||last?.consent?'':last?.plan?btn('flow-start',0,icon('team',17)+'Montar o plano com a equipe','primary wide'):last?.suggestTask?btn('accept',0,icon('plus',17)+(talk===6?'Adicionar plano':'Adicionar tarefa')+' · '+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})),'primary wide'):''
  scrollReplies(area)
 }
 function send(s){
@@ -807,14 +808,14 @@ function send(s){
  // Pedidos para a família ou a empresa ("coloca leite na lista da família") vão para a IA mesmo curtos.
  const toGroup=typeof Shared!=='undefined'&&Shared.groupLines().length&&/fam[ií]lia|family|casa|lista de compra|empresa|equipe|business|pra (a |o )?[A-ZÁÉÍÓÚ]/i.test(text)
  if(user&&typeof askAI==='function'&&(toGroup||text.split(/\s+/).length>=10)&&!/^planejar consulta/i.test(text))return aiReply(text,log,Voice.spoken)
- const known=(!user||/^planejar consulta|dor forte|dor intensa|falta de ar|mão fria|não consigo mexer/i.test(text)?careRequest(text):null)||Tracker.read(text)||savingsRequest(text)||interpret(text)||
+ const known=(!user||/^planejar consulta|dor forte|dor intensa|falta de ar|mão fria|não consigo mexer/i.test(text)?careRequest(text):null)||CareAI.read(text)||Tracker.read(text)||savingsRequest(text)||interpret(text)||
   ((!user||/^(?:minh[ao]s? |meu[s]? |quanto |ver |abrir |pesquis|buscar artigos|procurar artigos|como esta (?:a minha |meu ))/i.test(Desk.plain(text))||text.split(' ').length<3)&&Desk.interpretArea(text,talk))||
   (!user&&/viaj|viag|ferias|férias|prova|estud|ingl[eê]s|aprender|econom|gasto|dinheiro|poupar|finan|ideia|neg[oó]cio|vend|empresa|sono|dormir|relax|exerc|sa[uú]de|moviment|trein/i.test(text)
    ?plan(text,talk).map(([agent,text])=>({agent,text,suggestTask:true,ts:Date.now()})):null)
  // Pedido que as regras do app não reconhecem: com conta, a IA responde; sem conta, a mensagem de sempre.
  if(!known&&user&&typeof askAI==='function')return aiReply(text,log,Voice.spoken)
  const replies=known||(user?Desk.response(talk,'Ainda não reconheci esse pedido. Escolha uma das ferramentas ou use um exemplo da conversa.'):[{agent:talk,login:true,ts:Date.now(),text:'Para eu responder qualquer pergunta, como “o que fazer amanhã”, entre na sua conta. Sem conta, eu só entendo os atalhos desta conversa.'}])
- const privateEntry=replies.some(m=>m.draft||m.visit||m.goal||m.workspace!=null||m.tool!=null)
+ const privateEntry=replies.some(m=>m.draft||m.cact||m.visit||m.goal||m.workspace!=null||m.tool!=null)
  if(privateEntry)for(const m of replies)m.private=true
  log.push({agent:-1,text,ts:Date.now(),private:privateEntry},...replies)
  save();messages();$('.compose input').value=''
@@ -823,13 +824,14 @@ function send(s){
  $('#inside .stage').classList.add('hop');setTimeout(()=>$('#inside .stage')?.classList.remove('hop'),700)
 }
 async function aiReply(text,log,voice=false){
+ if(!CareAI.gate(text,log))return
  const agent=talk,history=log.filter((m,i)=>!m.private&&!m.draft&&!m.saved&&!m.local&&!log[i+1]?.draft&&!log[i+1]?.saved).slice(-6).map(m=>({mine:m.agent===-1,text:m.text}))
  const question={agent:-1,text,ts:Date.now()};log.push(question);save();messages();$('.compose input').value=''
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,40)+names[agent]+'</b><span>Pensando…</span></div>');area.scrollTop=area.scrollHeight
  let replies
  try{
-  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],aiContext(agent)),now=Date.now()
-  replies=r.replies.map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
+  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],[...CareAI.context(agent),...aiContext(agent)]),now=Date.now()
+  replies=r.replies.filter(m=>m.agent!==3||agent===3||typeof Plans==='undefined'||Plans.has('zuri')).map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
   // Registros que a IA entendeu (gasto, água, sono, movimento) chegam como rascunho com Confirmar, Editar e Descartar.
   for(const [k,x] of (r.records||[]).entries()){
@@ -840,9 +842,11 @@ async function aiReply(text,log,voice=false){
     :{kind:'move',name:x.name||'Movimento',value:Math.round(x.value),date}
    replies.push({agent:x.kind==='money'?1:0,local:true,draft:d,text:Records.display(d),ts:now+replies.length+k})
   }
+  // Saúde: refeições, remédios, medidas, consultas e metas viram cartões para confirmar.
+  replies.push(...CareAI.bubbles((r.care||[]),now+replies.length+5))
   // Ações no Family/Business que a IA entendeu: chegam prontas para confirmar.
   for(const [k,x] of (r.group||[]).entries()){const t=typeof Shared!=='undefined'&&Shared.describe(x);if(t)replies.push({agent:Shared.agentFor(x),local:true,gact:x,text:t,ts:now+replies.length+k+10})}
-  if(r.plan?.length)replies.at(-1).plan=r.plan
+  if(r.plan?.length)(replies.findLast(m=>!m.cact&&!m.draft&&!m.gact)||replies.at(-1)).plan=r.plan
   else replies.forEach(m=>{if(!m.draft)m.local=true})
   // Aviso quando restam poucas conversas com a IA hoje.
   if(r.left!=null&&r.left<=5)replies[0].text+=r.left?' (Restam '+r.left+' conversa'+(r.left>1?'s':'')+' com a IA hoje.)':' (Essa foi a última conversa com a IA por hoje.)'
@@ -1097,10 +1101,11 @@ function memory(){
   '<form>'+field('Nova lembrança','note','','text','maxlength="120" placeholder="Ex.: Trabalho das 9h às 18h"')+
   '<label class="toggle"><input name="share" type="checkbox" '+(m.share?'checked':'')+'> Usar nas conversas com a IA</label>'+
   '<label class="toggle"><input name="context" type="checkbox" '+(m.context?'checked':'')+'> Compartilhar tarefas, metas e preferências dos assistentes com a IA</label>'+
-  '<label class="toggle"><input name="health" type="checkbox" '+(m.health?'checked':'')+'> Incluir água, sono, humor e movimento no resumo</label><p class="fine">Ao conversar, o Gemini recebe primeiro nome, data, hora, mensagem e histórico recente. Com o resumo, também recebe suas preferências, incluindo renda e orçamento se preenchidos. Os indicadores de saúde exigem a opção adicional. O Google pode usar essas informações no plano gratuito. Evite documentos e senhas.</p>'+submit()+'</form>',d=>{
+  '<label class="toggle"><input name="health" type="checkbox" '+(m.health?'checked':'')+'> Incluir água, sono, humor e movimento no resumo</label>'+
+  '<label class="toggle"><input name="healthChat" type="checkbox" '+(m.healthChat?'checked':'')+'> Conversar sobre saúde com a IA, com refeições, remédios e medidas de hoje</label><p class="fine">Ao conversar, o Gemini recebe primeiro nome, data, hora, mensagem e histórico recente. Com o resumo, também recebe suas preferências, incluindo renda e orçamento se preenchidos. Os indicadores de saúde exigem a opção adicional. O Google pode usar essas informações no plano gratuito. Evite documentos e senhas.</p>'+submit()+'</form>',d=>{
   const n=(d.note||'').trim().replace(/\s+/g,' ')
   if(n&&!m.notes.includes(n)){if(m.notes.length>=20)return note('A memória guarda até 20 lembranças.');m.notes.push(n)}
-  m.share=!!d.share;m.context=!!d.context;m.health=!!d.health;if(save())memory();if(n)document.querySelector('.memlist>div:last-child')?.classList.add('arrive');note(n?'Lembrança guardada':'Memória salva')
+  m.share=!!d.share;m.context=!!d.context;m.health=!!d.health;if(d.healthChat)m.healthChat||=day();else delete m.healthChat;if(save())memory();if(n)document.querySelector('.memlist>div:last-child')?.classList.add('arrive');note(n?'Lembrança guardada':'Memória salva')
  })
 }
 async function installApp(){

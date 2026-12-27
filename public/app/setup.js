@@ -16,11 +16,13 @@ const Setup=(()=>{
    return ['Oi, eu sou a Vivi',intro(0,'Vamos acertar o básico do seu cuidado. Comece com 2 L de água ou informe seu peso para estimar a meta. Você pode mudar tudo depois.')+'<form>'+
     num('Peso em kg (opcional)','weight',h.weight,'min="20" max="400" step="any"')+
     '<div class="two">'+time('Acordo às','wake',h.wake||'07:00')+time('Durmo às','sleep',h.sleep||'23:00')+'</div>'+
+    num('Meta de água em ml · vazio calcula sozinho','goal',h.goal&&h.goal!==waterGoal(h.weight)?h.goal:'','min="500" max="6000" step="50"')+
     check('water',h.water!==false,'Lembrar de beber água a cada 2 horas')+
     check('checkin',h.checkin!==false,'Perguntar como foi meu dia')+time('Horário da pergunta','checkinAt',h.checkinAt||'21:00')+
-    '<p class="fine">A meta usa a estimativa geral de 35 ml por kg. Se você tem orientação médica sobre líquidos, siga a dela. Os lembretes chegam com os lembretes ligados em Meu perfil.</p>'+submit('Salvar')+'</form>'+later(0),d=>{
+    '<p class="fine">A meta calculada é uma estimativa de 35 ml por kg e conta outras bebidas. Comida também hidrata, então não precisa forçar. Se você tem orientação médica sobre líquidos, siga a dela. Os lembretes chegam com os lembretes ligados em Meu perfil.</p>'+submit('Salvar')+'</form>'+later(0),d=>{
      const kg=+String(d.weight).replace(',','.')
-     P().health={...h,weight:kg||null,wake:d.wake||'07:00',sleep:d.sleep||'23:00',water:!!d.water,checkin:!!d.checkin,checkinAt:d.checkinAt||'21:00',goal:waterGoal(kg)}
+     P().health={...h,weight:kg||null,wake:d.wake||'07:00',sleep:d.sleep||'23:00',water:!!d.water,checkin:!!d.checkin,checkinAt:d.checkinAt||'21:00',goal:+d.goal||waterGoal(kg)}
+     if(kg&&kg!==h.weight)(state.measures??=[]).push({id:crypto.randomUUID(),kind:'weight',v:kg,date:day(),time:Care.clock()})
      done(0,'Sua meta de água: '+liters(P().health.goal)+' por dia')}]},
   1:()=>{const f=P().finance||{}
    return ['Oi, eu sou o Nico',intro(1,'Vamos organizar suas entradas, seus gastos e sua reserva. Pode pular o que não quiser contar.')+'<form>'+
