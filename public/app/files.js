@@ -44,6 +44,16 @@ const Files=(()=>{
   delete cache[i]
  }
  async function url(i,name){const d=await req('object/sign/'+BUCKET+'/'+folder(i)+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:600})});return SUPABASE_URL+'/storage/v1'+d.signedURL}
+ async function readHealthPdf(name,account){
+  if(!account||account!==user?.id||!cache[0]?.some(f=>f.name===name)||!/^[\w.-]+\.pdf$/i.test(name))throw Error('PDF inválido')
+  const auth=await token()
+  if(account!==user?.id)throw Error('Conta alterada')
+  const response=await fetch(SUPABASE_URL+'/storage/v1/object/authenticated/'+BUCKET+'/'+account+'/0/'+name,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+auth},cache:'no-store',signal:AbortSignal.timeout(30000)})
+  if(!response.ok||account!==user?.id)throw Error('Arquivo indisponível')
+  const bytes=await response.arrayBuffer()
+  if(bytes.byteLength>MAX)throw Error('Arquivo grande')
+  return readLabPdf(bytes)
+ }
  async function remove(i,name){await req('object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[folder(i)+name]})});delete cache[i]}
  // Apaga tudo da conta (usado ao excluir a conta).
  async function wipe(){if(!user)return;for(let i=0;i<7;i++){try{const all=await list(i,true);if(all.length)await req('object/'+BUCKET,{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:all.map(f=>folder(i)+f.name)})})}catch{}}}
@@ -92,8 +102,64 @@ const Files=(()=>{
    case 'file-del':{const [i,n]=v.split('|');Gestos.ask('Excluir arquivo?','O arquivo é apagado de vez. Não dá para desfazer.','Excluir',async()=>{try{await remove(+i,n);dlg.close();note('Arquivo excluído');if(+i===4)Desk.run('library');else list_(+i)}catch{note('Não foi possível excluir agora.')}});break}
   }
  })
- return {panel,wipe,list,upload,label,rowHTML,req,shrink,MAX}
+ return {readHealthPdf,panel,wipe,list,upload,label,rowHTML,req,shrink,MAX}
 })()
+
+// Leitura local de laudos com texto selecionável, sem serviços externos.
+function readLabText(lines){
+ const dates=new Set(),items=[]
+ let marker=''
+ const known=/^(ferro sérico|ferro serico|ferro|ferritina|glicose em jejum|glicemia de jejum|glicemia em jejum|glicose|hemoglobina glicada|hemoglobina|hematócrito|plaquetas|leucócitos|vitamina b12|vitamina d|colesterol total|colesterol hdl|colesterol ldl|hdl|ldl|triglicerídeos|creatinina|ureia|uréia|ácido úrico|tsh|t4 livre|potássio|sódio|cálcio|insulina|magnésio)(?=$|[\s:–-])/i
+ for(const raw of lines){
+  let line=raw.replace(/\s+/g,' ').trim()
+  const when=line.match(/(?:coleta(?:do|da)?|colheita)\D{0,24}(\d{2})[\/.-](\d{2})[\/.-](\d{4})/i)
+  if(when)dates.add(when[3]+'-'+when[2]+'-'+when[1])
+  const title=line.match(known)
+  if(title){
+   marker=title[1]
+   line=line.slice(marker.length).trim()
+   if(!line||line===':')continue
+  }else if(!/^resultado\s*[:–-]/i.test(line)){
+   if(!/^(método|material|amostra)\s*:/i.test(line))marker=''
+   continue
+  }
+  if(!marker)continue
+  const name=marker
+  marker=''
+  const m=line.match(/^(?:[:–-]\s*)?(?:resultado\s*[:–-]\s*)?(\d{1,7}(?:,\d{1,5})?)\s*(mg\/dL|g\/dL|mmol\/L|mEq\/L|ng\/mL|pg\/mL|ng\/dL|[µμu]g\/dL|[µμu]UI\/mL|mUI\/L|U\/L|%|\/mm³)(?=\s|$)(.*)$/i)
+  if(!m||/anterio|histórico/i.test(m[3]))continue
+  const ref=m[3].trim().match(/^(?:(?:valor(?:es)? de )?referência\s*:?\s*)?(\d+(?:,\d+)?)\s*(?:a|até|-|–)\s*(\d+(?:,\d+)?)(?:\s+[^\d\s]+)?$/i)
+  const num=v=>Number(v.replace(',','.'))
+  const range=ref&&num(ref[1])<num(ref[2])
+  items.push({name,unit:m[2],value:num(m[1]),low:range?num(ref[1]):null,high:range?num(ref[2]):null,sample:'',method:''})
+ }
+ if(dates.size!==1||!items.length)throw Error('Confira a coleta e os resultados')
+ return {date:[...dates][0],items}
+}
+async function readLabPdf(bytes){
+ const pdf=await import('./vendor/pdfjs/pdf.min.mjs')
+ pdf.GlobalWorkerOptions.workerSrc=new URL('vendor/pdfjs/pdf.worker.min.mjs',document.baseURI).href
+ const task=pdf.getDocument({data:bytes,isEvalSupported:false,useWorkerFetch:false})
+ task.onPassword=()=>task.destroy()
+ try{
+  const doc=await task.promise,lines=[]
+  if(doc.numPages>40)throw Error('Laudo longo')
+  for(let i=1;i<=doc.numPages;i++){
+   const page=await doc.getPage(i),content=await page.getTextContent()
+   let line='',y
+   for(const item of content.items){
+    if(!item.str)continue
+    if(y!=null&&Math.abs(item.transform[5]-y)>2){lines.push(line);line=''}
+    line+=' '+item.str
+    y=item.transform[5]
+    if(item.hasEOL){lines.push(line);line=''}
+   }
+   lines.push(line,'')
+   page.cleanup()
+  }
+  return readLabText(lines)
+ }finally{await task.destroy()}
+}
 
 // O resultado só vive no diálogo. Nunca gravar em state, chats ou notificações.
 function compareLabs(reports){
@@ -125,7 +191,7 @@ function compareLabs(reports){
   const val=x=>esc(format(x.value)+' '+x.unit)
   const range=x=>Number.isFinite(x.low)&&Number.isFinite(x.high)?format(x.low)+' a '+format(x.high):'não identificada'
   const heading=[past,current].map(r=>fmt(r.date,{dateStyle:'medium'})).join(' → ')
-  modal('Leitura da Vivi',line(heading)+line((manual?'Confira os dados digitados. ':'Confira os originais. A IA pode errar a leitura. ')+'Subir ou cair, por si só, não indica melhora ou piora.')+
+  modal('Leitura da Vivi',line(heading)+line((manual?'Confira os dados digitados. ':'Confira os originais. A leitura automática pode errar. ')+'Subir ou cair, por si só, não indica melhora ou piora.')+
    rows.map(({x,y,trend,note,changed})=>'<div class="labRow"><b>'+esc(x.name)+' · '+trend+'</b><strong>'+val(y)+' → '+val(x)+'</strong>'+
     line(note)+(changed?line('As faixas de referência mudaram.'):'')+
     '<small>Referência anterior · '+range(y)+'<br>Atual · '+range(x)+'</small>'+
@@ -157,15 +223,15 @@ function compareLabs(reports){
   modal('Comparar exames','<p id="labLoading">Buscando seus arquivos…</p>')
   const active=dlg.querySelector('#labLoading')
   let list
-  try{list=await Files.list(0,true)}catch{if(active.isConnected)active.textContent='Não consegui abrir os arquivos agora.';return}
+  try{list=(await Files.list(0,true)).filter(f=>/\.pdf$/i.test(f.name))}catch{if(active.isConnected)active.textContent='Não consegui abrir os arquivos agora.';return}
   if(!active.isConnected||!dlg.open||account!==user?.id)return
-  if(list.length<2)return modal('Comparar exames',line('Anexe dois laudos da mesma pessoa com datas de coleta diferentes.')+link('file-add',0,'Anexar exames','primary wide'))
+  if(list.length<2)return modal('Comparar exames',line('Anexe dois PDFs com texto e datas de coleta diferentes. Para fotos e arquivos escaneados, digite os resultados.')+buttons(link('file-add',0,'Anexar PDFs'),link('labManual','','Digitar','soft')))
   const choices=list.map(f=>Files.label(f.name)+' · '+fmt(f.at.slice(0,10),{dateStyle:'short'}))
   modal('Comparar exames','<form id="labForm">'+Desk.option('Primeiro laudo','first',choices,1)+Desk.option('Segundo laudo','second',choices,0)+
    line('As datas da lista são de envio. A Vivi usa as datas de coleta impressas nos laudos.')+
-   line('Os dois arquivos completos, incluindo dados pessoais, serão enviados ao Google Gemini para leitura. O resultado não entra no chat nem na memória da Unyo.')+
-   Desk.check('consent','Confirmo que os dois exames são meus e autorizo o envio para esta leitura.')+
-   '<p class="fine" role="status"></p>'+submit('Ler exames com a Vivi')+'</form>',async d=>{
+   line('A Vivi lê o texto dos PDFs neste aparelho. Nenhum laudo é enviado a uma IA externa. Confira o material, o método e as referências nos originais.')+
+   Desk.check('consent','Confirmo que os dois exames são meus e têm o mesmo tipo de amostra e método para os itens comparados.')+
+   '<p class="fine" role="status"></p>'+submit('Ler PDFs com a Vivi')+'</form>',async d=>{
     const form=dlg.querySelector('#labForm'),msg=form.querySelector('[role=status]')
     if(!d.consent||d.first===d.second){msg.textContent='Escolha dois arquivos diferentes e confirme a autorização.';return}
     if(form.dataset.pending||account!==user?.id)return
@@ -176,14 +242,19 @@ function compareLabs(reports){
     msg.textContent='Lendo os dois laudos…'
     try{
      const labFiles=[list[d.first].name,list[d.second].name]
-     const data=await call('/functions/v1/assistente',{body:{agent:0,labFiles,labConsent:true},timeout:95000})
+     const reports=[]
+     for(const file of labFiles){
+      if(!valid())return
+      reports.push(await Files.readHealthPdf(file,account))
+     }
      if(!valid())return
-     const pair=compareLabs(data.reports)
+     const pair=compareLabs(reports)
      if(!pair){msg.textContent='Confira se os laudos têm datas de coleta diferentes e legíveis.';return}
-     const preview=[pair.past,pair.current].map(r=>'<div class="labRow"><b>'+fmt(r.date,{dateStyle:'medium'})+'</b>'+r.items.map(x=>line(x.name+' · '+format(x.value)+' '+x.unit)).join('')+'</div>').join('')
+     const rangePreview=x=>x.low==null?'não identificada':format(x.low)+' a '+format(x.high)
+     const preview=[pair.past,pair.current].map(r=>'<div class="labRow"><b>'+fmt(r.date,{dateStyle:'medium'})+'</b>'+r.items.map(x=>line(x.name+' · '+format(x.value)+' '+x.unit+' · Referência '+rangePreview(x))).join('')+'</div>').join('')
      modal('Confira a leitura','<form>'+line('Confirme os valores e as datas nos originais. Se algo estiver errado, feche sem comparar.')+preview+submit('Dados conferidos · Comparar')+'</form>',()=>{if(account===user?.id)result(pair)},0)
     }catch(error){
-     if(valid())msg.textContent=error===429?'Limite diário atingido. Tente amanhã.':error===422?'Não foi possível confirmar os dados. Confira a identificação, as datas e a nitidez dos dois laudos.':'Leitura indisponível agora. Seus arquivos continuam guardados.'
+     if(valid())msg.textContent='Não consegui ler os dois PDFs. Confira se têm texto selecionável, data de coleta e resultados legíveis. Você pode digitá-los em Exames.'
     }finally{delete form.dataset.pending;fields.forEach(x=>x.disabled=false)}
    },0)
  })
