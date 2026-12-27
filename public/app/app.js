@@ -395,6 +395,10 @@ function modal(title,html,submit,agent,panelClass=''){
  if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
  prepareEntry(agent)
  if(form&&$('#inside').classList.contains('entrySheet'))FriendlyForms.enhance(form)
+ // Janela aberta dentro de uma área usa a cor dela, igual aos formulários.
+ const areaSheet=view===1&&Desk.index>=0&&main.querySelector('.workspace')
+ dlg.classList.toggle('areaSheet',!!areaSheet)
+ if(areaSheet)for(const k of ['--tone','--tint'])dlg.style.setProperty(k,getComputedStyle(areaSheet).getPropertyValue(k))
  Continuity.present(replacing)
  dlg.setAttribute('aria-labelledby','title')
  if(!dlg.open)dlg.showModal()

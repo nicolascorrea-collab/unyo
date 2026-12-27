@@ -57,3 +57,16 @@
 .careGoal{margin:2px 0 10px}.careGoal p,#inside .careGoal p{margin:8px 0 0;font-size:15px}.careGoal .careSlow{color:#a94114}.dark .careGoal .careSlow{color:#ffb28d}
 .briefBtn:not(.round){min-height:var(--btn-h)}
 .dayPicks:has(>.dayPick:nth-child(6)) .dayPick{padding-inline:13px;flex:1 1 28%}
+/* Cartões com o mesmo respiro em cima e embaixo, linhas sempre na cor do texto */
+.workPanel>.workBtns:last-child{margin-bottom:0}.workspace .careMain,.workspace .careNext{padding-block:20px}.careMain>.careBig:first-child{margin-top:0}.careNext>:last-child{margin-bottom:0}
+.workspace .workRow,dialog .workRow{color:var(--ink)}
+fieldset legend{padding-inline:0}
+.entrySheet .wchips{display:grid;grid-template-columns:1fr 1fr}
+/* A janela herda a cor da área de onde foi aberta */
+.areaSheet:not(.confirmSheet,.chat) #inside:not(.entrySheet) :is(.primary,.dayPick.main){background:var(--tone);color:#fff}
+.dark .areaSheet:not(.confirmSheet,.chat) #inside:not(.entrySheet) :is(.primary,.dayPick.main){background:var(--tint);color:#19191e}
+.areaSheet :is(.workMeter i,.dayBar i){background:var(--tone)}.dark .areaSheet :is(.workMeter i,.dayBar i){background:var(--tint)}
+.areaSheet .link:not(.workRow,.danger){color:var(--tone)}.dark .areaSheet .link:not(.workRow,.danger){color:var(--tint)}
+.dark .entrySheet .entrySave button.primary{background:var(--entryTint);color:#19191e}
+.workspace .inlineLink{color:var(--tone)}.dark .workspace .inlineLink{color:var(--tint)}
+.workPanel>.workTitle~.workRow:last-child{margin-bottom:-10px}

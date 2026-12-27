@@ -161,6 +161,7 @@ const Care=(()=>{
   if(e.sleep==null&&now<'15:00')return card('Bom começo','Como você dormiu?',buttons(link('logSleep',0,'Registrar sono')))
   if(e.mood==null&&(now>='17:00'||e.sleep!=null))return card('Um toque basta','Como você está?',facesRow(null))
   if(!e.water&&C.health().water!==false)return card('Hidratação','Já bebeu água hoje?',buttons(link('sip',0,icon('plus',16)+'Registrar')))
+  const close=DayClose.invite();if(close&&close.d===day())return card(close.label,'Vamos fechar o dia?',buttons(link('dayClose',close.d,'Começar')))
   return card('Por agora','Tudo em dia','<p class="careDone">'+icon('check',18)+'A Vivi avisa quando tiver algo novo.</p>')
  }
  const facesRow=chosen=>'<div class="moodStrip">'+C.moods.map((m,i)=>btn('mood',i,C.moodFace(i),chosen===i?'chosen':'',m)).join('')+'</div>'
@@ -169,6 +170,12 @@ const Care=(()=>{
   const n=Food.meals(day()).length,sum=Food.numbers()?Food.kcal(day()):null,goal=Food.target()
   return link('foodSheet',0,'<span class="careTop">'+icon('food',17)+'Alimentação</span><b>'+(sum?localNum(sum)+(goal?' <small>de cerca de '+localNum(goal)+' kcal</small>':' <small>kcal</small>'):n?n+(n===1?' refeição':' refeições'):'O que você comeu?')+'</b>'+(sum&&goal?'<i class="careBar"><u style="width:'+Math.min(100,sum*100/goal)+'%"></u></i>':''),'careTile full').replace('<button ','<button style="--c:#e07a2f" ')
  }
+ // Peso só aparece para quem definiu um objetivo.
+ function weightTile(){
+  const p=DayClose.progress(),last=C.measures('weight').at(-1);if(!p||!last)return ''
+  return link('careWeight',0,'<span class="careTop">'+icon('scale',17)+'Peso</span><b>'+esc(C.measureText(last))+' <small>'+esc(p.text)+'</small></b><i class="careBar"><u style="width:'+p.pct+'%"></u></i>','careTile full').replace('<button ','<button style="--c:#00845f" ')
+ }
+ on('careWeight',()=>{metric='weight';Desk.tab===2?Desk.refreshPeriod(0):Desk.select(2)})
  function tiles(){
   const e=C.entry(day())||{},h=C.health(),goal=h.goal||2000,move=C.movement(day())
   const tile=(act,v,ic,color,label,value,pct)=>link(act,v,'<span class="careTop">'+icon(ic,17)+label+'</span><b>'+value+'</b><i class="careBar"><u style="width:'+Math.max(0,Math.min(100,pct||0))+'%"></u></i>','careTile').replace('<button ','<button style="--c:'+color+'" ')
@@ -176,7 +183,7 @@ const Care=(()=>{
    tile('logSleep',0,'moon','#7655e0','Sono',e.sleep!=null?Tracker.dur(e.sleep):'Registrar',e.sleep*100/C.sleepGoal())+
    tile('sip',0,'water','#2184e8','Água',e.water?Setup.liters(e.water):'Registrar',(e.water||0)*100/goal)+
    tile('moodSheet',day(),'heart','#e2557f','Humor',e.mood!=null?C.moods[e.mood]:'Registrar',e.mood!=null?(e.mood+1)*20:0)+
-   tile('logMove',0,'activity','#00a680','Movimento',move!=null?move+' min':'Registrar',(move||0)*100/30)+foodTile()+'</div>'
+   tile('logMove',0,'activity','#00a680','Movimento',move!=null?move+' min':'Registrar',(move||0)*100/30)+foodTile()+weightTile()+'</div>'
  }
  const doseRow=(x,d=day())=>'<div class="careDose'+(x.status?' '+x.status:'')+'">'+btn('dose',x.m.id+'|'+x.time+'|'+(x.status==='taken'?'':'taken')+'|'+d,icon('check',17),'careCheck',(x.status==='taken'?'Desmarcar ':'Marcar como tomado: ')+x.m.name)+
   link('doseMenu',x.m.id+'|'+x.time+'|'+d,'<span>'+esc(x.m.name)+'<small>'+esc([x.time,x.m.dose,x.status==='skip'?'pulado':''].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>'
