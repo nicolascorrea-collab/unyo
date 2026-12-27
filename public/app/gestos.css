@@ -267,3 +267,15 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 .labReview input[type=checkbox]{width:22px;min-height:22px;flex:none;accent-color:var(--tone)}
 .labReview span{display:grid;gap:4px}
 .labReview small{font-weight:400}
+
+/* Peso no Hoje, em Métricas e na revisão da Vivi */
+.careTile.vWeight{--c:#00845f}
+.vWeightHint{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--sub);font-size:14px;line-height:1.35}
+.vWeightHint svg{flex:none;color:var(--tone)}
+.vBmi{display:grid;gap:5px;padding:16px;margin:16px 0;border-radius:20px;background:var(--tint,var(--pale));color:var(--tone,var(--ink))}
+.vBmi b{font-size:clamp(23px,6vw,30px);letter-spacing:-.04em;line-height:1.2}
+.vBmi strong{color:var(--ink);font-size:17px}
+.vBmi .workHint{margin:4px 0 0;color:var(--ink);font-size:14px;line-height:1.45}
+.vSteps{display:flex;align-items:center;gap:12px;margin:8px 0 14px;color:var(--tone,var(--sub))}
+.vSteps .workMeter{flex:1;margin:0}
+#editBodyData{margin:14px 0 6px}
