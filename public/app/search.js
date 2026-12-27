@@ -57,7 +57,7 @@ const Search=(()=>{
   let filter=0,limit=30
   const data=items()
   const filters=tabs.map((t,j)=>!j||data.some(x=>x.tab===j)?btn('s-filter',j,t,''): '').join('')
-  modal('Buscar','<div class="findBox">'+icon('search',21)+'<input type="search" id="searchq" placeholder="Nome, valor ou mensagem" aria-label="Buscar" enterkeyhint="search" autocomplete="off" maxlength="140">'+btn('s-clear',0,icon('x',16),'','Limpar busca')+'</div><div class="findFilters">'+filters+'</div><div id="searchres"></div>')
+  modal('Buscar','<div class="findBox">'+icon('search',21)+'<input type="search" id="searchq" autocorrect="off" spellcheck="false" autocapitalize="none" inputmode="search" placeholder="Nome, valor ou mensagem" aria-label="Buscar" enterkeyhint="search" autocomplete="off" maxlength="140">'+btn('s-clear',0,icon('x',16),'','Limpar busca')+'</div><div class="findFilters">'+filters+'</div><div id="searchres"></div>')
   dlg.classList.add('finder')
   const input=$('#searchq'),area=$('#searchres'),head=dlg.querySelector('.top')
   head.insertAdjacentHTML('afterbegin','<div class="detective">'+face(6,43)+icon('search',22)+'</div>')
@@ -95,7 +95,7 @@ const Search=(()=>{
     case 's-more':limit+=30;draw(true);break
    }
   }
-  draw();input.focus({preventScroll:true})
+  draw()
  }
  document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act^="s-"]');if(!b)return

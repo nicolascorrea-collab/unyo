@@ -188,7 +188,7 @@ const Home=(()=>{
    if(!r)continue
    el.getAnimations().filter(a=>a.id==='layoutMove').forEach(a=>a.cancel())
    const next=el.getBoundingClientRect()
-   if(!next.width||!next.height)continue
+   if(!next.width||!next.height||Math.max(...['x','y','height','width'].map(k=>Math.abs(next[k]-r[k])))<2)continue
    el.animate([{transform:'translate('+(r.x-next.x)+'px,'+(r.y-next.y)+'px) scale('+r.width/next.width+','+r.height/next.height+')',transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{id:'layoutMove',duration:320,easing:'cubic-bezier(.2,.76,.24,1)'})
   }
  }
@@ -336,7 +336,8 @@ const Home=(()=>{
   const card=e.target.closest('.stats.home [data-widget],.gwgrid [data-widget]')
   if(!card)return
   if(dock){
-   if(e.target.closest('.grip,.pickWidget'))lift(card,e)
+   if(e.target.closest('.corner'))resizeWidget(card,e)
+   else if(e.target.closest('.grip,.pickWidget'))lift(card,e)
    return
   }
   press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
@@ -355,23 +356,75 @@ const Home=(()=>{
   if(performance.now()<suppressUntil&&e.target.closest('.hlist')){e.preventDefault();e.stopImmediatePropagation();suppressUntil=0}
  },true)
  document.addEventListener('keydown',e=>{if(dock&&e.key==='Escape')finish(false)})
+ function resizeWidget(el,e){
+  if(drag)return
+  const handle=e.target.closest('.corner'),k=el.dataset.key,initial=el.dataset.size
+  const start=el.getBoundingClientRect(),right=el.offsetLeft>grid.clientWidth*.4
+  const small=initial==='1x1',tall=initial==='2x2'
+  const width=grid.clientWidth,unit=(width-18)/2
+  let active=false,frame,dx=0,dy=0
+  drag=el
+  handle.setPointerCapture(e.pointerId)
+  function paint(){
+   frame=0
+   if(!dock||!el.isConnected)return
+   const threshold=Math.min(55,unit*.3)
+   const narrow=small?Math.abs(dx)<threshold:dx < -threshold
+   const high=tall?dy > -threshold:dy>threshold
+   const next=narrow&&(!high||!small)?'1x1':high?'2x2':'2x1'
+   if(next!==el.dataset.size){
+    const old=positions(grid)
+    el.dataset.size=next
+    draft.sizes[k]=next
+    inspect();settle(old,el)
+   }
+   const anchor=grid.getBoundingClientRect()
+   const w=Math.min(width,Math.max(unit,start.width+(small?Math.abs(dx):dx)))
+   const h=Math.max(96,Math.min(2*start.height,start.height+dy))
+   const left=right?start.right-w:start.left
+   el.style.translate=(left-anchor.left-el.offsetLeft)+'px '+(start.top-anchor.top-el.offsetTop)+'px'
+   el.style.scale=(w/el.offsetWidth)+' '+(h/el.offsetHeight)
+  }
+  function move(ev){
+   dx=ev.clientX-e.clientX;dy=ev.clientY-e.clientY
+   if(!active){
+    if(Math.hypot(dx,dy)<6)return
+    active=true;chosen=k;inspect();el.classList.add('resizing')
+    el.getAnimations().filter(a=>a.id==='layoutMove').forEach(a=>a.cancel())
+   }
+   if(!frame)frame=requestAnimationFrame(paint)
+  }
+  function stop(ev){
+   handle.removeEventListener('pointermove',move)
+   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.removeEventListener(type,stop)
+   cancelAnimationFrame(frame);drag=null
+   if(!active||!dock)return
+   if(ev.type==='pointerup'){paint();draft.auto=false}
+   else draft.sizes[k]=initial
+   suppressUntil=performance.now()+320
+   refresh()
+  }
+  handle.addEventListener('pointermove',move)
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop)
+ }
  function lift(el,e){
   if(drag)return
   const handle=e.target.closest('button'),k=el.dataset.key
   const start=el.getBoundingClientRect(),saved=draft.order.slice()
   handle.setPointerCapture(e.pointerId)
   drag=el
-  let x=e.clientX,y=e.clientY,frame,active=false,stamp=e.timeStamp,tilt=0,lastX=x,lastY=y
+  let x=e.clientX,y=e.clientY,frame,active=false,stamp=e.timeStamp,tilt=0,lastX=x,lastY=y,lastSwap=-Infinity
   function tick(){
    if(!el.isConnected||!dock)return stop()
-   const speed=y<98?-8:y>innerHeight-146?8:0
-   if(speed)scrollBy(0,speed)
+   const speed=Math.max(-10,Math.min(10,y<90?(y-90)/7:y>innerHeight-135?(y-innerHeight+135)/7:0))
+   if(speed)scrollBy({top:speed,behavior:'instant'})
+   const base=grid.getBoundingClientRect()
    if(!Motion.reduced()){el.style.setProperty('--tilt',tilt+'deg');tilt*=.92}
-   if(speed||Math.hypot(x-lastX,y-lastY)>10){
+   if(performance.now()-lastSwap>125&&(speed||Math.hypot(x-lastX,y-lastY)>12)){
     const target=[...grid.children].find(c=>{
      if(c===el)return false
-     const r=c.getBoundingClientRect()
-     return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom
+     const left=base.left+c.offsetLeft,top=base.top+c.offsetTop
+     return x>=left&&x<=left+c.offsetWidth&&y>=top&&y<=top+c.offsetHeight
     })
     if(target){
      const old=positions(grid),keys=visible(),idx=keys.indexOf(target.dataset.key)
@@ -379,12 +432,10 @@ const Home=(()=>{
      draft.order=keys.concat(draft.order.filter(id=>!keys.includes(id)))
      draft.auto=false
      for(const c of grid.children)c.style.order=keys.indexOf(c.dataset.key)
-     settle(old,el);lastX=x;lastY=y
+     settle(old,el);lastX=x;lastY=y;lastSwap=performance.now()
     }
    }
-   el.style.translate='none'
-   const box=el.getBoundingClientRect()
-   el.style.translate=(start.x+x-e.clientX-box.x)+'px '+(start.y+y-e.clientY-box.y)+'px'
+   el.style.translate=(start.x+x-e.clientX-base.left-el.offsetLeft)+'px '+(start.y+y-e.clientY-base.top-el.offsetTop)+'px'
    frame=requestAnimationFrame(tick)
   }
   function track(ev){
@@ -402,7 +453,12 @@ const Home=(()=>{
    if(!active||!dock)return
    if(ev?.type!=='pointerup')draft.order=saved
    suppressUntil=performance.now()+260
-   refresh()
+   const old=positions(grid),keys=visible()
+   el.classList.remove('lifted')
+   el.style.translate=''
+   const nodes=[...grid.children].sort((a,b)=>keys.indexOf(a.dataset.key)-keys.indexOf(b.dataset.key))
+   for(const c of nodes)c.style.order=''
+   grid.append(...nodes);inspect();settle(old)
   }
   handle.addEventListener('pointermove',track)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,stop)

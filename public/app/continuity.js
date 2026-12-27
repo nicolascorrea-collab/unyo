@@ -12,15 +12,23 @@ const Continuity=(()=>{
  document.addEventListener('click',e=>{
   const control=e.target.closest('button,a,summary,label')
   source=control;sourceBox=origin(control)
+  if(sourceBox&&e.detail&&sourceBox.w>96){
+   sourceBox={x:e.clientX,y:e.clientY,w:54,h:Math.min(54,sourceBox.h)}
+  }
   setTimeout(()=>{if(control===source)source=sourceBox=null},0)
  },true)
  function fold(b,o){
-  const x=o.x-b.left-b.width/2,y=o.y-b.top-b.height/2
-  const s=Math.max(.07,Math.min(.6,o.w/b.width,o.h/b.height))
-  return 'translate('+x+'px,'+y+'px) scale('+s+')'
+  const w=Math.min(b.width,o.w),h=Math.min(b.height,o.h)
+  const left=Math.max(0,Math.min(b.width-w,o.x-b.left-w/2))
+  const top=Math.max(0,Math.min(b.height-h,o.y-b.top-h/2))
+  const inset=[top,b.width-left-w,b.height-top-h,left].map(n=>n+'px').join(' ')
+  const dx=o.x-b.left-left-w/2,dy=o.y-b.top-top-h/2
+  return {clipPath:'inset('+inset+' round '+Math.min(w,h,48)/2+'px)',transform:'translate('+dx+'px,'+dy+'px)',opacity:.75}
  }
+ const expanded={clipPath:'inset(0px 0px 0px 0px round 0px)',transform:'translate(0px,0px)',opacity:1}
  function present(replacing){
   const inside=$('#inside'),target=sourceBox
+  inside.getAnimations().filter(a=>a.id==='fadeInside').forEach(a=>a.cancel())
   sheetMotion?.cancel()
   if(!replacing)root={el:source,point:target}
   if(still()||!target)return
@@ -29,12 +37,8 @@ const Continuity=(()=>{
    if(!dlg.open||!inside.isConnected||still())return
    const b=box(dlg)
    if(!replacing){
-    sheetMotion=dlg.animate([
-     {transform:fold(b,target),borderRadius:'50px',opacity:.45},
-     {opacity:1,offset:.2},
-     {transform:'translate(0,0) scale(1)',borderRadius:getComputedStyle(dlg).borderRadius,opacity:1}
-    ],{id:'unfold',duration:455,easing:ease})
-    inside.animate([{opacity:.1},{opacity:1}],{duration:290,easing:'ease-in-out'})
+    sheetMotion=dlg.animate([fold(b,target),expanded],{id:'unfold',duration:440,easing:'cubic-bezier(.24,.1,.12,1)'})
+    inside.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],{delay:65,fill:'backwards',duration:325,easing:ease})
    }else{
     const x=Math.min(b.width,Math.max(0,target.x-b.left)),y=Math.max(0,Math.min(target.y-b.top,b.height))
     inside.animate([{opacity:.45,scale:back?'1.035':'.94',transformOrigin:x+'px '+(y+dlg.scrollTop)+'px'},{opacity:1,scale:'1'}],{id:'sheetStep',duration:300,easing:ease})
@@ -46,9 +50,11 @@ const Continuity=(()=>{
   const target=origin(root?.el)||root?.point
   if(!target||still()){dlg.close();return}
   if(sheetMotion?.id==='fold'&&sheetMotion.playState==='running')return
-  const start=getComputedStyle(dlg).transform,end=fold(box(dlg),target)
+  const css=getComputedStyle(dlg)
+  const start={clipPath:css.clipPath==='none'?expanded.clipPath:css.clipPath,transform:css.transform,opacity:css.opacity}
   sheetMotion?.cancel()
-  const effect=sheetMotion=dlg.animate([{transform:start,opacity:1},{transform:end,borderRadius:'56px',opacity:0}],{id:'fold',duration:295,easing:'cubic-bezier(.45,0,.35,1)'})
+  const effect=sheetMotion=dlg.animate([start,fold(box(dlg),target)],{id:'fold',duration:320,easing:'cubic-bezier(.48,0,.28,1)',fill:'forwards'})
+  $('#inside').animate([{opacity:1},{opacity:0}],{duration:230,fill:'forwards',id:'fadeInside'})
   effect.onfinish=()=>{if(sheetMotion===effect){dlg.classList.add('folded');dlg.close()}}
  }
  dlg.addEventListener('cancel',e=>{if(dlg.open){e.preventDefault();dismiss()}})
@@ -147,12 +153,11 @@ const FriendlyForms=(()=>{
  function enhance(form){
   if(!form)return
   for(const el of form.querySelectorAll('input')){
-   if(el.readOnly||el.disabled||el.closest('.two,.dateShortcuts'))continue
-   const dates=el.type==='date'&&['date','due','until','deadline'].includes(el.name)
-   const choices=dates?[[day(),'Hoje'],[shift(day(),1),'Amanhã'],[shift(day(),7),'+7 dias']]:el.type==='number'||el.hasAttribute('data-decimal')?quick[el.name]:null
+   if(el.readOnly||el.disabled||el.closest('.two'))continue
+   const choices=el.type==='number'||el.hasAttribute('data-decimal')?quick[el.name]:null
    const label=el.closest('label')
    if(!choices||!label)continue
-   const options=choices.filter(([v])=>dates?(!el.min||v>=el.min)&&(!el.max||v<=el.max):(!el.min||+v>=+el.min)&&(!el.max||+v<=+el.max))
+   const options=choices.filter(([v])=>(!el.min||+v>=+el.min)&&(!el.max||+v<=+el.max))
    if(options.length<2)continue
    const chips=document.createElement('div')
    chips.className='fieldSteps'

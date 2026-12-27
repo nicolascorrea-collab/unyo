@@ -149,7 +149,7 @@ main .stats.home>.metric[data-size="2x2"]{grid-row:span 2}
  body:not(.quiet) .switch::after{transition:scale .22s,transform .33s cubic-bezier(.19,.85,.23,1.08)}
  body:not(.quiet) .switch:checked::after{animation:toggleStretch .29s ease}
  @keyframes toggleStretch{45%{scale:1.24 .84}}
- body:not(.quiet) :is(.done .check,.subCheck.done,.goalFoot>b,.widgetIndex button .ic:last-child,.moneyKind input:checked + span) path:last-child{stroke-dasharray:75;animation:drawMark .46s ease-out}
+ body:not(.quiet) :is(.justChecked .check,.justChecked .finish,.subCheck.done,.goalFoot>b,.widgetIndex button .ic:last-child,.moneyKind input:checked + span) path:last-child{stroke-dasharray:75;animation:drawMark .46s ease-out}
  @keyframes drawMark{from{stroke-dashoffset:75}to{stroke-dashoffset:0}}
  body:not(.quiet) form:has(#authError) .primary.busy{overflow:hidden}
  body:not(.quiet) form:has(#authError) .primary.busy::after{width:38%;height:4px;border-radius:10px;animation:workingBar 1.1s ease-in-out infinite}
@@ -162,6 +162,7 @@ main .stats.home>.metric[data-size="2x2"]{grid-row:span 2}
 /* A barra flutua na leitura, mantendo os cinco alvos e a área segura. */
 @media(max-width:800px) and (prefers-reduced-motion:no-preference){
  body:not(.quiet) header nav{
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
   --dock:.42s cubic-bezier(.23,.83,.21,1);
   transition:left var(--dock),right var(--dock),bottom var(--dock),padding-bottom var(--dock),border-radius var(--dock),box-shadow var(--dock),background-color var(--dock)
  }
@@ -169,16 +170,11 @@ main .stats.home>.metric[data-size="2x2"]{grid-row:span 2}
   left:2.5%;right:2.5%;bottom:max(8px,env(safe-area-inset-bottom));padding-bottom:4px;
   border-radius:26px;box-shadow:0 6px 26px #15112d24,0 0 0 1px var(--line);
   background:color-mix(in srgb,var(--surface) 94%,transparent);
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)
  }
 }
 #inside textarea{field-sizing:content;max-height:38dvh;overflow-y:auto}
 #inside .entryMoney input[name=amount].longValue{font-size:clamp(18px,5.3vw,26px)}
-.dateShortcuts{position:relative;padding-top:8px}
-.dateShortcuts>label{display:block;margin:0 0 14px}
-.quickDates{position:absolute;top:0;right:0;display:flex;gap:6px}
-.quickDates .chip{min-height:32px;padding:4px 13px;font-size:13px;color:var(--entryInk);background:var(--entryWash)}
-.dark .quickDates .chip{color:var(--entryTint)}
+
 .bellPrefs h3{font-size:17px;margin:18px 0 10px}
 .bellPrefs .fine{font-size:14px;line-height:1.4;margin:12px 0}
 .prefOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:18px;background:var(--pale)}
@@ -232,7 +228,7 @@ main .hlist .miniWidget{overflow:visible;position:relative;isolation:isolate;ani
 .largeAgent{margin:auto auto 0;order:-1}
 .hiddenAreas{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 @media(prefers-reduced-motion:no-preference){
- body.arranging:not(.quiet) .hlist .miniWidget:not(.lifted){animation:shuffle .39s ease-in-out infinite alternate}
+ body.arranging:not(.quiet) .hlist .miniWidget:not(.lifted,.resizing){animation:shuffle .39s ease-in-out infinite alternate}
  body.arranging:not(.quiet) .hlist .miniWidget:nth-child(even){animation-delay:-.33s;animation-duration:.44s}
  @keyframes shuffle{0%,24%{rotate:-.48deg}76%,100%{rotate:.48deg}}
 }
@@ -294,8 +290,8 @@ body .gliding{background:transparent!important;box-shadow:none!important}
 .profileSheet .phead>div{flex:1}
 .profileSheet .phead b{font-size:22px;letter-spacing:-.05em}
 .profileSheet .phead small{display:block;line-height:1.35}
-.profileFriend{align-self:flex-end;position:relative;margin:0 0 -26px;rotate:-12deg}
-.profileFriend>.ic{position:absolute;right:-1px;top:-12px}
+.profileFriend{align-self:center;position:relative;flex:none;margin:0 4px 0 0;rotate:4deg}
+.profileFriend>.ic{position:absolute;right:-5px;top:-7px}
 .profileSheet .prefShortcuts button{background:none;flex-direction:column;gap:4px;padding:11px 2px 9px;border-radius:19px}
 .profileSheet details.pgroup{border-bottom:1px solid var(--line);background:none;margin:0;animation:none!important}
 .profileSheet details.pgroup summary{padding:17px 4px}
@@ -352,7 +348,8 @@ body.gated header .bar{justify-content:center}
 /* Ações de formulário e cabeçalho */
 header{--progress:0}
 header.pageScrolled{box-shadow:0 6px 22px #1715370b;background:color-mix(in srgb,var(--surface) 96%,transparent)}
-header.pageScrolled .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);transform-origin:left;scale:var(--progress) 1;opacity:.55;pointer-events:none}
+header .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--accent);transform-origin:left;scale:var(--progress) 1;opacity:0;pointer-events:none}
+header.pageScrolled .bar::after{opacity:.5}
 .bar{position:relative}
 header.pageScrolled #tools{color:var(--ink)}
 header.pageScrolled #logo .face{rotate:7deg;scale:1.06}
@@ -397,3 +394,50 @@ main .stats.home.hlist>.metric[data-size="1x1"]{padding:23px 12px 20px}
 body.quiet header .bar::after{display:none}
 @media(max-height:720px){.authSheet .authHello{padding:8px 12px}.authSheet .authHello b{font-size:16px}.authSheet #inside>.top{margin-bottom:10px}.authSheet form>label,.authSheet .passwordField label{margin:9px 0}.authSheet .authHello .face{max-width:40px}}
 @view-transition{navigation:auto}
+
+/* A área visível termina no teclado. A superfície continua atrás da barra do iOS. */
+@media(max-width:800px){
+ dialog.finder[open]{--cap:max(10px,env(safe-area-inset-top));margin:0 auto;top:calc(var(--visible-y,0px) + var(--cap));bottom:auto;height:calc(100lvh - var(--cap));max-height:none;overflow:hidden;background:var(--surface);border-radius:26px 26px 0 0}
+ dialog.finder[open] #inside{height:calc(var(--visible-h,100dvh) - var(--cap));max-height:100%;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ body:not(.arranging) header.pageScrolled{border-radius:0 0 23px 23px;box-shadow:0 7px 22px #16122a14}
+ header.pageScrolled .bar{height:58px}
+ header .bar::after{border-radius:3px;bottom:2px}
+}
+.profileSheet .phead>div{min-width:0;overflow-wrap:anywhere}
+.profileFriend .face{width:clamp(40px,12vw,56px)!important}
+summary,summary *{-webkit-tap-highlight-color:transparent}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#inside .moreTask[open] summary{margin-bottom:6px}
+.hlist .miniWidget.resizing{transform-origin:0 0;z-index:10;transition:none;will-change:scale,translate;box-shadow:0 10px 28px #14122828,0 0 0 2px var(--accent)}
+.hlist .miniWidget .corner{cursor:nwse-resize}
+.hlist .miniWidget .corner:after{width:19px;height:19px;opacity:.9}
+.hlist:has(.resizing,.lifted){overflow-anchor:none}
+.pastDue{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;white-space:nowrap;font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;color:#983d20;background:#ffede1;line-height:1.35}
+.dark .pastDue{color:#ffbea4;background:#502e27}
+.lateTasks h2,.dark .lateTasks h2{color:var(--ink)}
+.late>button>span{display:grid;justify-items:start;gap:5px;min-width:0}
+.late>div{margin-top:12px;flex-wrap:wrap}
+.sharedTask .tmain small{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.sharedTask span.check{display:grid;place-items:center}
+.sharedTask.done .tmain b,.timelineRow .finish.isDone~.workRow>span{text-decoration:line-through;color:var(--sub)}
+#toast.taskNotice{position:fixed;gap:10px;background:linear-gradient(110deg,#ffead9,#fff6ee);border:1px solid #ffd8b9;color:#48210e;padding:9px 12px;box-shadow:0 8px 26px #68280821;border-radius:24px}
+.dark #toast.taskNotice{background:linear-gradient(110deg,#482a24,#352527);border-color:#754336;color:#ffebdc}
+#toast.taskNotice .face svg>path{fill:#ff6024}
+#toast.taskNotice .face g rect:first-child{fill:white}
+#toast.taskNotice .face g rect:not(:first-child){fill:#161619}
+#toast.taskNotice .ticon{position:absolute;top:31px;left:37px;width:18px;height:18px;background:#008464;border:1px solid white}
+#toast.taskNotice .ticon svg{width:12px;height:12px}
+#toast.taskNotice button{background:#ffffffb8;color:#88320f;border-radius:18px;padding:0 12px;text-decoration:none;font-size:13px}
+.dark #toast.taskNotice button{background:#ffffff18;color:inherit}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) header{transition:background-color .42s,border-radius .46s cubic-bezier(.2,.8,.2,1),box-shadow .42s}
+ body:not(.quiet) header .bar{transition:height .46s cubic-bezier(.2,.8,.2,1)}
+ body:not(.quiet) header .bar::after{transition:opacity .38s,scale .16s ease-out}
+ body:not(.quiet):not(.introActive) .face>svg>path{transform-box:fill-box;transform-origin:50% 83%;animation:bodyBreathe calc(5.2s + var(--i)*.26s) ease-in-out infinite;animation-delay:calc(-1.3s * var(--i))}
+ @keyframes bodyBreathe{0%,48%,100%{scale:1;rotate:0deg}20%{scale:1.023 .964;rotate:-2deg}67%{scale:.985 1.025;rotate:2deg}78%{scale:1.018 .98;rotate:.6deg}}
+ body:not(.quiet) .justChecked :is(.check,.finish){animation:sealTask .47s ease-out}
+ @keyframes sealTask{0%{scale:.8}48%{scale:1.14}100%{scale:1}}
+ body:not(.quiet) .justChecked :is(.rowTitle,.tmain b,.workRow>span){animation:taskStroke .42s .08s backwards}
+ @keyframes taskStroke{from{text-decoration-color:transparent;color:var(--ink)}}
+ body:not(.quiet) #toast.taskNotice.on .face{animation:sealTask .45s .06s backwards}
+}

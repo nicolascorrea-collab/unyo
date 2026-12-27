@@ -334,7 +334,7 @@ function draw(t){
   const nav=document.querySelector('header nav')
   if(!nav||dlg.open)return
   const header=nav.closest('header')
-  header.classList.toggle('pageScrolled',y>12)
+  if(y>28||y<6)header.classList.toggle('pageScrolled',y>28)
   if(!reduced())header.style.setProperty('--progress',String(y/Math.max(1,document.documentElement.scrollHeight-innerHeight)))
   travel=delta*travel<0?delta:travel+delta
   if(y<24||travel<-18||reduced())nav.classList.remove('cruise')

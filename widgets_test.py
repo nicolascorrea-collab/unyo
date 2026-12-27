@@ -18,6 +18,20 @@ with sync_playwright() as p:
     t.wait_for_selector('nav.cruise')
     ev('scrollTo(0,0)')
     t.wait_for_selector('nav.cruise',state='detached')
+    ev('Home.customize("tasks")')
+    corner=t.locator('[data-key=tasks] .corner')
+    ev("document.querySelector('[data-key=tasks]').scrollIntoView({behavior:'instant',block:'center'})")
+    t.wait_for_timeout(480)
+    pos=corner.bounding_box()
+    x,y=pos['x']+20,pos['y']+20
+    t.mouse.move(x,y)
+    t.mouse.down()
+    t.mouse.move(x,y+83,steps=9)
+    t.wait_for_timeout(60)
+    assert t.locator('.resizing').get_attribute('data-size')=='2x2'
+    t.mouse.up()
+    assert t.locator('[data-key=tasks]').get_attribute('data-size')=='2x2'
+    tap('home-cancel')
     ev('Home.customize()')
     handle=t.locator('.grip').first
     handle.hover()
@@ -51,7 +65,8 @@ with sync_playwright() as p:
         assert amount.input_value()==n,amount.input_value()
     t.fill('#inside [name=name]','Mercado')
     assert 'Alimentação' in t.locator('#inside select[name=category] option').first.inner_text()
-    t.locator('.quickDates button').last.tap()
+    assert not t.locator('.quickDates,.fieldSteps:has-text("Hoje")').count()
+    t.fill('#inside [name=date]',ev('shift(day(),-1)'))
     assert ev("dlg.querySelector('[name=date]').value===shift(day(),-1)")
     ev("""modal('Teste',field('CPF','cpf')+field('Telefone','phone')+field('Peso','weight','','number','inputmode="decimal"'))""")
     for name,v,n in [('cpf','12345678901','123.456.789-01'),('phone','11999999999','(11) 99999-9999'),('weight','72,5','72,5')]:

@@ -1,7 +1,7 @@
 ;(()=>{
  const {on,row,line,form,change,link,panel,banner,buttons,stats,short,response}=Desk
  const priorities=['Normal','Importante','Urgente']
- const pendingTasks=()=>state.tasks.filter(t=>!t.done&&t.date<=day()).sort((a,b)=>(b.priority??(b.prio?2:0))-(a.priority??(a.prio?2:0))||a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'))
+ const pendingTasks=(withToday=false)=>state.tasks.filter(t=>(!t.done||withToday===true&&t.date===day())&&t.date<=day()).sort((a,b)=>(b.priority??(b.prio?2:0))-(a.priority??(a.prio?2:0))||a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'))
  const mins=time=>Number(time.slice(0,2))*60+Number(time.slice(-2))
  const clock=n=>pad(Math.floor(n/60))+':'+pad(n%60)
  function busy(d,time,duration=30,except=null){
@@ -18,14 +18,14 @@
  function summary(){const n=pendingTasks().length;return n?(n===1?'1 pendência':n+' pendências')+' até hoje':'Agenda em dia · escolha um foco'}
  function task(t,agenda=false){
   const i=state.tasks.indexOf(t)
-  return '<div class="timelineRow">'+link('finishTask',i,icon(t.done?'circle':'check',18),'finish '+(t.done?'isDone':''))+
+  return '<div class="timelineRow">'+link('finishTask',i,icon('check',18),'finish '+(t.done?'isDone':''))+
    (agenda===true?'<time>'+esc(t.time||'—')+'</time>':'')+row('schedule',i,t.name,[agenda===true?'':short(t.date),agenda===true?'':t.time,t.duration?t.duration+' min':'',(t.priority||t.prio)?priorities[t.priority??2]:''].filter(Boolean).join(' · '))+'</div>'
  }
  const remaining=()=>state.timer?.end?Math.max(0,Math.ceil((state.timer.end-Date.now())/1000)):state.timer?.left??1500
  const minutesToday=()=>state.sessions?.filter(x=>x.date===day()).reduce((a,x)=>a+x.minutes,0)||0
  function page(tab){
   if(tab===1){
-   const a=pendingTasks()
+   const a=pendingTasks(true)
    return panel('Prioridades',a.map(task).join('')||line('Você está em dia.'),link('editT',-1,'Nova','soft'))+
     panel('Próximos 7 dias',state.tasks.filter(t=>!t.done&&t.date>day()&&t.date<=shift(day(),7)).sort((a,b)=>a.date.localeCompare(b.date)).map(task).join('')||line('Sem pendências na próxima semana.'))
   }
@@ -91,7 +91,7 @@
   else if(t.end){t.left=left;t.end=0}
   else t.end=Date.now()+1000*left
  }))
- on('finishTask',i=>{const t=state.tasks[i];if(toggleRoutine('task',+i,t.date)!==null)render(false)})
+ on('finishTask',i=>{const t=state.tasks[i];const done=toggleRoutine('task',+i,t.date);if(done===null)return;render(false);if(done)markComplete(main.querySelector('[data-act=finishTask][data-v="'+i+'"]'))})
  on('schedule',i=>edit('tasks',+i))
  on('focusTask',i=>start(25,state.tasks[i].name))
  on('block',agent=>{

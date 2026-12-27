@@ -2,22 +2,26 @@
 // Concluir aqui conclui no grupo: o rodízio e a repetição do Family continuam valendo.
 const Shared=(()=>{
  const today=()=>day()
- function mine(d){
+ function mine(d,includeDone=false){
   const out=[]
   for(const [kind,G,label,act] of [['family',typeof Family!=='undefined'&&Family.group,'Family','fam-done'],['business',typeof Team!=='undefined'&&Team.group,'Business','biz-done']]){
    const g=G&&G.data;if(!g)continue
    for(const t of g.payload?.tasks||[]){
-    if(t.owner!==g.me||t.done||!t.date)continue
+    // A ocorrência de hoje continua visível mesmo se a próxima já mudou de data ou de pessoa.
+    if(includeDone&&kind==='family'&&t.last?.owner===g.me&&t.last.date===d&&d===today()&&(t.owner!==g.me||t.date!==d)){
+     out.push({kind,label,t:{...t,done:true},finished:true})
+    }
+    if(t.owner!==g.me||!t.date||(t.done&&(!includeDone||t.date!==d)))continue
     if(t.date===d||(d===today()&&t.date<d))out.push({kind,label,act,t,group:g.name,late:t.date<today(),by:t.by&&t.by!==g.me?G.api.who(t.by):''})
    }
   }
   return out.sort((x,y)=>(x.t.time||'99').localeCompare(y.t.time||'99'))
  }
  function section(d,short){
-  const L=mine(d);if(!L.length)return ''
+  let pending=0;const L=mine(d,true);if(!L.length)return ''
   return '<section class="card list shared"><div class="between"><h2>Do Family e do Business</h2></div>'+
-   L.slice(0,short?5:40).map(x=>'<div class="task sharedTask">'+btn(x.act,x.t.id,icon('check',15),'check','Concluir '+esc(x.t.name))+
-    btn('go',x.kind==='family'?4:5,'<b>'+esc(x.t.name)+'</b><small><span class="sharedTag '+x.kind+'">'+x.label+'</span>'+(x.late?' <span class="lateTag">atrasada</span>':'')+(x.t.time?' · '+x.t.time:'')+(x.by?' · pedido por '+esc(x.by.toLowerCase()==='você'?'você':x.by):'')+'</small>','tmain')+'</div>').join('')+'</section>'
+   L.filter(x=>x.t.done||++pending<=(short?5:40)).map(x=>'<div class="task sharedTask'+(x.t.done?' done':'')+'">'+(x.finished?'<span class="check" data-finished="'+esc(x.t.id)+'" aria-label="Concluída">'+icon('check',15)+'</span>':btn(x.act,x.t.id,icon('check',15),'check',(x.t.done?'Reabrir ':'Concluir ')+x.t.name))+
+    btn('go',x.kind==='family'?4:5,'<b>'+esc(x.t.name)+'</b><small><span class="sharedTag '+x.kind+'">'+x.label+'</span>'+(x.late&&!x.t.done?' '+lateBadge(x.t.date):'')+(x.t.time?' · '+x.t.time:'')+(x.by?' · pedido por '+esc(x.by.toLowerCase()==='você'?'você':x.by):'')+'</small>','tmain')+'</div>').join('')+'</section>'
  }
  const count=d=>mine(d).length
  // ---------- O chat mexendo no grupo: a IA propõe, a pessoa confirma ----------

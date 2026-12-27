@@ -157,6 +157,7 @@ with sync_playwright() as p:
     click(f'[data-act="fam-done"][data-v="{tid}"]')
     t.wait_for_function(A+f".list('tasks')[0].date>day() && {A}.list('tasks')[0].owner!=='{owner}'")
     assert ev(A+".list('tasks')[0].hist.length")==1
+    assert ev("""Shared.section(day(),true).includes('data-finished="t0"')""")
     click('[data-act="fam-task"][data-v="-1"]'); fill(name='Trocar lâmpada', effort='3')
     t.wait_for_function(A+".list('tasks').length===6")
     tid = ev(A+".list('tasks')[5].id"); click(f'[data-act="fam-done"][data-v="{tid}"]')
@@ -352,7 +353,9 @@ with sync_playwright() as p:
     assert 'Pagar a escola' in t.locator('.shared').inner_text()
     click('.sharedTask [data-act="fam-done"][data-v="meu1"]')
     t.wait_for_function("Family.group.api.list('tasks').find(x=>x.id==='meu1').done")
+    t.wait_for_selector('.sharedTask.done [data-v="meu1"]')
     ev("go(3)"); t.wait_for_timeout(200)
+    t.wait_for_selector('.sharedTask.done [data-v="meu1"]')
     ev("go(4)"); t.wait_for_selector('#grp-family')
     print('família criada OK', flush=True)
 

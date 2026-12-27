@@ -440,7 +440,7 @@ button:active{transform:scale(.955)}
 .guestBar small{width:100%;text-align:center;font-size:13px;color:var(--sub)}
 .nextTasks{margin-top:16px}
 .nextTasks .wide{margin:8px 0 0;min-height:44px}
-.days i:last-child{outline:1px solid currentColor;outline-offset:2px}
+.days{padding-inline-end:3px;flex:none}
 .trow .tmain,.habcard .tmain{grid-template-columns:minmax(0,1fr);min-width:0}
 .trow .tmain b,.habcard .tmain b,.trow .tmain small{display:block;white-space:normal;overflow-wrap:anywhere;max-width:100%;line-height:1.35}
 .trow .tmain small{padding-top:4px}

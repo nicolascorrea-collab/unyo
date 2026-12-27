@@ -139,19 +139,22 @@ const Records=(()=>{
  return {controls,attach,display}
 })()
 
+function lateBadge(d){
+ return '<span class="pastDue">'+icon('clock',14)+'Atrasada · '+fmt(d,{day:'numeric',month:'short'})+'</span>'
+}
 function overdueTasks(){
  const late=state.tasks.filter(x=>!x.done&&x.date<day()).sort((a,b)=>a.date.localeCompare(b.date))
  if(!late.length)return ''
  return '<section class="card list lateTasks"><h2>Atrasadas · '+late.length+'</h2>'+late.map(x=>{
   const i=state.tasks.indexOf(x)
-  return '<div class="late">'+btn('editT',i,face(x.agent??2,32)+'<b>'+esc(x.name)+'</b><small>'+fmt(x.date,{dateStyle:'short'})+'</small>')+
+  return '<div class="late">'+btn('editT',i,face(x.agent??2,32)+'<span><b>'+esc(x.name)+'</b>'+lateBadge(x.date)+'</span>')+
    '<div>'+btn('late-move',i,'Mover para hoje','chip')+btn('late-done',i,'Concluir','chip')+'</div></div>'
  }).join('')+'</section>'
 }
 function quickTask(i,complete){
  const item=state.tasks[i]
  if(!item||item.done)return
- if(complete)toggleRoutine('task',i,item.date)
+ if(complete){const button=main.querySelector('[data-act=late-done][data-v="'+i+'"]');if(toggleRoutine('task',i,item.date)&&button)celebrate(button)}
  else{
   const undo=checkpoint(['tasks','bills','deals'])
   item.date=day();item.modified=true;item.sample=false;Desk.syncLink(item)

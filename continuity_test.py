@@ -24,6 +24,12 @@ with sync_playwright() as p:
         if act=='profile':
             assert ev("getComputedStyle(dlg.querySelector('.pgroup summary svg')).backgroundColor==='rgba(0, 0, 0, 0)'")
         if act=='s-open':
+            assert ev("document.activeElement.id!=='searchq'")
+            assert ev("""()=>{dlg.style.setProperty('--visible-h','430px')
+                const inside=document.querySelector('#inside').getBoundingClientRect()
+                const end=dlg.getBoundingClientRect().bottom
+                dlg.style.removeProperty('--visible-h')
+                return inside.bottom<=431&&end>550}""")
             ev("state.money.push({name:'Teste',amount:-456789,date:day()})")
             assert ev("Search.results('4.567,89').some(x=>x.label==='Teste')")
             t.fill('#searchq','hoje')
@@ -34,6 +40,20 @@ with sync_playwright() as p:
         assert ev("dlg.getAnimations().some(a=>a.id==='fold')")
         t.wait_for_function('!dlg.open')
     print('OK · apresentação, cadastro, perfil, sino e busca com volta à origem')
+    for slim in [True,False]:
+        t.tap('.heroToggle')
+        assert ev("document.querySelector('.hero').parentElement.getAnimations().length>0")
+        t.wait_for_timeout(590)
+        assert ev("document.querySelector('main>.hero').classList.contains('slim')")==slim
+    ev("state.tasks=[{name:'Ler',date:day(),done:false},{name:'Ligar',date:shift(day(),-1),done:false}];render(false)")
+    t.tap('.late [data-act=late-done]')
+    assert not t.locator('.late').count()
+    t.tap('.dayLists [data-act=task]')
+    assert t.locator('.row.done.justChecked').count()==1
+    assert t.locator('#toast.taskNotice.on').count()==1
+    t.tap('#toast button')
+    assert not ev('state.tasks[0].done')
+    print('OK · capa nos dois sentidos, atraso, conclusão visível e desfazer')
     ev("document.querySelector('[data-widget=tasks]').scrollIntoView({block:'center',behavior:'instant'})")
     t.wait_for_timeout(550)
     r=t.locator('[data-widget=tasks]').bounding_box()

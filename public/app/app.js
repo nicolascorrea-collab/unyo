@@ -62,6 +62,10 @@ function note(msg,undo=null,status="info",effect=''){let t=$('#toast');(dlg.open
   b.onclick=()=>{if(state===owner){t.classList.remove('on');undo()}}
   t.append(b)
  }
+ if(effect==='check'&&!bad){
+  t.classList.add('taskNotice')
+  t.insertAdjacentHTML('afterbegin',face(2,38))
+ }
  if(effect&&!bad){
   const mark=t.querySelector('.ticon')
   if(mark){mark.classList.add('mark-'+effect);mark.innerHTML=icon(effect,16)}
@@ -114,6 +118,58 @@ function habitMeta(x){const f=!x.freq?.length||x.freq.length===7?'Todo dia':x.fr
  return [f,x.time,x.target?localNum(x.target)+' '+(x.unit==='vezes'&&x.target===1?'vez':UNITS[x.unit]||x.unit||''):''].filter(Boolean).join(' · ')}
 // As 3 áreas mais abertas (no começo: Finanças, Saúde e Estudos).
 function topAreas(){const u=state.usage||{},base=[1,0,4,2,5,3,6];return base.slice().sort((x,y)=>(u[y]||0)-(u[x]||0)||base.indexOf(x)-base.indexOf(y)).slice(0,3)}
+function toggleHero(){
+ const old=main.querySelector('.hero')
+ if(!old||old.parentElement!==main)return
+ const from=old.getBoundingClientRect(),color=getComputedStyle(old).backgroundColor
+ const parts=['h1','.date','.primary','.briefBtn','.heroToggle']
+ const positions=parts.map(sel=>old.querySelector(sel).getBoundingClientRect())
+ const pile=old.querySelector('.pile'),pileBox=pile?.getBoundingClientRect()
+ const caption=old.querySelector('p'),captionBox=caption?.getBoundingClientRect()
+ state.heroCompact=!state.heroCompact;save()
+ old.insertAdjacentHTML('afterend',hero())
+ const next=old.nextElementSibling
+ old.remove()
+ next.querySelector('.heroToggle').focus({preventScroll:true})
+ if(Motion.reduced())return
+ const to=next.getBoundingClientRect(),options={duration:540,easing:'cubic-bezier(.28,.04,.12,1)'}
+ // Os textos viajam entre as duas composições e a altura move o restante da página.
+ const layout=document.createElement('div')
+ layout.style.cssText='position:relative;overflow:hidden;overflow-anchor:none'
+ next.before(layout);layout.append(next)
+ const motion=layout.animate([{height:from.height+'px'},{height:to.height+'px'}],options)
+ next.style.height=to.height+'px'
+ next.style.overflow='visible'
+ layout.style.borderRadius=getComputedStyle(next).borderRadius
+ layout.animate([{backgroundColor:color},{backgroundColor:getComputedStyle(next).backgroundColor}],options)
+ next.animate([{backgroundColor:'transparent'},{backgroundColor:'transparent'}],options)
+ parts.forEach((sel,i)=>{
+  const el=next.querySelector(sel),r=el.getBoundingClientRect(),a=positions[i]
+  const x=a.left+a.width/2-r.left-r.width/2,y=a.top+a.height/2-r.top-r.height/2
+  el.animate([{translate:x+'px '+y+'px',scale:String(a.height/r.height)},{translate:'0px 0px',scale:'1'}],options)
+ })
+ if(caption){
+  Object.assign(caption.style,{position:'absolute',left:captionBox.left-from.left+'px',top:captionBox.top-from.top+'px',width:captionBox.width+'px',margin:'0',pointerEvents:'none'})
+  caption.style.textAlign=innerWidth<=800?'center':'left'
+  next.append(caption)
+  caption.animate([{opacity:1},{opacity:0,translate:'0 -8px'}],{duration:145,fill:'forwards'})
+ }else next.querySelector('p').animate([{opacity:0},{opacity:1}],{duration:240,delay:190,fill:'backwards'})
+ if(pile){
+  layout.append(pile);pile.inert=true
+  Object.assign(pile.style,{position:'absolute',left:pileBox.left-from.left+'px',top:pileBox.top-from.top+'px',width:pileBox.width+'px',height:pileBox.height+'px',margin:'0'})
+ }
+ const cast=pile||next.querySelector('.pile')
+ cast.animate([{translate:'0 0',opacity:1,scale:'1'},{translate:'0 28%',opacity:0,scale:'.87'}],{duration:pile?315:440,delay:pile?0:85,fill:'both',direction:pile?'normal':'reverse',easing:'ease-in-out'})
+ motion.onfinish=()=>{
+  if(!layout.isConnected)return
+  caption?.remove()
+  next.style.height=next.style.overflow=''
+  if(!pile)cast.getAnimations().forEach(a=>a.cancel())
+  const focused=next.contains(document.activeElement)
+  layout.replaceWith(next)
+  if(focused)next.querySelector('.heroToggle').focus({preventScroll:true})
+ }
+}
 function hero(){
  const pos=[[3,35,1,30,9],[6,10,24,32,-13],[0,61,15,31,12],[2,0,56,29,-10],[1,23,49,31,6],[4,48,55,28,-6],[5,71,53,28,9]]
  if(state.heroCompact)return '<section class="hero slim"><div><div class="date">'+icon('date',15)+fmt(day(),{weekday:'long',day:'numeric',month:'long'})+'</div><h1>Olá, '+esc(state.name)+'!</h1></div><div class="heroActions">'+btn('chat',6,icon('chat',18)+'Juno','primary')+btn('summary',0,'Resumo','briefBtn briefLabel','Meu resumo')+btn('heroToggle',0,icon('down',18),'round heroToggle','Expandir topo')+'</div></section>'
@@ -178,8 +234,7 @@ function stats(highlight,layout){
 function heading(title,action,v,label){return '<div class="between"><h2>'+title+'</h2>'+btn(action,v,icon('plus',17)+label,'link')+'</div>'}
 function rows(h=false,short=false){
  let a=h?state.habits.filter(x=>dueOn(x,date)):tasks()
- if(short)a=a.filter(x=>!x.done).slice(0,3)
- else if(!h)a=a.slice().sort((x,y)=>Number(!!x.done)-Number(!!y.done))
+ if(short){let pending=0;a=a.filter(x=>x.done||++pending<=3)}
  if(!a.length)return '<p class="empty">'+(short&&tasks().length?'Tudo feito por aqui!':h?'Adicione seu primeiro hábito.':'Nenhuma tarefa para este dia.')+'</p>'
  return a.map((x,j)=>{
  let id=h?state.habits.indexOf(x):state.tasks.indexOf(x),done=h?x.days.includes(date):x.done
@@ -188,7 +243,7 @@ function rows(h=false,short=false){
  }).join('')
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
-function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Próximas tarefas':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
+function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Tarefas do dia':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().filter(x=>!x.done).length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
 function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('edit',16),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'})))+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
@@ -406,9 +461,7 @@ function edit(kind,id,message,fromDay){
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
  const description=field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64" placeholder="'+(h?'Ex.: Caminhar, ler, beber água':f?'Ex.: Mercado, aluguel, salário':'Ex.: Buscar a encomenda')+'"')
- const calendar=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
- const dateInput=initial?calendar:'<div class="dateShortcuts"><div class="quickDates">'+
-  [0,f?-1:1].map(n=>btn('quick-date',shift(day(),n),n===0?'Hoje':n<0?'Ontem':'Amanhã','chip')).join('')+'</div>'+calendar+'</div>'
+ const dateInput=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
  let fields
  if(f){
   const scope=!obj&&!draft&&typeof Family!=='undefined'?Family.scopeField():''
@@ -642,11 +695,11 @@ function summaryHTML(d){
   const kind=isHabit?'habit':'task', label=isHabit?'Hábito':'Tarefa',all=state[kind+'s']
   const rows=items.map(x=>{
    const done=isHabit?x.days.includes(d):x.done
-   return '<button type="button" class="dailyLine" '+(done?'hidden ':'')+'data-act="mark" data-v="'+kind+','+all.indexOf(x)+'" aria-pressed="'+done+'">'+
+   return '<button type="button" class="dailyLine" '+(done&&isHabit?'hidden ':'')+'data-act="mark" data-v="'+kind+','+all.indexOf(x)+'" aria-pressed="'+done+'">'+
     '<span class="dailyCheck">'+icon('check',15)+'</span><span>'+esc(x.name)+'</span>'+(x.comments?.length?'<em class="cmtcount">'+icon('chat',13)+x.comments.length+'</em>':'')+(x.time?'<time>'+esc(x.time)+'</time>':'')+'</button>'
   }).join('')
   return '<section class="dailyBlock '+kind+'"><div class="dailyTitle">'+agent(isHabit?0:2,label+'s')+
-   '<button type="button" class="fold" data-act="fold" aria-expanded="false" '+(count?'':'disabled')+'><strong>'+count+' de '+items.length+'</strong>'+icon('right',15)+'</button>'+btn('newDayItem',kind,icon('plus',19),'','Adicionar '+label.toLowerCase())+'</div>'+
+   '<button type="button" class="fold" data-act="fold" aria-expanded="'+(!isHabit&&count>0)+'" '+(count?'':'disabled')+'><strong>'+count+' de '+items.length+'</strong>'+icon('right',15)+'</button>'+btn('newDayItem',kind,icon('plus',19),'','Adicionar '+label.toLowerCase())+'</div>'+
    (items.length?'<div class="dayTrack"><i style="width:'+count*100/items.length+'%"></i></div>'+rows:
     btn('newDayItem',kind,icon('plus',17)+(isHabit?'Criar hábito diário':'Adicionar tarefa'),'emptyDay'))+'</section>'
  }
@@ -891,14 +944,20 @@ async function sound(i){
  $('#inside .stage').classList.add('speaking')
  try{await play.play()}catch{readyVoice();note('Não foi possível reproduzir esta voz.')}
 }
+function markComplete(b){
+ if(!b)return
+ const row=b.closest('.row,.timelineRow,.sharedTask,.trow')
+ row?.classList.add('justChecked')
+ celebrate(b)
+}
 function celebrate(b){
  if(state.quiet||matchMedia('(prefers-reduced-motion:reduce)').matches)return
  const box=b.getBoundingClientRect()
- for(let j=0;j<14;j++){
+ for(let j=0;j<10;j++){
   const dot=document.createElement('i');dot.className='confetti'
-  dot.style.cssText='left:'+(box.left+10)+'px;top:'+(box.top+9)+'px;background:'+['#8054ed','#00b68c','#ffa916','#ec3981','#2464fa'][j%5]
+  dot.style.cssText='left:'+(box.left+box.width/2)+'px;top:'+(box.top+box.height/2)+'px;background:'+['#8054ed','#00b68c','#ffa916','#ec3981','#2464fa'][j%5]
   ;(dlg.open?dlg:document.body).append(dot)
-  const x=Math.cos(j*2.4)*(41+Math.random()*54),y=Math.sin(j*2.4)*55-51
+  const x=Math.cos(j*2.4)*(26+Math.random()*35),y=Math.sin(j*2.4)*36-36
   dot.animate([{transform:'scale(.3)'},{transform:'translate('+x+'px,'+y+'px) rotate(140deg)',offset:.52},{transform:'translate('+x*1.35+'px,'+(y+60)+'px) rotate(330deg)',opacity:0}],{duration:840,easing:'ease-out'}).onfinish=()=>dot.remove()
  }
 }
@@ -1072,7 +1131,7 @@ document.addEventListener('click',e=>{
  case 'back':Back.go();break
  case 'sub-add':{const l=$('#inside .sublist'),k=l.querySelectorAll('.subrow').length;if(k>=40)break;l.insertAdjacentHTML('beforeend',subRow(k));l.lastElementChild.querySelector('[type=text]').focus();break}
  case 'wd-all':case 'wd-week':case 'wd-end':{const set={'wd-all':[0,1,2,3,4,5,6],'wd-week':[1,2,3,4,5],'wd-end':[0,6]}[act];for(let k=0;k<7;k++)$('#inside [name=f'+k+']').checked=set.includes(k);break}
- case 'heroToggle':state.heroCompact=!state.heroCompact;save();render(false);break
+ case 'heroToggle':toggleHero();break
  case 'homeEdit':Home.customize();break
  case 'calendar':calendarLink();break
  case 'calNew':calendarLink(true);note('Link novo gerado. Assine de novo no calendário.');break
@@ -1127,8 +1186,8 @@ document.addEventListener('click',e=>{
  case 'task':case 'habit':{
  const done=toggleRoutine(act,i,date)
  if(done===null)break
- if(done)celebrate(b)
  const y=scrollY;render(false);scrollTo(0,y)
+ if(done)markComplete(main.querySelector('[data-act="'+act+'"][data-v="'+i+'"]'))
  break}
  case 'examples':modal('Remover exemplos?','<p>Seus lançamentos, tarefas, hábitos e conversas serão mantidos. Os itens de exemplo que você editou também ficam.</p>'+btn('drop',0,'Remover só os exemplos','primary wide'));break
  case 'drop':for(const k of ['money','tasks','habits','goals','deals','outings'])state[k]=(state[k]||[]).filter(x=>!x.sample||x.expenses?.length||x.log?.length||k==='outings'&&state.tasks.some(t=>t.trip===x.id)||k==='deals'&&state.cashbook?.some(y=>y.deal===x.id))
@@ -1253,13 +1312,6 @@ function formatMoney(e){
 document.addEventListener('input',formatMoney)
 document.addEventListener('focusout',formatMoney)
 
-document.addEventListener('click',e=>{
- const button=e.target.closest('.quickDates button')
- if(!button)return
- const dateField=button.form.elements.namedItem('date')
- dateField.value=button.dataset.v
- dateField.dispatchEvent(new Event('input',{bubbles:true}))
-})
 document.addEventListener('input',e=>{
  const form=e.target.form
  if(!form?.querySelector('.entryMoney')||!['name','type'].includes(e.target.name))return
