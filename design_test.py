@@ -1,4 +1,4 @@
-"""Movimento do calendário, abertura do Juno e resistência idêntica por gesto."""
+"""Movimento do calendário, abertura do Juno e rolagem nativa nos painéis."""
 import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
@@ -13,7 +13,6 @@ with sync_playwright() as p:
     t.locator('[data-act=guest]').last.tap()
     ev('state=seed();go(0);date=day();render(false)')
     touch=t.context.new_cdp_session(t)
-    distances=[]
     for act,layer in [('profile','#inside'),('pending','.noticeScroll'),('s-open','#searchres'),('summary','#brief'),('chat','.history')]:
         t.tap(('.heroActions ' if act in ['summary','chat'] else '#tools ')+f'[data-act="{act}"]')
         if act in ['summary','chat']:
@@ -30,18 +29,14 @@ with sync_playwright() as p:
         t.wait_for_timeout(90)
         distance=el.evaluate("n=>parseFloat(n.style.translate.split(' ')[1])||0")
         touch.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-        print(act,distance)
-        if act=='pending':
-            assert distance==0 and el.evaluate("n=>getComputedStyle(n).overscrollBehaviorY")=="contain"
-            ev('Continuity.dismiss()');t.wait_for_function('!dlg.open')
-            continue
-        assert 0<distance<=32,act
-        distances.append(distance)
+        scroller=t.locator('dialog[open]') if act=='profile' else el
+        assert scroller.evaluate('n=>getComputedStyle(n).overscrollBehaviorY')=='contain',act
+        assert distance==0 and not ev("document.getAnimations().some(a=>a.id==='edgeReturn')"),act
         t.wait_for_timeout(420)
         assert not el.evaluate('n=>n.style.translate')
         ev('Continuity.dismiss()')
         t.wait_for_function('!dlg.open')
-    assert max(distances)-min(distances)<1
+    print("OK · rolagem nativa em perfil, avisos, busca, resumo e chat")
     for w in [390,320]:
         t.set_viewport_size({'width':w,'height':740})
         ev("""date='2026-12-21';go(3);render(false)

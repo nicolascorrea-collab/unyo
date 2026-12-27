@@ -10,7 +10,7 @@ O movimento responde ao gesto e ajuda a acompanhar a mudança. A pessoa pode toc
 | Ação redonda isolada | Reservar 44 px. Em fileiras densas, priorizar a altura e manter espaço entre ações. | studio.css · --tap-size |
 | Seleção em uma faixa | A borda da frente chega em 510 ms e a de trás em 550 ms. Ao inverter, continuar do ponto visível. Usar lilás na navegação e na Rotina. Preservar a cor do agente nas abas internas. | studio.css · --lead, --trail e --selection, continuity.js · glide |
 | Troca de semana | Manter os botões e o foco. Os números anteriores saem em 145 ms. Os novos começam aos 90 ms e chegam em 260 ms. | continuity.js · calendar |
-| Limite da rolagem | O conteúdo cede até 32 px. A resistência aumenta com a distância. Soltar devolve em 370 ms. Preservar digitação, gestos horizontais e edição de widgets. Notificações usa a resistência nativa do aparelho, sem mola adicional. | viewport.js · edgeReturn |
+| Limite da rolagem | Todas as telas seguem Notificações. O navegador controla a resistência e o retorno nas bordas. A intensidade depende do aparelho. | style.css e studio.css · overscroll-behavior-y: contain |
 | Perfil, busca e avisos | Aproximação em 320 ms. Uma abertura por vez. | continuity.js · liftPanel |
 | Conversas e resumo | Revelar desde o toque até o canto mais distante em 420 ms. Recolher em 275 ms. O texto mantém seu tamanho. | continuity.js · ripple |
 | Formulário | Subir pela base conforme a distância, até 360 ms. Voltar em 225 ms. | continuity.js · formMotion |
@@ -24,7 +24,7 @@ No Início, Family e Business, segurar o corpo por 480 ms abre a grade. Dentro d
 
 - Usar botões nativos, nome acessível e seleção com aria-pressed quando aplicável. Manter ações indisponíveis sem reação de toque.
 - Reservar gestos de personagem para o toque ou a chegada a um estado. Evitar repetir uma apresentação a cada letra digitada.
-- Manter a rolagem nativa no meio da lista. Para um novo painel com rolagem própria, incluir seu seletor em panes e desligar o efeito nativo de borda nesse elemento.
+- Manter a rolagem nativa até as bordas. Usar `overscroll-behavior-y: contain` em painéis com rolagem própria para evitar que o gesto passe à tela de trás. Reservar o arrasto manual para gestos de edição.
 - Em mudanças de data, preservar a estrutura com Continuity.patch. Para novas abas, manter a barra e usar Continuity.glide. Evitar animar o mesmo painel simultaneamente em CSS e JavaScript.
 - Respeitar Reduzir animações do app e do sistema. Usar Motion.reduced() em JavaScript e a combinação de prefers-reduced-motion e body:not(.quiet) em CSS.
 

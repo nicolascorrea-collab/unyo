@@ -223,7 +223,7 @@ dialog.confirmSheet[open]{width:min(430px,calc(100% - 24px));border-radius:28px;
 }
 
 /* Edição sobre a própria grade. */
-body.arranging{padding-bottom:calc(158px + env(safe-area-inset-bottom));overscroll-behavior:none}
+body.arranging{padding-bottom:calc(158px + env(safe-area-inset-bottom));overscroll-behavior:none contain}
 .arranging header{visibility:hidden}
 .arranging main [data-layout-inert]{opacity:.38}
 .layoutDock [hidden]{display:none!important}
@@ -647,7 +647,8 @@ header nav:not(.noTab)::before{background:var(--selection)}
 @media(hover:hover) and (pointer:fine){
  :is(.round,.chip,.soft,.prow,.dates button,.findAction,.period button):enabled:hover{background-color:var(--selection);color:var(--accent)}
 }
-html,body,dialog:not(.inboxSheet),dialog :is(#searchres,#brief,.history,.gallery,.studio){overscroll-behavior-y:none}
+/* A mesma resposta nativa de borda da lista de notificações. */
+.history,.cmtlist,.searchres,.careReport,.payments,.reading{overscroll-behavior-y:contain}
 .weekdays{
  --space:6px;--step:calc((100% + var(--space)) / 7);
  isolation:isolate;position:relative;gap:var(--space);grid-template-columns:repeat(7,minmax(0,1fr))

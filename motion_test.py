@@ -14,12 +14,12 @@ with sync_playwright() as p:
     t.locator('[data-act="guest"]').last.tap()
     ev('state=seed();date=day();go(0)')
     t.wait_for_timeout(750)
-    # Apenas a mola da Unyo atua, sem somar o elástico nativo.
+    # O retorno nas bordas fica a cargo do aparelho em todas as abas.
     for view in (0,1,3,4,5):
         ev('v=>go(v)',view)
-        assert ev("getComputedStyle(document.documentElement).overscrollBehaviorY")=='none'
+        assert ev("getComputedStyle(document.documentElement).overscrollBehaviorY")=='contain'
         assert not ev('main.style.translate')
-    assert ev("getComputedStyle(dlg).overscrollBehaviorY")=='none'
+    assert ev("getComputedStyle(dlg).overscrollBehaviorY")=='contain'
     ev('go(0)');t.wait_for_timeout(600)
     touch=t.context.new_cdp_session(t)
     def drag(sign):
@@ -38,9 +38,9 @@ with sync_playwright() as p:
         return distance
     for sign in [1,-1]:
         distance=drag(sign)
-        assert 0<sign*distance<=32,distance
+        assert distance==0,distance
     assert ev("getComputedStyle(document.querySelector('header .bar'),'::after').bottom")=='8px'
-    print('OK · resistência nas duas pontas, retorno e barras fixas')
+    print('OK · rolagem nativa nas duas pontas e barras fixas')
 
     t.tap('nav [data-v="3"]')
     assert ev("main.getAnimations().some(a=>a.id==='pageIn')")
