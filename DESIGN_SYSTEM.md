@@ -42,3 +42,10 @@ No iPhone, testar também a busca com teclado aberto, rolagem nas duas pontas e 
 - Manter uma ação principal por etapa. Deixar configurações e campos opcionais próximos do que modificam, recolhidos quando não forem necessários.
 - A navegação de áreas fica acima das abas internas e abaixo do cabeçalho e rodapé fixos. Em altura reduzida o menu deve rolar internamente. Verificar se cada opção pode ser tocada, inclusive com o menu aberto sobre a aba ativa.
 - A troca de contexto preserva as barras. Movimentos curtos acompanham a seleção, respeitando a preferência de redução de movimento.
+
+## Deixar claro quando cada ação acontece
+
+- Em todo registro, identificar o que aconteceu e quando. Usar data e hora atuais como ponto de partida quando fizer sentido e mostrar os campos editáveis antes de salvar. Uma nova medição acrescenta uma entrada ao histórico, mesmo se já houver outra no mesmo dia. Uma edição modifica apenas o registro escolhido.
+- Separar o que já aconteceu do que está planejado. Usar verbos específicos como “Registrar treino” e “Planejar treino”. Distinguir a dose de hoje do cadastro contínuo do remédio.
+- Em telas de acompanhamento, identificar explicitamente “Última medição”, “Hoje” ou o período exibido. Os filtros pertencem ao histórico e não alteram a data de um novo registro. Na confirmação, mostrar a data efetivamente salva.
+- Em exames, ordenar pela coleta. Distinguir mudança numérica, posição em relação à referência e avaliação clínica. Não interpretar direção como benefício. Quando faltarem limites ou forem diferentes, explicitar a limitação.
