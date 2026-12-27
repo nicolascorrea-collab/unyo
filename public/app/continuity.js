@@ -421,7 +421,7 @@ const FriendlyForms=(()=>{
    el.addEventListener('input',update);update();label.after(chips)
   }
   if(form.querySelector('.sublist')&&user){
-   form.querySelector('.subs').insertAdjacentHTML('beforeend',btn('planSteps',0,icon('spark',16)+'Sugerir passos com Lume','soft wide')+
+   form.querySelector('.subs').insertAdjacentHTML('beforeend',btn('planSteps',0,icon('spark',16)+'Sugerir passos','soft wide')+
     '<small class="stepHelp" role="status">Ao tocar, você envia só a descrição à IA. Revise antes de salvar.</small>')
   }
  }
@@ -433,7 +433,8 @@ const FriendlyForms=(()=>{
   if(crisis(title)){status.textContent=crisisText;return}
   busy(b,true)
   try{
-   const r=await askAI(2,'Divida esta tarefa em até quatro passos curtos no campo plano. Use o tipo tarefa, sem horários nem registros. Tarefa: '+title,[],[],[])
+   const agent=form.currentTaskAgent()
+   const r=await askAI(agent===3&&!Plans.has('zuri')?2:agent,'Divida esta tarefa em até quatro passos curtos no campo plano. Use o tipo tarefa, sem horários nem registros. Tarefa: '+title,[],[],[])
    if(!b.isConnected||!dlg.open)return
    if(name.value.trim()!==title){status.textContent='A descrição mudou. Peça novos passos.';return}
    const list=form.querySelector('.sublist'),existing=new Set([...list.querySelectorAll('input[type=text]')].map(x=>x.value.trim().toLowerCase()))

@@ -372,9 +372,8 @@ function prepareEntry(agent){
  if(!form||!names[agent])return
  const inside=$('#inside')
  inside.classList.add('entrySheet')
- inside.style.setProperty('--entryTint',colors[agent])
- inside.style.setProperty('--entryInk',['#06654f','#214fb2','#9b3811','#6132b4','#a62455','#835100','#5335a6'][agent])
- $('#title').insertAdjacentHTML('beforebegin','<span class="entryIcon">'+face(agent,38)+'</span>')
+ $('#title').insertAdjacentHTML('beforebegin','<span class="entryIcon"></span>')
+ paintEntry(agent)
  const saveButton=form.querySelector(':scope > button.primary.wide:not([type="button"])')
  if(saveButton){
   const footer=document.createElement('div')
@@ -382,6 +381,17 @@ function prepareEntry(agent){
   saveButton.before(footer)
   footer.append(saveButton)
  }
+}
+function paintEntry(agent){
+ const inside=$('#inside'),badge=inside.querySelector('.entryIcon')
+ if(!badge||badge.dataset.agent===String(agent))return
+ badge.dataset.agent=agent
+ badge.setAttribute('role','img')
+ badge.setAttribute('aria-label',names[agent])
+ badge.innerHTML=face(agent,38)
+ inside.style.setProperty('--entryTint',colors[agent])
+ inside.style.setProperty('--entryInk',['#06654f','#214fb2','#9b3811','#6132b4','#a62455','#835100','#5335a6'][agent])
+
 }
 function modal(title,html,submit,agent,panelClass=''){
  delete dlg.dataset.tour
@@ -452,13 +462,12 @@ function taskFields(x){
  return '<div class="two"><label>Repetir<select name="repeat">'+Object.entries(REPEAT).map(([k,v])=>'<option value="'+k+'"'+((x.repeat||'')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
   '<label>Aviso<select name="remind">'+Object.entries(REMIND).map(([k,v])=>'<option value="'+k+'"'+(String(x.remind??'')===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label></div>'+
   '<div class="two">'+Desk.option('Prioridade','priority',['Normal','Importante','Urgente'],x.priority??(x.prio?2:0))+field('Minutos (opcional)','duration',x.duration||'','number','min="1" max="720" placeholder="Sem duração"')+'</div>'+
-  Desk.option('Assistente','agent',names,x.agent??2)+
   '<fieldset class="subs"><legend>Checklist</legend><div class="sublist">'+subs.map((s,k)=>subRow(k,s)).join('')+'</div>'+btn('sub-add',0,icon('plus',16)+'Adicionar item','link')+'</fieldset>'
 }
 function subRow(k,s={}){return '<div class="subrow"><input type="checkbox" name="sd'+k+'"'+(s.done?' checked':'')+' aria-label="Feito"><input type="text" name="st'+k+'" value="'+esc(s.t||'')+'" maxlength="80" placeholder="Item"></div>'}
 function taskExtras(d,obj){
  const subs=[];for(let k=0;k<40;k++){if(d['st'+k]===undefined)continue;const t=d['st'+k].trim();if(t)subs.push({t,done:!!d['sd'+k]})}
- return {repeat:d.repeat||undefined,remind:d.remind===''?undefined:d.remind==='off'?'off':+d.remind,prio:undefined,priority:+d.priority,duration:+d.duration||undefined,agent:+d.agent,subs:subs.length?subs:undefined,series:d.repeat?(obj?.series||Date.now().toString(36)):undefined}
+ return {repeat:d.repeat||undefined,remind:d.remind===''?undefined:d.remind==='off'?'off':+d.remind,prio:undefined,priority:+d.priority,duration:+d.duration||undefined,agent:taskAgent(d.name,obj),subs:subs.length?subs:undefined,series:d.repeat?(obj?.series||Date.now().toString(36)):undefined}
 }
 // Ao concluir uma tarefa que repete, a próxima já entra na rotina.
 function nextDate(d,rule){const t=new Date(d+'T12:00');if(rule==='day')t.setDate(t.getDate()+1);else if(rule==='weekdays'){do t.setDate(t.getDate()+1);while([0,6].includes(t.getDay()))}else if(rule==='week')t.setDate(t.getDate()+7);else if(rule==='month'){const dd=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+1);t.setDate(Math.min(dd,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()))}return t.toISOString().slice(0,10)}
@@ -551,6 +560,20 @@ function edit(kind,id,message,fromDay){
  update((user?'Salvando na conta…':'Salvo no dispositivo'),f?'wallet':'')
  if(f)finance()
  })
+ if(kind==='tasks'){
+  const form=$('#inside form'),input=form.elements.namedItem('name')
+  const refresh=()=>{
+   if(!form.isConnected)return
+   const agent=form.currentTaskAgent()
+   form.dataset.entry=agent
+   paintEntry(agent)
+  }
+  let timer
+  input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(refresh,230)})
+  form.currentTaskAgent=()=>taskAgent(input.value,obj)
+  input.addEventListener('change',refresh)
+  refresh()
+ }
  // Comentários só seus, embaixo da tarefa ou do hábito.
  if(obj&&(h||kind==='tasks')&&typeof Comments!=='undefined')Comments.attach(kind,id)
 }
@@ -655,7 +678,7 @@ function interpret(message){
   const time=clock?pad(clock[1]||clock[3])+':'+(clock[2]||clock[4]||'00'):''
   const name=clean(clock?task[1].replace(clock[0],' '):task[1])
   if(!name||time.slice(3)>'59')return answer(2,'Tente “Tarefa: ligar para Ana amanhã às 14h”.')
-  return answer(2,[name,label,time].filter(Boolean).join(' · '),{kind:'tasks',name,date:target,time})
+  return answer(taskAgent(name),[name,label,time].filter(Boolean).join(' · '),{kind:'tasks',name,date:target,time})
  }
 }
 function plan(text,i){

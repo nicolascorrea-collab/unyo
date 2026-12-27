@@ -94,7 +94,7 @@ const Records=(()=>{
   }else{
    if(!['money','habits','tasks'].includes(d.kind))return
    const {kind,...x}=d
-   if(kind==='tasks')Object.assign(x,{agent:x.agent??2,done:false,time:x.time||''})
+   if(kind==='tasks')Object.assign(x,{agent:taskAgent(x.name),done:false,time:x.time||''})
    if(kind==='habits')x.days=[]
    state[kind].push(x);attach(m,x,d)
   }
