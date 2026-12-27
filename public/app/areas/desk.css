@@ -112,14 +112,27 @@
  .workBanner strong{font-size:28px}
 }
 @media(max-width:365px){.subnav button{padding-inline:4px}.workPanel{padding:15px}.workHero{padding:16px}}
-.pieBox{display:flex;align-items:center;gap:6%;justify-content:center;flex-wrap:wrap}
-.pieBox>div:last-child{min-width:140px;flex:1}
-.pie{width:42%;max-width:210px;min-width:116px;aspect-ratio:1;flex:none;border-radius:50%;margin:14px 0;animation:chartIn .62s both}
+.pieBox{display:grid;gap:22px}
+.pieRing{position:relative;width:min(100%,228px);margin:10px auto 0}
+.pie{display:block;width:100%;aspect-ratio:1;overflow:visible;animation:chartIn .62s both}
+.pieTotal{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:2px;pointer-events:none}
+.pieTotal small{color:var(--sub);font-size:13px}
+.pieTotal strong{font-size:25px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.pieTotal strong.long{font-size:20px}
+.pieList{min-width:0}
+.legendRow{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;column-gap:10px;row-gap:8px;padding:10px 0;min-height:0;text-align:left;font-size:15px;border-radius:0}
+.legendRow i{width:9px;height:9px;border-radius:50%;background:var(--dot)}
+.legendRow span{font-weight:500}
+.legendRow small{color:var(--sub);font-size:13px;font-weight:400}
+.legendRow b{min-width:78px;text-align:right;font-weight:550;white-space:nowrap}
+.legendRow em{grid-column:1/-1;height:4px;border-radius:4px;background:var(--pale);overflow:hidden}
+.legendRow u{display:block;height:100%;border-radius:inherit;background:var(--dot)}
+.pieList details{margin:0}
+.pieList summary{display:flex;align-items:center;justify-content:center;gap:5px;list-style:none;padding:13px 0 3px;color:var(--sub);font-size:14px;font-weight:500;cursor:pointer}
+.pieList summary::-webkit-details-marker{display:none}
+.pieList summary .ic{transform:rotate(90deg);transition:transform .2s}
+.pieList details[open] summary .ic{transform:rotate(-90deg)}
 @keyframes chartIn{from{opacity:0;transform:rotate(-45deg) scale(.78)}}
-.legendRow{width:100%;display:flex;align-items:center;justify-content:flex-start;text-align:left;padding:7px 0;gap:7px;font-size:14px}
-.legendRow i{border-radius:4px;height:12px;width:12px;flex:none}
-.legendRow b{margin-left:auto;font-size:13px;font-weight:560}
-.legendRow small{display:block;color:var(--sub);font-size:13px}
 .timelineRow{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
 .timelineRow .workRow{border:0}
 .finish{color:transparent;border:2px solid var(--line);border-radius:50%;height:28px;width:28px;flex:none}

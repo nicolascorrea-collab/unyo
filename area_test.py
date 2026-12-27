@@ -26,7 +26,7 @@ with sync_playwright() as p:
  tomorrow=t.evaluate('shift(day(),1)')
  tap('.toolbox [data-v="1"]')
  assert t.locator('.pie').count()
- act('category',1);act('budget');submit(cap='500')
+ tap('.legendRow[data-v="1"]');act('budget');submit(cap='500')
  eq('Desk.modules[1].finances().limits[1]===50000')
  tap(".workPanel details summary");act('installments');submit(name='Tablet',total='500,02',parts='3',date='2032-01-31')
  submit()

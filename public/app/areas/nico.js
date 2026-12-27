@@ -20,20 +20,30 @@
   const free=balance(m+'-31')-pending-late.reduce((s,b)=>s+b.amount,0)+bills.reduce((s,b)=>s+(b.income?b.amount:0),0)
   return {late,items,income,out,spent,bills,pending,free,limits}
  }
+ // Rosca com as fatias da maior para a menor. A lista mostra as cinco primeiras e guarda o resto em "Mais categorias".
  function pie({out,spent}){
   if(!out)return line('Adicione uma despesa para ver a distribuição por categoria.')
+  const items=spent.map((n,i)=>({n,i})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n)
+  // Fatias muito finas ganham uma largura mínima para continuarem visíveis e fáceis de tocar.
+  const sum=items.reduce((t,x)=>t+Math.max(x.n/out,.018),0),R=95,r=75,gap=items.length>1?.013:0
+  const at=(t,rad)=>(100+rad*Math.sin(t*2*Math.PI)).toFixed(2)+' '+(100-rad*Math.cos(t*2*Math.PI)).toFixed(2)
   let start=0
-  const slices=[],legend=[]
-  spent.forEach((n,i)=>{
-   if(!n)return
-   const pct=n/out
-   const pos=t=>[100+98*Math.sin(t*2*Math.PI),100-98*Math.cos(t*2*Math.PI)].join(' ')
-   const slice=pct===1?'<circle cx="100" cy="100" r="98"':'<path d="M100 100 L'+pos(start)+' A98 98 0 '+(pct>.5?1:0)+' 1 '+pos(start+pct)+' Z"'
-   slices.push(slice+' data-act="category" data-v="'+i+'" fill="'+palette[i]+'" stroke="var(--surface)" stroke-width="2"><title>'+categories[i]+' · '+money(n)+'</title></'+(pct===1?'circle':'path')+'>')
-   start+=pct
-   legend.push(link('category',i,'<i style="background:'+palette[i]+'"></i><span>'+categories[i]+'<small>'+money(n)+'</small></span><b>'+Math.round(pct*100)+'%</b>','legendRow'))
+  const slices=items.map(({n,i})=>{
+   const size=Math.max(n/out,.018)/sum,from=start+gap,to=start+size-gap*.2,big=to-from>.5?1:0
+   start+=size
+   const attrs=' data-act="category" data-v="'+i+'"',title='<title>'+categories[i]+' · '+money(n)+'</title>'
+   if(items.length===1)return '<circle cx="100" cy="100" r="85" fill="none" stroke="'+palette[i]+'" stroke-width="24"'+attrs+'>'+title+'</circle>'
+   const end=Math.max(to,from+.002)
+   return '<path d="M'+at(from,R)+' A'+R+' '+R+' 0 '+big+' 1 '+at(end,R)+' L'+at(end,r)+' A'+r+' '+r+' 0 '+big+' 0 '+at(from,r)+' Z" fill="'+palette[i]+'" stroke="'+palette[i]+'" stroke-width="4" stroke-linejoin="round"'+attrs+'>'+title+'</path>'
+  }).join('')
+  const top=items[0].n
+  const rows=items.map(({n,i})=>{
+   const pct=n*100/out
+   return link('category',i,'<i></i><span>'+categories[i]+'</span><small>'+(pct<1?'<1':Math.round(pct))+'%</small><b>'+money(n)+'</b><em><u style="width:'+Math.max(2,n*100/top)+'%"></u></em>','legendRow').replace('<button ','<button style="--dot:'+palette[i]+'" ')
   })
-  return '<div class="pieBox"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices.join('')+'<circle pointer-events="none" cx="100" cy="100" r="63" fill="var(--surface)"/><text pointer-events="none" x="100" y="107" text-anchor="middle" font-weight="650" font-size="'+Math.min(24,184/money(out).length)+'" fill="var(--ink)">'+esc(money(out))+'</text></svg><div>'+legend.join('')+'</div></div>'
+  const total=money(out)
+  return '<div class="pieBox"><div class="pieRing"><svg class="pie" viewBox="0 0 200 200" aria-hidden="true">'+slices+'</svg><div class="pieTotal"><small>Gastos do mês</small><strong'+(total.length>12?' class="long"':'')+'>'+esc(total)+'</strong></div></div>'+
+   '<div class="pieList">'+(rows.length>6?rows.slice(0,5).join('')+'<details><summary>Mais '+(rows.length-5)+' categorias'+icon('right',15)+'</summary>'+rows.slice(5).join('')+'</details>':rows.join(''))+'</div></div>'
  }
  function expenseRows(items,group=false){
   return items.map((x,j)=>(group&&x.date!==items[j-1]?.date?'<h3 class="dateGroup">'+(x.date===day()?'Hoje':fmt(x.date,{day:'numeric',month:'short',year:'numeric'}))+'</h3>':'')+row(x.purchase?'cardPart':'editM',x.purchase?state.bills.indexOf(x.purchase):state.money.indexOf(x.source||x),x.name,(group?'':short(x.date)+' · ')+(x.adjustment?'Ajuste':x.amount>0?isRefund(x)?'Reembolso':x.category||'Receita':x.category||category(x.name))+(x.refunded?' · '+money(x.refunded)+' devolvido':''),'<b class="'+(x.amount>0?'gain':'')+'" style="white-space:nowrap">'+money(x.amount)+'</b>')).join('')||line('Nenhum lançamento neste período.')
