@@ -435,7 +435,9 @@ dlg.onclose=()=>{if(!dlg.open){dlg.removeAttribute('data-from-profile');play.pau
 dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)Continuity.dismiss()}}
 function pickerText(type,value){
  if(type==='time')return value||'Escolher'
- return value?fmt(value,{day:'numeric',month:'short',year:'numeric'}):'Selecionar data'
+ if(!value)return 'Selecionar data'
+ const relative=value===day()?'Hoje':value===shift(day(),-1)?'Ontem':value===shift(day(),1)?'Amanhã':''
+ return relative?relative+' · '+fmt(value,{day:'2-digit',month:'2-digit'}):fmt(value,{dateStyle:'short'})
 }
 function field(title,name,value='',type='text',extra=''){
  if(type==='number'&&extra.includes('inputmode="decimal"')){
