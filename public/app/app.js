@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),dlg=$('dialog'),main=$('main')
-const paths={pill:'M10.5 20.5L20.5 10.5a5 5 0 0 0-7-7L3.5 13.5a5 5 0 0 0 7 7ZM8.5 8.5l7 7',scale:'M4 4H20V20H4ZM8 9Q12 5 16 9L13.5 11H10.5Z',food:'M7 3V21M4 3V8Q4 11 7 11Q10 11 10 8V3M17 21V3Q13 6 13 12H17',pulse:'M3 12H7L10 5L14 19L17 12H21',note:'M5 3H19V21H5ZM9 8H15M9 12H15M9 16H12',wind:'M3 9H14Q18 9 18 6Q18 4 16 4M3 13H19Q22 13 22 16Q22 18 20 18M3 17H12Q15 17 15 19',drop:'M12 3Q6 11 6 15A6 6 0 0 0 18 15Q18 11 12 3Z',card:'M4 5H20V19H4ZM12 8V16M8 12H16',shield:'M12 3L20 6V12Q20 18 12 21Q4 18 4 12V6ZM8.5 12l2.5 2.5 4.5-5',
+const paths={gear:'M10.1 5.0L10.4 2.3L13.6 2.3L13.9 5.0L15.6 5.8L17.7 4.0L20.0 6.3L18.2 8.4L19.0 10.1L21.7 10.4L21.7 13.6L19.0 13.9L18.2 15.6L20.0 17.7L17.7 20.0L15.6 18.2L13.9 19.0L13.6 21.7L10.4 21.7L10.1 19.0L8.4 18.2L6.3 20.0L4.0 17.7L5.8 15.6L5.0 13.9L2.3 13.6L2.3 10.4L5.0 10.1L5.8 8.4L4.0 6.3L6.3 4.0L8.4 5.8ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',pill:'M10.5 20.5L20.5 10.5a5 5 0 0 0-7-7L3.5 13.5a5 5 0 0 0 7 7ZM8.5 8.5l7 7',scale:'M4 4H20V20H4ZM8 9Q12 5 16 9L13.5 11H10.5Z',food:'M7 3V21M4 3V8Q4 11 7 11Q10 11 10 8V3M17 21V3Q13 6 13 12H17',pulse:'M3 12H7L10 5L14 19L17 12H21',note:'M5 3H19V21H5ZM9 8H15M9 12H15M9 16H12',wind:'M3 9H14Q18 9 18 6Q18 4 16 4M3 13H19Q22 13 22 16Q22 18 20 18M3 17H12Q15 17 15 19',drop:'M12 3Q6 11 6 15A6 6 0 0 0 18 15Q18 11 12 3Z',card:'M4 5H20V19H4ZM12 8V16M8 12H16',shield:'M12 3L20 6V12Q20 18 12 21Q4 18 4 12V6ZM8.5 12l2.5 2.5 4.5-5',
 file:'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',search:'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-4.2-4.2',cart:'M3 4h2l2.4 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20a1 1 0 1 0 0-.1M17 20a1 1 0 1 0 0-.1',
 chart:'M4 19V9M12 19V4M20 19v-6',list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11',
 activity:'M2 12h5l3-9 4 18 3-9h5',credit:'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
@@ -233,7 +233,7 @@ function stats(highlight,layout){
  if(view!==0||typeof Home==='undefined')return '<div class="stats">'+base.join('')+'</div>'
  const map={tasks:base[0],habits:base[1],money:base[2]}
  if(layout)return layout.order.filter(k=>layout.on.includes(k)).map(k=>Home.widget(k,map[k]??Home.card(k),layout)).join('')
- return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>Home.widget(k,map[k]??Home.card(k))).join('')+'</div>'+btn('homeEdit',0,icon('edit',16)+'Personalizar início','link wide homeEdit')
+ return '<div class="stats home" data-day="'+esc(date)+'">'+Home.order().map(k=>Home.widget(k,map[k]??Home.card(k))).join('')+'</div>'+btn('homeEdit',0,icon('gear',16)+'Personalizar início','link wide homeEdit')
 }
 function dropItem(v){
  const [k,n,series]=v.split(','),undo=checkpoint(),x=state[k]?.[n];if(!x)return
@@ -260,7 +260,7 @@ function rows(h=false,short=false){
 }
 // No Início as tarefas e os hábitos aparecem sempre, mesmo vazios: é por aqui que a conta nova começa.
 function agenda(short){return '<div class="panels dayLists"><section class="card list">'+heading(short?'Tarefas do dia':'Tarefas','editT',-1,'Tarefa')+rows(false,short)+(short&&tasks().filter(x=>!x.done).length>3?btn('stat',0,'Ver rotina completa'+icon('right',16),'link wide'):'')+'</section>'+(typeof Shared!=='undefined'?Shared.section(date,short):'')+'<section class="card list" id="habits">'+heading('Meus hábitos','editH',-1,'Hábito')+rows(true)+'</section></div>'}
-function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('edit',16),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+'<span class="dateText">'+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'}))+'</span>')+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
+function dateNav(){return '<div class="between day"><h2>'+(view===0?'Meu dia'+btn('homeEdit',0,icon('gear',17),'editGrid','Personalizar início'):'Minha rotina')+'</h2><div class="dates">'+btn('shift',-1,icon('left',16),'','Dia anterior')+btn('date',0,icon('date',17)+'<span class="dateText">'+(date===day()?'Hoje':fmt(date,{day:'numeric',month:'short'}))+'</span>')+btn('shift',1,icon('right',16),'','Próximo dia')+'</div></div>'}
 function team(logs=false){
  if(!logs)return Desk.teamPage()
  const ids=[...order].sort((a,b)=>(state.logs[b]?.at(-1)?.ts||0)-(state.logs[a]?.at(-1)?.ts||0))
@@ -424,7 +424,7 @@ function modal(title,html,submit,agent,panelClass=''){
 dlg.onclose=()=>{if(!dlg.open){dlg.removeAttribute('data-from-profile');play.pause();window.speechSynthesis?.cancel();talk=-1;summaryDay=null;document.body.append($('#toast'));rollover()}}
 dlg.onclick=e=>{if(e.target===dlg){let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)Continuity.dismiss()}}
 function pickerText(type,value){
- if(type==='time')return value||'Selecionar horário'
+ if(type==='time')return value||'Escolher'
  return value?fmt(value,{day:'numeric',month:'short',year:'numeric'}):'Selecionar data'
 }
 function field(title,name,value='',type='text',extra=''){

@@ -34,7 +34,7 @@
 /* A borda sai do respiro: botão com e sem contorno tem o mesmo tamanho */
 .flowchips .chip{padding:8.5px 14.5px}
 /* O toque alcança 48 px mesmo quando o desenho é menor */
-:is(.round.mini,.chip,.hchip,.link:not(.wide,.workRow),.quick,.check,.careCheck,.editGrid){position:relative}
+:where(.round.mini,.chip,.hchip,.link:not(.wide,.workRow),.quick,.check,.careCheck,.editGrid){position:relative}
 :is(.round.mini,.chip,.hchip,.link:not(.wide,.workRow),.quick,.editGrid)::before{content:"";position:absolute;inset-inline:0;top:50%;height:48px;translate:0 -50%;pointer-events:auto}
 :is(.round.mini,.quick,.editGrid)::before{inset-inline:auto;left:50%;width:44px;translate:-50% -50%}
 /* Fechar o dia */
@@ -116,3 +116,21 @@ fieldset legend{padding-inline:0}
 #inside .habitNow p{margin:0 0 12px;font-size:15px;color:var(--sub)}.habitNow b{color:var(--ink)}
 .habitOther{display:flex;gap:10px;align-items:flex-end;margin-top:18px}.habitOther label{flex:1;margin:0}.habitOther .soft{flex:none;min-height:51px;background:var(--pale);border-radius:99px}
 .dayPick.on{background:var(--ink);color:var(--surface)}
+/* Ajuste fica ao lado do título: engrenagem pequena, sem fundo. Lápis é só para editar conteúdo. */
+#title:has(.titleTool){display:flex;align-items:center;gap:4px}.titleTool{width:44px;height:44px;flex:none;color:var(--sub);border-radius:50%}
+.top>.round:first-child+h2{margin-right:auto;margin-left:10px}
+.editGrid{color:var(--sub)}
+/* O seletor e o anel dele ficam acima do que vem embaixo */
+.workNav{position:relative;z-index:6}
+/* Campos de escolha: a seta respeita a margem */
+#inside select:not(.stmtcat select),main select{-webkit-appearance:none;appearance:none;padding-right:42px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2373737c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;background-size:18px}
+/* Caixas de marcar: todas do mesmo tamanho */
+#inside .toggle{align-items:flex-start;line-height:1.35}#inside .toggle>input[type=checkbox]:not(.switch){-webkit-appearance:none;appearance:none;flex:none;width:24px;height:24px;min-height:0;margin:-2px 2px 0 0;padding:0;border:1.6px solid color-mix(in srgb,var(--sub) 45%,transparent);border-radius:8px;background:transparent center/15px no-repeat}
+#inside .toggle>input[type=checkbox]:not(.switch):checked{border-color:transparent;background-color:var(--entryInk,var(--tone,var(--accent)));background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+/* Dentro de um formulário, a escolha usa a cor do assistente */
+.entrySheet .wday input:checked+span{background:var(--entryInk)}.entrySheet .moneyKind input:checked+span{color:var(--entryInk)}.dark .entrySheet .moneyKind input:checked+span{color:var(--entryTint)}
+/* Lado a lado, o botão principal vem primeiro */
+.workBtns>.action:not(.soft,.link){order:-1}
+/* A janela já tem título: a vitrine dentro dela não repete */
+dialog .showcase h1{display:none}
+.passwordField>button{translate:0 6px}.dailyExtra .chip{background:#ffffffb8;margin-top:2px}.dark .dailyExtra .chip{background:#ffffff1c}

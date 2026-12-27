@@ -164,13 +164,14 @@ function quickTask(i,complete){
  if(dlg.open&&dlg.classList.contains('inboxSheet'))Inbox.open()
 }
 function summaryExtras(d){
- const e=state.diary?.[d]||{},moods=['Muito mal','Mal','Regular','Bem','Ótimo']
+ const e=state.diary?.[d]||{},moods=Care.moods
  const metrics=[e.water!=null?Setup.liters(e.water)+' de água':'Água pendente',e.sleep!=null?Tracker.dur(e.sleep)+' de sono':'Sono pendente',moods[e.mood]?'Humor · '+moods[e.mood]:'Humor pendente',e.move?e.move+' min de movimento':'',...(e.activities||[]).map(a=>a.name+(a.value?' · '+localNum(a.value)+' '+a.unit:''))]
  const late=state.tasks.filter(x=>x.date<d&&x.date<day()&&!x.done)
  const bills=projected(d.slice(0,7)).filter(x=>x.when===d)
  const goals=(state.goals||[]).filter(g=>g.current<g.target)
- const group=(title,items)=>items.length?'<div class="dailyBlock dailyExtra"><b>'+title+'</b><p>'+items.map(esc).join(' · ')+'</p></div>':''
- return group('Bem-estar',metrics.filter(Boolean))+group('Atrasadas',late.map(x=>x.name))+group('Contas do dia',bills.map(b=>b.name+' '+money(b.amount)))+group('Metas em andamento',goals.map(g=>g.name+' '+Math.round(100*g.current/g.target)+'%'))
+ const group=(title,items,tint='',extra='')=>items.length?'<div class="dailyBlock dailyExtra '+tint+'"><b>'+title+'</b><p>'+items.map(esc).join(' · ')+'</p>'+extra+'</div>':''
+ const open=d===day()&&DayClose.questions(d).length
+ return group('Bem-estar',metrics.filter(Boolean),'habit',open?btn('dayClose',d,'Completar o dia','chip'):'')+group('Atrasadas',late.map(x=>x.name))+group('Contas do dia',bills.map(b=>b.name+' '+money(b.amount)),'cash')+group('Metas em andamento',goals.map(g=>g.name+' '+Math.round(100*g.current/g.target)+'%'))
 }
 function habitDetail(h){
  const n=h.days.includes(date)?h.target:h.progress?.[date]||0

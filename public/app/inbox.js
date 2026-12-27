@@ -10,7 +10,7 @@ const Inbox=(()=>{
   const p=prefs()
   const options=(name,labels)=>'<div class="prefOptions">'+Object.entries(labels).map(([k,title])=>'<label><input type="radio" name="'+name+'" value="'+k+'" '+(p[name]===k?'checked':'')+'><span>'+title+'</span></label>').join('')+'</div>'
   const toggles=Object.entries(topics).map(([k,title])=>'<label class="alertSwitch">'+title+'<input type="checkbox" class="switch" name="'+k+'" '+(p[k]!==false?'checked':'')+'></label>').join('')
-  modal('Meus avisos','<form class="bellPrefs">'+(from==='bell'?btn('inbox-return',0,icon('left',16)+'Notificações','link'):'')+
+  modal('Meus avisos','<form class="bellPrefs">'+
    '<h3>No sino</h3>'+options('mode',modes)+'<p class="fine" id="modeHint"></p><h3>Tom da equipe</h3>'+options('tone',tones)+
    '<div class="alertSample">'+face(0,42)+'<span id="toneHint"></span></div>'+
    '<details class="moreTask"><summary><span>Escolher assuntos<small>Rotina, saúde, contas, estudos e Juno</small></span></summary>'+toggles+'</details>'+
@@ -21,6 +21,7 @@ const Inbox=(()=>{
     refresh()
     if(from==='bell')open();else profile()
    })
+  if(from==='bell')dlg.querySelector('.top').insertAdjacentHTML('afterbegin',btn('inbox-return',0,icon('left',18),'round','Voltar às notificações'))
   const form=dlg.querySelector('.bellPrefs')
   function preview(){
    const data=new FormData(form)
@@ -90,7 +91,7 @@ const Inbox=(()=>{
    '<div class="nempty">'+face(6,60)+'<b>Tudo em dia</b><span>Quando algo precisar de você, a equipe avisa aqui.</span></div>')+
    unreadCards+(old.length?'<h3 class="nsub">Anteriores<span>'+old.length+'</span></h3><div class="nlist">'+old.map(card).join('')+'</div>':'')+'</div>')
   dlg.classList.add('inboxSheet')
-  dlg.querySelector('.top').lastElementChild.insertAdjacentHTML('beforebegin',btn('inbox-settings','bell',icon('edit',18),'round','Personalizar notificações'))
+  dlg.querySelector('#title').insertAdjacentHTML('beforeend',btn('inbox-settings','bell',icon('gear',18),'titleTool','Personalizar notificações'))
   dlg.querySelector('.noticeScroll').scrollTop=y
  }
  document.addEventListener('click',e=>{

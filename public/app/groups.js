@@ -224,7 +224,7 @@ function Group(kind,cfg){
   const hidden=order.filter(k=>!layout.on.includes(k))
   return '<div class="gwgrid" data-kind="'+kind+'">'+cards(layout)+'</div>'+
    (hidden.length?'<div class="hiddenAreas">'+hidden.map(k=>btn('grp-tab',kind+':'+k.replace(/Extra$/,''),catalog[k].title,'chip')).join('')+'</div>':'')+
-   btn('grp-arrange',kind,icon('edit',16)+'Personalizar meu painel','link wide')
+   btn('grp-arrange',kind,icon('gear',16)+'Personalizar meu painel','link wide')
  }
  let dashboard
  function arrange(key){if(dashboard)Home.customize(key,dashboard)}
