@@ -5,7 +5,7 @@ const Desk=(()=>{
  const themes=['#036853','#204eb8','#a13a11','#6535be','#af225a','#875100','#5634b5']
  const modules=[],actions=new Map()
  const symbols=[
-  ['heart','pill','chart','date','activity','drop','pulse','folder'],['chart','list','date','wallet','credit'],
+  ['heart','pill','chart','date','activity','drop','pulse','folder','food'],['chart','list','date','wallet','credit'],
   ['date','list','clock','folder'],['funnel','team','chart','wallet'],
   ['date','book','stack','circle','quiz'],['sun','pin','team','arrows'],
   ['home','date','list','chart']

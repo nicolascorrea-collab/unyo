@@ -66,7 +66,7 @@ const ViviHistory=(()=>{
   const list=groups(items)
   el.innerHTML=list.length?'<h2>Por indicador</h2>'+line('Abra para ver todas as coletas. Nome, unidade, material e método precisam coincidir. Confira o laudo original antes de comparar.')+
    list.map(g=>card(g,items)).join('')+line('Subir ou cair não define melhora ou piora. Se o laudo indicar valor crítico, procure atendimento imediato.')+
-   link('visit',0,'Planejar consulta','soft wide')+'<button class="link wide" type="button" data-local-remove="all">Apagar histórico local</button>':
+   link('doctor',0,'Ver junto com minhas medidas','soft wide')+link('visit',0,'Planejar consulta','link wide')+'<button class="link wide" type="button" data-local-remove="all">Apagar histórico local</button>':
    line('A primeira coleta será seu ponto de partida. A partir da segunda, veja o que subiu, caiu ou voltou à faixa do laboratório.')
   el.onclick=e=>{
    const b=e.target.closest('[data-local-remove]')
@@ -177,5 +177,18 @@ const ViviHistory=(()=>{
     try{await review(account,[x],[],document.getElementById('labEntry'))}catch{failed()}
    },0)
  })
- return {page}
+ // Não inserir dados locais no estado, na conversa ou no texto compartilhável.
+ async function visit(){
+  const account=owner(),items=await saveLocal(account)
+  if(owner()!==account)return ''
+  if(!items.length)return line('Nenhum resultado conferido neste navegador. Adicione os laudos na aba Exames.')
+  return line('Duas coletas mais recentes por indicador, mesmo antes dos últimos 30 dias. Leve os laudos originais.')+
+   groups(items).map(g=>{
+    const x=g[0]
+    return '<div class="labReview"><b>'+esc([x.name,x.sample,x.method].filter(Boolean).join(' · '))+'</b>'+
+     g.slice(0,2).map(t=>'<span>'+esc(when(t.date)+' · '+label(t))+'<small>'+esc(range(t))+'</small></span>').join('')+
+     guidance(g)+'</div>'
+   }).join('')
+ }
+ return {page,visit}
 })()

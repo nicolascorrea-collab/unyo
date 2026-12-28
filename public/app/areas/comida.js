@@ -4,8 +4,8 @@ const Food=(()=>{
  const TYPES=['Café da manhã','Almoço','Lanche','Jantar']
  const settings=()=>Care.health().food||{}
  const meals=d=>state.diary?.[d]?.meals||[]
- const numbers=()=>!settings().hide&&!settings().care
- const kcal=d=>{const a=meals(d).filter(m=>m.kcal>0);return a.length?a.reduce((n,m)=>n+m.kcal,0):null}
+ const numbers=()=>!settings().hide&&!settings().care&&!(settings().age&&settings().age<18)
+ const kcal=d=>{const a=meals(d).filter(m=>m.kcal>0);return a.length?a.reduce((n,m)=>n+Number(m.kcal),0):null}
  const guess=(t=Care.clock())=>t<'10:30'?0:t<'15:00'?1:t<'18:30'?2:3
  // Faixas de triagem para adultos de 20 a 59 anos. Classificar antes de arredondar.
  function bmi(f=settings(),kg=Care.health().weight){
@@ -63,27 +63,113 @@ const Food=(()=>{
   const m=state.menu?.items[i];if(!m||m.done)return
   const undo=checkpoint(['diary','menu']);if(change(()=>{m.done=true;F.add(day(),m)}))note(F.TYPES[m.type]+' registrado',undo)
  })
- on('meal',i=>{
-  const saved=i!==''&&i!=null?F.meals(day())[+i]:null,x=saved||Care.mealDraft||{};Care.mealDraft=null
-  form(saved?'Corrigir refeição':'Refeição',chips(['type','Qual?'],F.TYPES,x.type??F.guess())+field('O que foi?','text',x.text||'','text','maxlength="200" required placeholder="Ex.: arroz, feijão e frango"')+
-   (F.numbers()?field('Calorias aproximadas · opcional','kcal',x.kcal||'','number','min="1" max="6000" step="1"')+(user?btn('mealGuess',0,icon('spark',17)+'Estimar com a IA','soft wide'):''):'')+
-   '<details class="foldy"><summary>Como caiu?'+icon('right',15)+'</summary>'+chips(['feel','Depois de comer'],['Bem','Normal','Pesou'],x.feel??-1)+'</details>','Salvar',d=>{
+ // Datas do diário não mudam o dia selecionado na Rotina.
+ let picked='',opened=''
+ const chosen=()=>opened===day()&&picked?picked:day()
+ const select=d=>{opened=day();picked=d}
+ const show=d=>d===day()?'Hoje':d===shift(day(),-1)?'Ontem':fmt(d,{dateStyle:'medium'})
+ const valid=d=>d>='1900-01-01'&&d<=day()&&day(d+'T12:00')===d
+ const feelings=['Caiu bem','Normal','Pesou']
+ function repeats(d){
+  const seen=new Set(),out=[]
+  for(let j=1;j<=30&&out.length<4;j++){
+   const date=shift(d,-j)
+   F.meals(date).forEach((m,i)=>{
+    const k=Desk.plain(m.text||'')
+    if(!k||seen.has(k)||out.length>=4)return
+    seen.add(k);out.push({m,i,date})
+   })
+  }
+  return out
+ }
+ F.diary=()=>{
+  const d=chosen(),items=F.meals(d),sum=F.numbers()?F.kcal(d):null
+  const week=Desk.week(d),recent=repeats(d),menu=d===day()&&state.menu?.date===day()?state.menu.items:[]
+  const head='<div class="vMealNav">'+btn('foodDay',shift(d,-7),icon('left',18),'round','Semana anterior')+
+   btn('foodDate',0,icon('date',17)+esc(show(d)),'link','Escolher data')+
+   '<button type="button" class="round" data-act="foodDay" data-v="'+(shift(d,7)>day()?day():shift(d,7))+'" aria-label="Próxima semana" '+(week.includes(day())?'disabled':'')+'>'+icon('right',18)+'</button></div>'
+  const strip='<div class="vMealWeek">'+week.map(x=>{
+   const n=F.meals(x).length
+   return '<button type="button" data-act="foodDay" data-v="'+x+'" aria-label="'+esc(show(x)+' · '+n+(n===1?' refeição':' refeições'))+'" aria-pressed="'+(x===d)+'" '+(x>day()?'disabled':'')+'><small>'+fmt(x,{weekday:'short'}).slice(0,3)+'</small><b>'+Number(x.slice(-2))+'</b><i class="'+(n?'filled':'')+'"></i></button>'
+  }).join('')+'</div>'
+  const entries=items.map((m,i)=>({m,i})).sort((a,b)=>(a.m.time||'').localeCompare(b.m.time||''))
+  const logged=entries.map(({m,i})=>Desk.row('meal',d+'|'+i,m.text||F.TYPES[m.type],[m.time,F.TYPES[m.type],feelings[m.feel],F.numbers()&&m.kcal?localNum(m.kcal)+' kcal':''].filter(Boolean).join(' · '),icon('edit',16))).join('')
+  const title=items.length?items.length+(items.length===1?' refeição':' refeições'):'O que você comeu?'
+  const days=week.filter(x=>x<=day()&&F.meals(x).length),total=days.reduce((n,x)=>n+F.meals(x).length,0)
+  return '<section class="workPanel vMeals">'+head+strip+(d===day()?'':link('foodDay',day(),'Voltar para hoje','link wide'))+
+   '<h2>'+title+'</h2>'+(sum?line('Cerca de '+localNum(sum)+' kcal registradas'+(items.some(m=>!m.kcal)?' · total parcial':'')):'')+
+   buttons(link('meal',d+'|',icon('plus',17)+'Registrar refeição'))+logged+'</section>'+
+   (recent.length?Desk.panel('Repetir um prato',line('Confira a porção e o horário antes de salvar.')+recent.map(({m,i,date})=>Desk.row('foodRepeat',date+'|'+i,m.text,show(date),icon('plus',18))).join('')):'')+
+   (d===day()?Desk.panel('Cardápio de hoje',menu.map((m,i)=>Desk.row('menuEat',i,m.text,F.TYPES[m.type],icon(m.done?'check':'plus',18))).join('')+buttons(link('foodChat','Monte um cardápio simples para hoje',icon('chat',16)+'Planejar com a Vivi','soft'))):'')+
+   (total?Desk.panel('Nesta semana',line(total+(total===1?' refeição anotada em ':' refeições anotadas em ')+days.length+(days.length===1?' dia.':' dias.'))+link('foodGoal',0,'Peso e objetivos','link wide')):'')
+ }
+ on('foodOpen',()=>{select(day());Desk.select(8)})
+ on('foodDay',d=>{
+  if(!valid(d)||d===chosen())return
+  const direction=d>chosen()?1:-1
+  const old=main.querySelector('.vMealWeek [aria-pressed=true]')
+  const sameWeek=Desk.week(chosen()).includes(d)
+  select(d);Desk.refreshPeriod(direction)
+  if(sameWeek&&old?.isConnected)Continuity.glide(old,main.querySelector('.vMealWeek [aria-pressed=true]'))
+ })
+ on('foodDate',()=>form('Dia das refeições',field('Data','date',chosen(),'date','min="1900-01-01" max="'+day()+'" required'),'Ver dia',d=>{
+  if(!valid(d.date))return warn('Escolha hoje ou um dia anterior.')
+  dlg.close();Desk.run('foodDay',d.date)
+ }))
+ on('foodRepeat',v=>{
+  const [d,i]=v.split('|'),m=F.meals(d)[i]
+  if(m)meal(chosen()+'|',{type:m.type,text:m.text,kcal:m.kcal})
+ })
+ on('meal',v=>{const draft=Care.mealDraft;Care.mealDraft=null;meal(v,draft)})
+ function meal(v,draft){
+  const [date,index]=String(v??'').includes('|')?v.split('|'):[day(),String(v??'')]
+  const saved=index!==''?F.meals(date)[+index]:null
+  if(!valid(date)||index!==''&&!saved)return warn('Abra o diário novamente.')
+  const x=draft||saved||{},time=x.time||Care.clock()
+  form(saved?'Corrigir refeição':'Refeição',field('O que foi?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+
+   chips(['type','Refeição'],F.TYPES,x.type??F.guess(time))+
+   '<div class="two">'+field('Data','date',draft?.date||date,'date','required min="1900-01-01" max="'+day()+'"')+field('Horário','time',time,'time','required')+'</div>'+
+   (F.numbers()?field('Calorias aproximadas (opcional)','kcal',x.kcal||'','number','min="1" max="6000" step="1"')+(user?btn('mealGuess',0,icon('spark',17)+'Estimar com a IA','soft wide'):''):'')+
+   '<details class="foldy"'+(x.feel!=null?' open':'')+'><summary>Como caiu?'+icon('right',15)+'</summary>'+chips(['feel','Depois de comer'],feelings,x.feel??-1)+'</details>','Salvar',d=>{
+    if(!d.text.trim())return warn('Escreva o que você comeu.')
+    if(!valid(d.date)||d.date===day()&&d.time>Care.clock())return warn('Escolha um horário que já passou.')
+    if(saved&&F.meals(date)[index]!==saved)return warn('O registro mudou. Abra a refeição novamente.')
     const undo=checkpoint(['diary'])
     if(change(()=>{
-     const m={type:+d.type,text:d.text.trim(),time:x.time,kcal:+d.kcal||(F.numbers()?0:x.kcal),...(d.feel!==undefined?{feel:+d.feel}:{})}
-     if(saved){const e=Care.write(day()),k=e.meals.indexOf(saved);F.add(day(),m);e.meals[k]=e.meals.pop()}else F.add(day(),m)
+     const m={...saved,type:+d.type,text:d.text.trim(),time:d.time,kcal:F.numbers()?+d.kcal||0:saved?.kcal,...(d.feel!==undefined?{feel:+d.feel}:{})}
+     if(saved&&date===d.date)Care.write(date).meals[index]=m
+     else{
+      if(saved)removeMeal(date,index)
+      F.add(d.date,m)
+     }
+     if(Desk.index===0&&Desk.tab===8)select(d.date)
     }))note('Refeição salva',undo)
-   },saved?link('mealDrop',i,'Excluir refeição','danger'):'')
+   },saved?link('mealDrop',date+'|'+index,'Excluir refeição','danger wide'):'')
+  dlg.querySelector('form').resumeMeal=data=>meal(v,{...data,type:+data.type,feel:data.feel==null?null:+data.feel})
+ }
+ function removeMeal(date,index){
+  const e=Care.write(date)
+  e.meals.splice(+index,1)
+  if(!e.meals.length)delete e.meals
+ }
+ on('mealDrop',v=>{
+  const [date,index]=v.split('|'),saved=F.meals(date)[index]
+  if(!saved)return
+  Desk.remove('Excluir refeição?',saved.text,()=>{
+   if(F.meals(date)[index]!==saved)return warn('O registro mudou.')
+   const undo=checkpoint(['diary'])
+   if(change(()=>removeMeal(date,index)))note('Refeição excluída',undo)
+  })
  })
- on('mealDrop',i=>{const undo=checkpoint(['diary']);if(change(()=>{const e=Care.write(day());e.meals.splice(+i,1);if(!e.meals.length)delete e.meals}))note('Refeição excluída',undo)})
  on('mealGuess',async()=>{
   const f=dlg.querySelector('form'),b=dlg.querySelector('[data-act=mealGuess]'),text=f?.elements.text.value.trim()
   if(!text)return warn('Escreva o que você comeu.')
-  if(!state.memory?.healthChat)return CareAI.askConsent(()=>{Care.mealDraft={type:+f.elements.type.value,text};Desk.run('meal','')})
+  if(!state.memory?.healthChat){const data=Object.fromEntries(new FormData(f));return CareAI.askConsent(()=>f.resumeMeal(data))}
   b.disabled=true;b.textContent='Calculando…'
   try{
    const r=await askAI(0,'Registre esta refeição com as calorias aproximadas, sem plano: '+text,[],[],[]),n=(r.care||[]).filter(x=>x.type==='refeicao').reduce((s,x)=>s+(x.kcal||0),0)
-   if(f.isConnected&&n)f.elements.kcal.value=n;else if(f.isConnected)warn('Não consegui estimar. Descreva um pouco mais.')
+   if(f.isConnected&&f.elements.text.value.trim()!==text)warn('A descrição mudou. Tente estimar novamente.')
+   else if(f.isConnected&&n)f.elements.kcal.value=n;else if(f.isConnected)warn('Não consegui estimar. Descreva um pouco mais.')
   }catch{warn('A IA não respondeu agora. Você pode salvar sem o número.')}
   if(b.isConnected){b.disabled=false;b.textContent='Estimar de novo'}
  })

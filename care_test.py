@@ -24,6 +24,33 @@ with sync_playwright() as p:
   ev("document.querySelector('#inside form').requestSubmit()")
  t.locator('.skipIntro').tap();t.locator('[data-act="guest"]').last.tap()
  ev("state=fresh('Alex');state.setup={health:true};state.profile={health:{wake:'07:00',sleep:'23:00',goal:2000}};date=day();Desk.open(0)")
+ # Fluxo das metas e das refeições. Trocar a data de uma refeição preserva os outros registros.
+ run('vGoals');test("dlg.innerText.includes('Treinos')")
+ run('vGoalEdit');send(hours='7,5',waterMl=2200,training=180)
+ test("Care.sleepGoal()===7.5&&Care.health().goal===2200&&state.exerciseGoal===180")
+ t.locator('#toast button').tap()
+ test("Care.health().goal===2000&&Care.sleepGoal()===8")
+ t.locator('[data-act=foodOpen]').tap()
+ test("Desk.tab===8&&document.querySelector('.vMealWeek')")
+ past=ev('shift(day(),-1)')
+ run('foodDay',past);run('meal',past+'|');send(text='Omelete',time='09:00',kcal=120)
+ test("Food.kcal(shift(day(),-1))===120&&date===day()")
+ run('foodDay',ev('day()'));t.locator('[data-act=foodRepeat]').first.tap()
+ test("dlg.querySelector('[name=text]').value==='Omelete'")
+ send(time='10:30')
+ test("Food.kcal(day())===120&&Care.report().includes('ALIMENTAÇÃO')")
+ run('meal',ev('day()')+'|0');send(date=past,time='12:00')
+ test("!Food.meals(day()).length&&Food.meals(shift(day(),-1)).length===2")
+ ev("state.diary={};Desk.select(0)")
+ # Os exames podem ser vistos ao lado das métricas, sem entrarem na prévia de compartilhamento.
+ run('historyManual');send(collected=past,marker='Ferro',reading='46',unit='µg/dL',lo=50,hi=150)
+ t.locator('#labReview input[type=checkbox]').first.check()
+ send()
+ t.wait_for_function('!dlg.open')
+ run('doctor');run('vVisitLabs')
+ t.wait_for_selector('#localVisit .labReview')
+ test("document.querySelector('#localVisit').innerText.includes('Ferro')&&!document.querySelector('.careReport').innerText.includes('Ferro')")
+ ev('dlg.close()')
  # Remédios: horários, estoque, desfazer, pular, dias e histórico
  run('med','');send(name='Losartana',dose='50 mg',count=2,stock=5)
  test("state.meds.length===1&&state.meds[0].times.join()==='08:00,20:00'&&Care.daysLeft(state.meds[0])===2")
@@ -58,8 +85,8 @@ with sync_playwright() as p:
  # Referência de calorias: conta conhecida, com proteção para quem não deve receber número
  test("Food.target({sex:1,age:30,height:180,activity:0,goal:0},80)===2300&&Food.target({sex:0,age:25,height:160,activity:0,goal:1},45)===1650-0*1||Food.target({sex:0,age:25,height:160,activity:0,goal:1},45)===Food.target({sex:0,age:25,height:160,activity:0,goal:0},45)")
  test("Food.target({sex:0,age:60,height:150,activity:0,goal:1},50)>=1300&&Food.target({sex:0,age:16,height:160,activity:0,goal:1},60)===null&&Food.target({sex:0,age:30,height:160,care:true},60)===null&&Food.lowest(170)===54")
- run('foodGoal');send(goal=1,sex=1,age=30,height=180,weight='85',activity=1);t.wait_for_selector('text=Cerca de');test("Food.target()>1800&&Food.target()<2500");ev("dlg.close()")
- run('foodGoal');send(aim=50);test("dlg.open&&Care.health().weightGoal===undefined");ev("dlg.close()")
+ run('foodGoal');send(age=30,height=180,weight='85');t.locator('dialog details summary').tap();t.wait_for_timeout(350);send(goal=1,sex=1,activity=1);t.wait_for_selector('text=Estimativa de');test("Food.target()>1800&&Food.target()<2500");ev("dlg.close()")
+ run('foodGoal');send();send(aim=50);test("dlg.open&&Care.health().weightGoal===undefined");ev("dlg.close()")
  # Treinos entram no movimento do dia, sem contar duas vezes
  ev("state.diary[day()].move=10");run('quickWorkout');send(kind=0,fast=45);test("Care.movement(day())===55&&state.diary[day()].move===10")
  run('quickWorkout');send(kind=2,fast=30);t.wait_for_selector('.lastSet',state='attached');send(name='Agachamento',sets=3,reps=10,load='42,5')
@@ -150,7 +177,7 @@ with sync_playwright() as p:
   t.set_viewport_size({'width':w,'height':760})
   for dark in(False,True):
    ev("d=>{state.dark=d;state.profile.health.cycle=true}",dark)
-   for tab in range(8):
+   for tab in range(9):
     ev("n=>Desk.open(0,'pushState',day(),n)",tab);assert ev("document.documentElement.scrollWidth<=innerWidth"),(w,dark,tab)
    for act,v in(('careMore',0),('measureMenu',0),('med',''),('moodSheet',ev('day()')),('cycleSheet',0),('emergency',0),('emergencyEdit',0),('doctor',0),('daySheet',ev('day()')),('meal',''),('foodSheet',0),('foodGoal',0),('symptom',0),('quickWorkout',0),('breathe',0),('logSleep',0),('sip',0),('dayClose',''),('dayNext',0),('setupHealth',0)):
     ev("dlg.open&&dlg.close()");run(act,v);assert ev("dlg.open&&dlg.scrollWidth<=dlg.clientWidth+1"),(w,dark,act)

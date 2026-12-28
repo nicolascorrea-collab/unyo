@@ -35,7 +35,7 @@ state.diary['2026-08-02']={flow:1}
 check(!Care.cycle().next,'irregular')
 state.measures=[{kind:'pressure',date:day(),time:'09:00',v:120,v2:80,id:'one'}]
 const m=Desk.modules[0]
-check(m.tool.tab===4&&m.tabs.length===8,'tabs')
+check(m.tool.tab===4&&m.tabs.length===9,'tabs')
 check(m.page(5).includes('cycleBoard')&&m.page(6).includes('120 por 80')&&m.page(7).includes('Meus exames'),'UI')
 const lab={name:'Ferro',unit:'µg/dL',sample:'soro',method:'A',value:37,low:50,high:140}
 function compare(changes={},more=[]){return compareLabs([{date:'2026-10-01',items:[{...lab,value:52,...changes},...more]},{date:'2026-09-01',items:[lab]}]).rows}
