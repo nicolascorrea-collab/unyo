@@ -123,16 +123,26 @@ const Food=(()=>{
   if(m)meal(chosen()+'|',{type:m.type,text:m.text,kcal:m.kcal})
  })
  on('meal',v=>{const draft=Care.mealDraft;Care.mealDraft=null;meal(v,draft)})
+ // Quatro desenhos pequenos, legíveis sem depender de cor ou de emoji.
+ const plates=[
+  '<path fill="#ffc773" d="M8 15C2 8 10 4 16 5c7-1 14 3 8 10v10H8z"/><path fill="#ffe8af" d="M11 14c-4-5 3-6 5-6s9 1 5 6v8H11z"/><path d="M14 15h.2m4 0h.2m-4 3q2 2 4 0"/>',
+  '<path d="m19 14 6-11m-2 12 6-9"/><path fill="#fff7da" d="M5 16c-1-4 2-7 5-7 2-5 9-5 11 0 4 0 7 3 6 7z"/><path fill="#ff9671" d="M4 15h24q-2 11-12 11T4 15Z"/><path d="M12 27h8m-9-15 2-1m4-2 1 1"/>',
+  '<path fill="#f78874" d="M16 11C4 4 1 19 10 26q3 2 6 0 3 2 6 0c9-7 6-22-6-15Z"/><path fill="#73d79d" d="M16 10q1-8 9-6-1 6-9 6Z"/><path d="M16 11q0-5-4-7"/><path stroke="white" d="M10 15q-2 2-1 4"/>',
+  '<path d="M11 10c3-3-3-3 0-6m6 6c3-3-3-3 0-6m6 6c3-3-3-3 0-6"/><path fill="#96c9ff" d="M6 16h20q0 9-10 10T6 16Z"/><ellipse fill="#ffd37c" cx="16" cy="16" rx="10" ry="3"/><path d="M3 24q13 7 26 0M11 16h1m4-1h1"/>'
+ ]
+ const mealTypes=selected=>'<fieldset class="mealTypes"><legend>Qual refeição?</legend>'+F.TYPES.map((type,i)=>
+  '<label><input type="radio" name="type" aria-label="'+type+'" value="'+i+'" '+(i===selected?'checked':'')+'><span><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#513833" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+plates[i]+'</svg>'+(i?type:'Café')+'</span></label>').join('')+'</fieldset>'
  function meal(v,draft){
   const [date,index]=String(v??'').includes('|')?v.split('|'):[day(),String(v??'')]
   const saved=index!==''?F.meals(date)[+index]:null
   if(!valid(date)||index!==''&&!saved)return warn('Abra o diário novamente.')
   const x=draft||saved||{},time=x.time||Care.clock()
-  form(saved?'Corrigir refeição':'Refeição',field('O que foi?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+
-   chips(['type','Refeição'],F.TYPES,x.type??F.guess(time))+
+  form(saved?'Corrigir refeição':'Refeição',field('O que você comeu?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+
+   mealTypes(x.type??F.guess(time))+
    '<div class="two">'+field('Data','date',draft?.date||date,'date','required min="1900-01-01" max="'+day()+'"')+field('Horário','time',time,'time','required')+'</div>'+
+   '<details class="foldy mealExtra"'+(x.feel!=null||F.numbers()&&x.kcal||draft?.expanded?' open':'')+'><summary><span>Mais detalhes<small>'+(F.numbers()?'Calorias e como caiu':'Como caiu')+'</small></span>'+icon('right',16)+'</summary>'+
    (F.numbers()?field('Calorias aproximadas (opcional)','kcal',x.kcal||'','number','min="1" max="6000" step="1"')+(user?btn('mealGuess',0,icon('spark',17)+'Estimar com a IA','soft wide'):''):'')+
-   '<details class="foldy"'+(x.feel!=null?' open':'')+'><summary>Como caiu?'+icon('right',15)+'</summary>'+chips(['feel','Depois de comer'],feelings,x.feel??-1)+'</details>','Salvar',d=>{
+   chips(['feel','Como você se sentiu?'],feelings,x.feel??-1)+'</details>',saved?'Salvar alterações':'Registrar refeição',d=>{
     if(!d.text.trim())return warn('Escreva o que você comeu.')
     if(!valid(d.date)||d.date===day()&&d.time>Care.clock())return warn('Escolha um horário que já passou.')
     if(saved&&F.meals(date)[index]!==saved)return warn('O registro mudou. Abra a refeição novamente.')
@@ -147,7 +157,7 @@ const Food=(()=>{
      if(Desk.index===0&&Desk.tab===8)select(d.date)
     }))note('Refeição salva',undo)
    },saved?link('mealDrop',date+'|'+index,'Excluir refeição','danger wide'):'')
-  dlg.querySelector('form').resumeMeal=data=>meal(v,{...data,type:+data.type,feel:data.feel==null?null:+data.feel})
+  dlg.querySelector('form').resumeMeal=data=>meal(v,{...data,expanded:true,type:+data.type,feel:data.feel==null?null:+data.feel})
  }
  function removeMeal(date,index){
   const e=Care.write(date)

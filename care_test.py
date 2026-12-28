@@ -52,7 +52,10 @@ with sync_playwright() as p:
  test("document.querySelector('#localVisit').innerText.includes('Ferro')&&!document.querySelector('.careReport').innerText.includes('Ferro')")
  ev('dlg.close()')
  # Remédios: horários, estoque, desfazer, pular, dias e histórico
- run('med','');send(name='Losartana',dose='50 mg',count=2,stock=5)
+ run('med','');send(name='Losartana',dose='50 mg');test('!state.meds?.length')
+ t.locator('.formJourney button').tap()
+ test("dlg.querySelector('[name=name]').value==='Losartana'&&!state.meds?.length")
+ send();send(count=2,stock=5)
  test("state.meds.length===1&&state.meds[0].times.join()==='08:00,20:00'&&Care.daysLeft(state.meds[0])===2")
  ev("dlg.open&&dlg.close();Desk.open(0)")
  assert 'Losartana' in t.inner_text('.careNext'),t.inner_text('.careNext')
@@ -66,7 +69,7 @@ with sync_playwright() as p:
  run('refill',ev("state.meds[0].id"));send(amount='45,90')
  test("state.tasks.at(-1).name==='Comprar Losartana'&&state.bills.at(-1).amount===4590&&!document.querySelector('.careLow')")
  ev("state.meds[0].days=[(new Date(day()+'T12:00').getDay()+1)%7]");test("Care.dosesOn(day()).length===0&&Care.dosesOn(shift(day(),1)).length===2")
- ev("state.profile.health.card={allergies:'Dipirona, poeira'}");run('med','');send(name='Dipirona Gotas',count=0)
+ ev("state.profile.health.card={allergies:'Dipirona, poeira'}");run('med','');send(name='Dipirona Gotas');send(count=0)
  t.wait_for_selector('text=Confira antes de tomar');ev("dlg.close()")
  # Humor com motivos; sono com meta e noite escolhida
  run('moodSheet',ev('day()'));send(mood=3,t0=0,t5=5,note='Dia bom')

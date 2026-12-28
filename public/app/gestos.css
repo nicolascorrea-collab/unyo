@@ -319,3 +319,65 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 .vDelta{display:grid;gap:4px;margin:14px 0;padding:14px;background:var(--pale);border-radius:16px}
 .vDelta small{color:var(--sub)}
 .vDelta b{font-size:19px;font-variant-numeric:tabular-nums}
+
+/* Formulários · mesma linguagem de toque, com as cores do assistente. */
+dialog.formSheet #inside{--formColor:var(--accent);--formWash:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+dialog.formSheet #inside.entrySheet{--formColor:var(--entryInk);--formWash:var(--entryWash);background:radial-gradient(ellipse 105% 142px at 10% 0%,var(--formWash),transparent)}
+.dark dialog.formSheet #inside.entrySheet{--formColor:var(--entryTint)}
+.formSheet #inside.entrySheet>.top{gap:14px;margin-bottom:20px}
+.formSheet .entryIcon{position:relative;background:none;isolation:isolate}
+.formSheet .entryIcon>.ic{position:absolute;right:-5px;top:-1px;color:var(--formColor)}
+.formSheet .entryIcon .face{rotate:-5deg}
+.formSheet #inside form :is(input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],textarea,select,.nativePicker>span):not(.entryMoney *, .subrow *, .moneyKind *){
+ border-radius:17px;border-color:color-mix(in srgb,var(--ink) 8%,transparent);
+ background-color:color-mix(in srgb,var(--pale) 62%,var(--surface));min-width:0
+}
+.formSheet #inside form :is(input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],textarea,select):focus:not(.entryMoney *),
+.formSheet #inside form .nativePicker:focus-within>span{background-color:var(--surface);border-color:var(--formColor);outline:0;box-shadow:0 0 0 4px var(--formWash)}
+.formSheet #inside form :is(label,legend){line-height:1.35}
+.formSheet .chipset{min-inline-size:0;gap:8px;margin-block:16px}
+.formSheet .chipset legend,.mealTypes legend{font-size:14px;letter-spacing:-.015em;font-weight:600;padding:0;margin-bottom:9px}
+.formSheet .chipset input+span{border-color:transparent;min-height:42px;padding:11px 14px;background:var(--pale);color:var(--ink);font-size:14px}
+.formSheet .chipset input:checked+span,.formSheet .fieldSteps [aria-pressed=true]{background:var(--formWash);border-color:var(--formColor);color:var(--formColor)}
+.formSheet .chipset .slidingFill{box-shadow:inset 0 0 0 1.5px var(--formColor)!important}
+.formSheet .chipset .choiceInk{color:var(--formColor)!important}
+.formSheet #inside form details.foldy{padding:0 14px;border-radius:19px;background:color-mix(in srgb,var(--formWash) 58%,var(--surface));margin:14px 0 6px!important}
+.formSheet form details.foldy>summary{color:var(--formColor);font-size:15px;min-height:50px;line-height:1.3}
+.formSheet form details.foldy>summary .ic{color:inherit;flex:none}
+.formSheet form details.foldy[open]>summary{margin-bottom:6px}
+.formSheet #inside form details.foldy[open]{padding-bottom:14px}
+.formSheet form :is(input,textarea,select,summary){scroll-margin-block:12px}
+dialog.formSheet #inside.entrySheet .entrySave{z-index:5;background:linear-gradient(transparent,var(--surface) 14px);padding-top:15px}
+.formSheet #inside .entrySave .primary{margin:0;min-height:50px;line-height:1.22}
+.formSheet #inside .entrySave .primary:focus-visible{outline:3px solid var(--formColor);outline-offset:3px}
+.formSheet fieldset[data-stage],.mealTypes{border:none;padding:0;margin:0;min-inline-size:0}
+.formSheet fieldset[hidden],.formJourney [hidden]{display:none!important}
+.formJourney{display:flex;align-items:center;gap:12px;margin:8px 0 16px;color:var(--formColor)}
+.formJourney span{font-size:14px;font-weight:600;outline:none}
+.formJourney>i{flex:1;display:block;height:7px;background:var(--pale);border-radius:20px}
+.formJourney b{display:block;height:100%;border-radius:inherit;background:var(--formColor)}
+.formJourney .round{color:inherit;background:var(--formWash)}
+.formSheet #inside p.medReview{color:var(--formColor);background:var(--formWash);padding:12px 15px;border-radius:16px;overflow-wrap:anywhere;font-weight:600;margin:10px 0}
+.mealTypes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#inside .mealTypes label{margin:0;position:relative;cursor:pointer}
+#inside .mealTypes input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer;z-index:1}
+.mealTypes span{display:grid;place-items:center;gap:5px;padding:10px 2px;border:1.5px solid transparent;background:var(--pale);font-size:13px;border-radius:19px;font-weight:550}
+.mealTypes svg{display:block;width:33px;height:33px}
+.mealTypes input:checked+span{border-color:var(--formColor);background:var(--formWash);color:var(--formColor)}
+.mealTypes input:focus-visible+span{outline:2px solid var(--formColor);outline-offset:2px}
+.mealExtra summary>span{display:grid;gap:2px;padding-block:12px}
+.mealExtra .chipset input+span{background:var(--surface)}
+.mealExtra .chipset{margin-bottom:10px}
+@media(max-width:365px){
+ .mealTypes{gap:5px}.mealTypes span{font-size:12px}
+ .formSheet #inside form .mealExtra .chipset input+span{padding-inline:9px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .formSheet :is(.formJourney b,.mealTypes span,.chipset input[type=checkbox]+span){transition:width .34s var(--ease),color .18s,background-color .25s,border-color .25s,scale .2s}
+ body:not(.quiet) .mealTypes input:active+span{scale:.95}
+ body:not(.quiet) .mealTypes input:checked+span svg{animation:plateBounce .45s var(--ease)}
+ body:not(.quiet) .formSheet .chipset input[type=checkbox]:checked+span{animation:chipPick .3s var(--ease)}
+ body:not(.quiet) .formSheet #inside .entrySave .primary{transition:transform .2s var(--ease),background-color .24s,box-shadow .24s}
+}
+@keyframes plateBounce{0%{transform:scale(.88) rotate(-8deg)}55%{transform:translateY(-3px) scale(1.1) rotate(5deg)}100%{transform:none}}
+@keyframes chipPick{from{scale:.93}60%{scale:1.04}to{scale:1}}

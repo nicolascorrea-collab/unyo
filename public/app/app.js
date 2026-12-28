@@ -368,6 +368,43 @@ document.addEventListener('click',e=>{
  if(!Motion.reduced())voice.animate([{scale:'.94',opacity:.55},{scale:'1',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.2,1)'})
 })
 // Um mesmo cabeçalho para os registros, sem alterar login, chat ou checkout.
+// As etapas mantêm um único formulário e só gravam no último passo.
+function prepareSteps(form){
+ const steps=[...form.querySelectorAll(':scope > fieldset[data-stage]')]
+ const save=form.querySelector('.entrySave button.primary')
+ if(steps.length<2||!save)return
+ const end=save.textContent
+ const head=document.createElement('div')
+ head.className='formJourney'
+ head.innerHTML='<button type="button" class="round" aria-label="Etapa anterior">'+icon('left',17)+'</button><span aria-live="polite" tabindex="-1"></span><i><b></b></i>'
+ form.prepend(head)
+ let index=0
+ const show=next=>{
+  const initial=next===index
+  const direction=Math.sign(next-index)
+  index=next
+  steps.forEach((step,i)=>{step.hidden=i!==next;step.disabled=i>next})
+  const current=steps[next]
+  head.firstElementChild.hidden=!index
+  head.querySelector('span').textContent=current.dataset.stage+' · '+(next+1)+' de '+steps.length
+  head.querySelector('b').style.width=(next+1)*100/steps.length+'%'
+  save.textContent=next===steps.length-1?end:'Continuar'
+  if(initial)return
+  dlg.scrollTop=0
+  head.querySelector('span').focus({preventScroll:true})
+  if(!Motion.reduced())current.animate([{opacity:.4,translate:direction*8+'px 0'},{opacity:1,translate:'0 0'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})
+ }
+ head.firstElementChild.onclick=()=>{if(index)show(index-1)}
+ form.addEventListener('submit',event=>{
+  if(index===steps.length-1)return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  const blank=[...steps[index].querySelectorAll('input[type=text][required]')].find(el=>!el.value.trim())
+  if(blank){blank.focus();warn('Preencha este campo para continuar.');return}
+  show(index+1)
+ },true)
+ show(0)
+}
 function prepareEntry(agent){
  const form=$('#inside form')
  if(!form||!names[agent])return
@@ -381,6 +418,7 @@ function prepareEntry(agent){
   footer.className='entrySave'
   saveButton.before(footer)
   footer.append(saveButton)
+  prepareSteps(form)
  }
 }
 function paintEntry(agent){
@@ -389,7 +427,7 @@ function paintEntry(agent){
  badge.dataset.agent=agent
  badge.setAttribute('role','img')
  badge.setAttribute('aria-label',names[agent])
- badge.innerHTML=face(agent,38)
+ badge.innerHTML=face(agent,43)+icon('spark',16)
  inside.style.setProperty('--entryTint',colors[agent])
  inside.style.setProperty('--entryInk',['#06654f','#214fb2','#9b3811','#6132b4','#a62455','#835100','#5335a6'][agent])
 
@@ -405,9 +443,10 @@ function modal(title,html,submit,agent,panelClass=''){
  $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
  const form=$('#inside form')
  if(form&&submit)dlg.classList.add('formSheet')
- const marker=form?.dataset.entry
+ const marker=form?.dataset.entry??form?.querySelector(':scope > fieldset[data-stage][data-entry]')?.dataset.entry
  if(marker!==undefined)agent=Number(marker)
  if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
+ if(agent==null&&submit&&view===1&&Desk.index>=0&&!panelClass&&!form?.closest('.tour'))agent=Desk.index
  prepareEntry(agent)
  if(form&&$('#inside').classList.contains('entrySheet'))FriendlyForms.enhance(form)
  // Janela aberta dentro de uma área usa a cor dela, igual aos formulários.
@@ -495,7 +534,7 @@ function edit(kind,id,message,fromDay){
  let h=kind==='habits',f=kind==='money',list=state[kind],obj=list[id],title=h?'hábito':f?'lançamento':'tarefa'
  if(f&&obj?.cardId)return Desk.run('cardPart',state.bills.findIndex(b=>b.id+':'+b.date.slice(0,7)===obj.ref))
  const initial=obj||draft
- const description=field(h?'Hábito':'Descrição','name',initial?.name||'','text','required maxlength="64" placeholder="'+(h?'Ex.: Caminhar, ler, beber água':f?'Ex.: Mercado, aluguel, salário':'Ex.: Buscar a encomenda')+'"')
+ const description=field(h?'O que quer praticar?':f?'O que foi?':'O que você precisa fazer?','name',initial?.name||'','text','required maxlength="64" placeholder="'+(h?'Ex.: Caminhar, ler, beber água':f?'Ex.: Mercado, aluguel, salário':'Ex.: Buscar a encomenda')+'"')
  const dateInput=field('Data','date',initial?.date||fromDay||date,'date','required min="1900-01-01" max="2200-12-31"')
  let fields
  if(f){
@@ -507,7 +546,7 @@ function edit(kind,id,message,fromDay){
    (obj?'<label class="toggle"><input type="checkbox" name="rule"> Usar esta categoria sempre que aparecer “'+esc(ruleKey(obj.name)||obj.name)+'” (inclusive nos lançamentos antigos)</label>':'')
  }else if(h)fields=description+habitFields(initial)
  else fields=description+dateInput+field('Horário opcional','time',initial?.time||'','time')+(kind==='tasks'?'<details class="moreTask"'+(initial?' open':'')+'><summary><span>Mais opções<small>Repetição, aviso, prioridade e checklist</small></span></summary>'+taskFields(initial)+(obj?.trip?Desk.moneyField('Custo do grupo','cost',obj.cost||0):'')+field('Local (opcional)','place',initial?.place||'','text','maxlength="100" placeholder="Ex.: Terminal Cambuci"')+'<label>Detalhes (opcional)<textarea name="notes" maxlength="500" rows="3" placeholder="Ex.: Plataforma 3, levar o RG">'+esc(initial?.notes||'')+'</textarea></label></details>':'')
- modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form data-entry="'+(f?1:h?0:2)+'">'+fields+submit(draft?'Confirmar e salvar':'Salvar')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
+ modal((obj?'Editar ':h||f?'Novo ':'Nova ')+title,'<form data-entry="'+(f?1:h?0:2)+'">'+fields+submit(draft?'Confirmar e salvar':obj?'Salvar alterações':f?'Registrar lançamento':h?'Criar hábito':'Criar tarefa')+'</form>'+(draft?btn('chat',origin,'Voltar à conversa','link'):'')+(obj&&kind==='tasks'?btn('focusTask',id,'Focar 25 min','soft wide'):'')+(obj?btn('delete',kind+','+id,icon('trash')+'Excluir','danger'):''),
  d=>{
  const x={...obj,name:d.name.trim(),sample:false,modified:!!obj}
  if(h){x.days=obj?.days||[];const fq=[0,1,2,3,4,5,6].filter(i=>d['f'+i]);if(!fq.length)return note('Escolha pelo menos um dia da semana.')

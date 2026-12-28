@@ -402,10 +402,11 @@ const Care=(()=>{
  const TIMES={0:[],1:['08:00'],2:['08:00','20:00'],3:['08:00','14:00','20:00'],4:['08:00','12:00','16:00','20:00']}
  on('med',id=>{
   const m=C.meds().find(x=>x.id===id),count=m?Math.min(4,m.times?.length||0):1,week=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
-  form(m?'Editar remédio':'Novo remédio',field('Nome','name',m?.name||'','text','required maxlength="60" placeholder="Como está na caixa"')+field('Dose da receita · opcional','dose',m?.dose||'','text','maxlength="60" placeholder="Ex.: 1 comprimido de 50 mg"')+
+  form(m?'Editar remédio':'Novo remédio','<fieldset data-stage="Remédio" data-entry="0">'+field('Qual é o remédio?','name',m?.name||'','text','required maxlength="60" placeholder="Como está na caixa"')+field('Dose da receita · opcional','dose',m?.dose||'','text','maxlength="60" placeholder="Ex.: 1 comprimido de 50 mg"')+
+   '</fieldset><fieldset data-stage="Rotina"><p class="medReview"></p>'+
    set('Quantas vezes por dia?',[1,2,3,4,0].map(n=>'<label><input type="radio" name="count" value="'+n+'" '+(n===count?'checked':'')+'><span>'+(n||'Quando precisar')+'</span></label>').join(''))+
    '<div class="medTimes">'+[0,1,2,3].map(i=>'<div'+(i<count?'':' hidden')+'>'+field((i+1)+'ª dose','time'+i,m?.times?.[i]||TIMES[4][i],'time','required')+'</div>').join('')+'</div>'+
-   fold('Mais opções',set('Só em alguns dias',chips('d',week,(_,i)=>m?.days?.includes(i)))+'<div class="two">'+field('Quantos você tem','stock',m?.stock??'','number','min="0" max="9999" step="any" inputmode="decimal"')+field('Usa por dose','per',m?.per||1,'number','min="0.25" max="20" step="any" inputmode="decimal"')+'</div>'+field('Tomar até · opcional','end',m?.end||'','date')+(m?Desk.check('paused','Pausar este remédio',!!m.paused):'')),'Salvar',d=>{
+   fold('Dias, estoque e duração',set('Só em alguns dias',chips('d',week,(_,i)=>m?.days?.includes(i)))+'<div class="two">'+field('Quantos você tem','stock',m?.stock??'','number','min="0" max="9999" step="any" inputmode="decimal"')+field('Usa por dose','per',m?.per||1,'number','min="0.25" max="20" step="any" inputmode="decimal"')+'</div>'+field('Tomar até · opcional','end',m?.end||'','date')+(m?Desk.check('paused','Pausar este remédio',!!m.paused):''))+'</fieldset>',m?'Salvar alterações':'Adicionar remédio',d=>{
     const n=+d.count,times=[0,1,2,3].slice(0,n).map(i=>d['time'+i]).filter(Boolean).sort()
     if(new Set(times).size<n)return warn('Escolha horários diferentes.')
     const days=week.map((_,i)=>i).filter(i=>d['d'+i]!=null)
@@ -418,13 +419,17 @@ const Care=(()=>{
     if(change(()=>{state.meds??=[];if(m)state.meds[state.meds.indexOf(m)]=next;else state.meds.push(next)},'Remédio salvo')&&!allergyAlert(next)&&!m&&times.length)remindNudge()
    },m?link('medDrop',m.id,'Excluir remédio','danger'):'')
   const f=dlg.querySelector('form')
+  const review=()=>{f.querySelector('.medReview').textContent=[f.elements.namedItem('name').value.trim(),f.elements.dose.value.trim()].filter(Boolean).join(' · ')}
+  f.addEventListener('input',review);review()
+  const touched=new Set()
   f.addEventListener('change',e=>{
+   if(e.target.name?.startsWith('time'))touched.add(e.target.name)
    if(e.target.name!=='count')return
    const n=+e.target.value
    dlg.querySelectorAll('.medTimes>div').forEach((box,i)=>{
     box.hidden=i>=n
     const input=box.querySelector('input');input.disabled=i>=n
-    if(i<n&&!m){input.value=TIMES[n][i];input.dispatchEvent(new Event('input',{bubbles:true}))}
+    if(i<n&&!m&&!touched.has(input.name)){input.value=TIMES[n][i];input.dispatchEvent(new Event('input',{bubbles:true}))}
    })
   })
   dlg.querySelectorAll('.medTimes>div').forEach((box,i)=>{box.querySelector('input').disabled=i>=count;if(!m&&i<count)box.querySelector('input').value=TIMES[count][i]})
