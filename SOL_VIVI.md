@@ -12,12 +12,16 @@ O orçamento mensal considera os lançamentos negativos de Lazer até hoje. O te
 
 ## Saúde
 
-As rotas existentes continuam de 0 a 4. Ciclo, Métricas e Exames ficam em `#saude/5`, `#saude/6` e `#saude/7`.
+As rotas existentes continuam de 0 a 4. Ciclo, Métricas, Exames e Alimentação ficam em `#saude/5`, `#saude/6`, `#saude/7` e `#saude/8`.
 
 A estimativa de início usa a mediana dos seis intervalos mais recentes. Um registro isolado usa uma estimativa inicial de 28 dias. A aplicação suspende a previsão diante de intervalos muito variáveis ou registros possivelmente incompletos. Esses critérios de apresentação não são parâmetros clínicos. O recurso não prevê fertilidade e não deve orientar contracepção.
 
-A leitura de laudos usa PDF.js no dispositivo. A aplicação baixa da pasta privada apenas os dois PDFs escolhidos. É possível digitar os pares sem anexar documentos. O leitor reconhece um conjunto limitado de nomes, unidades e formatos brasileiros. Não há OCR nem consulta a modelos externos. A pessoa deve conferir a identidade, os métodos, as amostras, as datas, os valores e as referências originais. Nenhuma comparação é salva no chat ou no diário.
+A leitura de laudos usa PDF.js no dispositivo. A comparação avulsa aceita dois laudos. Para manter o histórico, a pessoa pode escolher vários PDFs com texto, revisar arquivos de Saúde da conta ou digitar os indicadores. O leitor reconhece um conjunto limitado de nomes, unidades e formatos brasileiros. Não há OCR nem envio dos resultados para modelos externos. Confira a identidade, os métodos, as amostras, as datas, os valores e as referências originais. A alteração de um valor não equivale a uma conclusão clínica.
+
+O histórico de exames fica no IndexedDB do navegador, separado por perfil. Visitantes no mesmo navegador compartilham o perfil de visitante. Os resultados não entram no diário, no chat ou no texto para compartilhar com o médico. A opção **Criar cópia protegida** inclui os resultados conferidos, sem os PDFs. **Restaurar cópia** exige a senha, mostra os registros para conferência e mantém o histórico existente. Uma cópia perdida ou esquecida não pode ser recuperada pelo servidor. Não há sincronização automática de exames entre aparelhos.
+
+O arquivo `.unyo` tem limite de 5 MB. A versão 1 usa o cabeçalho ASCII `UNYO-LABS-1`, sal aleatório de 16 bytes, IV de 12 bytes e JSON UTF-8 protegido com AES-GCM de 256 bits. O cabeçalho é autenticado. A senha deriva a chave com PBKDF2-SHA256 e 600 mil iterações.
 
 ## Verificação
 
-Execute `node tests/sol_vivi.mjs`. Antes de liberar para usuários, valide também a passagem do gesto horizontal para a rolagem vertical, o acesso às oito abas, o cabeçalho e rodapé no Safari instalado, em temas claro e escuro, e a leitura de laudos fictícios com texto selecionável na conta de teste.
+Com `public/` em localhost na porta 3010, rode `python care_test.py`, `python tests/health_copy.py` e `python tests/health_pdf.py`. Os dois primeiros aceitam `WEBKIT=1`. Os testes locais de domínio são `node tests/sol_vivi.mjs` e `node tests/vivi_weight.mjs`. Use dados fictícios nos testes. A validação em iPhone físico deve incluir o app instalado, a barra do teclado, cópia e restauração pelo app Arquivos e lembretes com o app fechado.

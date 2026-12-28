@@ -417,3 +417,23 @@ dialog.formSheet{overflow-anchor:none}
  body:not(.quiet) .careItems .careItem:active i{transform:translateY(-2px) rotate(-7deg) scale(1.1)}
 }
 .workspace .workPanel.vAppointments:empty{display:none}
+
+/* Comparações curtas com os valores sempre visíveis, inclusive sem animações. */
+.vCount,.vTraining{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;min-width:0;padding:12px 0}
+.vCount+.vCount{border-top:1px solid var(--line)}
+.vCount small{display:block;color:var(--sub);font-size:13px;margin-top:3px}
+.vCount b,.vTraining strong{color:var(--tone);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vTraining{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;padding:9px 0}
+.vTraining strong{text-align:right}
+.vTraining i{background:var(--pale);height:10px;border-radius:10px}
+.vTraining b{display:block;height:100%;border-radius:inherit;background:var(--tone);transform-origin:left}
+.vFrequent:not([hidden]){display:flex;gap:7px;overflow-x:auto;padding:6px 0;scrollbar-width:none;overscroll-behavior-x:contain}
+.vFrequent button{background:var(--formWash);color:var(--formColor);padding:10px 14px;min-height:42px;max-width:82%;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:30px;font-size:14px}
+#labTransfer input[type=file]{width:100%;max-width:100%;font-size:14px}
+#labDownload{display:flex;align-items:center;justify-content:center;text-decoration:none}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .vTraining b{animation:trainingBar .55s var(--ease) backwards}
+ body:not(.quiet) .vTraining:nth-last-child(2) b{animation-delay:60ms}
+ body:not(.quiet) .vTraining:last-child b{animation-delay:120ms}
+}
+@keyframes trainingBar{from{transform:scaleX(0)}}

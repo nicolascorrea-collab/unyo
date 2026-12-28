@@ -11,10 +11,27 @@ const CareAI=(()=>{
  const MEASURE={peso:'weight',pressao:'pressure',glicose:'glucose',temperatura:'temp',batimentos:'pulse'}
  const findMed=name=>{
   const p=Desk.plain(name||''),list=Care.meds().filter(m=>!m.paused)
-  return list.find(m=>Desk.plain(m.name)===p)||(p.length>3?list.find(m=>Desk.plain(m.name).includes(p)||p.includes(Desk.plain(m.name))):null)
+  const exact=list.filter(m=>Desk.plain(m.name)===p)
+  const matches=exact.length?exact:p.length>3?list.filter(m=>Desk.plain(m.name).includes(p)||p.includes(Desk.plain(m.name))):[]
+  return matches.length===1?matches[0]:null
  }
- // A dose mais próxima que ainda não foi marcada.
- const openDose=m=>Care.dosesOn(day()).filter(x=>x.m===m&&!x.status).sort((a,b)=>Math.abs(Care.minutes(a.time)-Care.minutes(Care.clock()))-Math.abs(Care.minutes(b.time)-Care.minutes(Care.clock())))[0]
+ // Vincule a confirmação à dose mostrada, mesmo se o relógio mudar ou outro cartão for salvo.
+ function lockDose(x){
+  const m=findMed(x.name),date=when(x),time=hhmm(x.time)
+  if(!m||!Care.active(m,date)||date<'1900-01-01'||date>day()||day(date+'T12:00')!==date||x.time&&!time)return null
+  if(time&&date===day()&&time>Care.clock())return null
+  if(!m.times?.length){
+   if(!time&&date!==day())return null
+   const at=time||Care.clock()
+   return Care.doseOf(date,m,at)?null:{...x,date,time:at,medId:m.id,asNeeded:true}
+  }
+  const choices=Care.dosesOn(date).filter(o=>o.m===m&&!o.status&&(date<day()||o.time<=Care.clock())&&(!time||o.time===time))
+  return choices.length===1?{...x,date,time:choices[0].time,medId:m.id}:null
+ }
+ function prepare(x){
+  if(x?.type!=='remedio_tomado')return x
+  return lockDose(x)||{type:'reviewDose',date:when(x)}
+ }
  const kc=n=>n&&Food.numbers()?' · cerca de '+localNum(Math.round(n))+' kcal':''
 
  // Cada tipo sabe se descrever e se aplicar. Sem descrição válida, o cartão não aparece.
@@ -27,7 +44,12 @@ const CareAI=(()=>{
   anotacao:{say:x=>x.text&&'Anotação · '+x.text,do:x=>{const e=Care.write(when(x));e.note=[e.note,x.text].filter(Boolean).join('\n')}},
   remedio_novo:{say:x=>x.name&&'Remédio · '+[x.name,x.dose,times(x).join(', ')||'quando precisar'].filter(Boolean).join(' · ')+(x.value?' · tenho '+x.value:'')+allergy(x.name),
    do:x=>{(state.meds??=[]).push({id:Care.uid(),name:x.name,dose:x.dose||'',times:times(x),start:day(),...(x.value>0?{stock:x.value}:{})})},open:['section',1]},
-  remedio_tomado:{say:x=>{const m=findMed(x.name);return m&&'Tomei '+m.name+(x.time?' às '+hhmm(x.time):(d=>d?' das '+d.time:'')(openDose(m)))},do:x=>{const m=findMed(x.name),d=x.time?Care.dosesOn(day()).find(o=>o.m===m&&o.time===hhmm(x.time)):openDose(m);Care.mark(day(),m.id,d?.time||hhmm(x.time)||Care.clock(),'taken')}},
+  reviewDose:{say:()=> 'Confira o remédio e o horário antes de registrar. Nenhuma dose foi marcada.',ok:'Conferir doses',go:x=>['reviewDose',x.date]},
+  remedio_tomado:{say:x=>{
+   const dose=lockDose(x)
+   if(!dose||!x.medId||dose.medId!==x.medId||!!dose.asNeeded!==!!x.asNeeded)return ''
+   return 'Tomei '+x.name+(x.asNeeded?' às ':' das ')+x.time+label(x.date)
+  },do:x=>Care.mark(x.date,x.medId,x.time,'taken')},
   remedio_parar:{say:x=>{const m=findMed(x.name);return m&&'Pausar os avisos de '+m.name+'. Só pare de tomar se o seu médico orientou.'},do:x=>{findMed(x.name).paused=true}},
   consulta:{say:x=>x.text&&when(x)>=day()&&'Marcar · '+[x.text,fmt(when(x),{weekday:'short',day:'numeric',month:'short'}),hhmm(x.time),x.place].filter(Boolean).join(' · '),
    do:x=>state.tasks.push({name:x.text,date:when(x),time:hhmm(x.time),done:false,agent:0,visit:x.visit=Care.uid(),...(x.place?{place:x.place}:{})})},
@@ -63,7 +85,7 @@ const CareAI=(()=>{
   return hit?'. Atenção: sua ficha diz alergia a '+hit+'. Confirme com o médico.':''
  }
  const describe=x=>{try{return ACTIONS[x?.type]?.say(x)||''}catch{return ''}}
- const bubbles=(list,now=Date.now())=>list.map((x,i)=>({x,text:describe(x),i})).filter(o=>o.text).map(o=>({agent:o.x.agent??0,local:true,private:true,cact:o.x,text:o.text,ts:now+o.i}))
+ const bubbles=(list,now=Date.now())=>list.map(prepare).map((x,i)=>({x,text:describe(x),i})).filter(o=>o.text).map(o=>({agent:o.x.agent??0,local:true,private:true,cact:o.x,text:o.text,ts:now+o.i}))
 
  // ---- Perguntas que mudam o registro: uma por vez, com resposta de um toque, e sempre dá para pular.
  // A IA manda as dela (tamanho e acompanhamentos da comida). As de horário, local e intensidade saem daqui.
@@ -158,14 +180,24 @@ const CareAI=(()=>{
   const yesterday=/\bontem\b/.test(t)
   let m
   if((m=t.match(/\b(?:pesei|estou pesando|to pesando|peso agora e|meu peso e|meu peso esta|estou com|to com) (\d{2,3}(?:[.,]\d{1,2})?) ?(?:kg|kilos?|quilos?)?\b(.*)$/))&&(/pes/.test(m[0])||/kg|quilo|kilo/.test(m[0])))out.push({type:'peso',value:num(m[1]),yesterday})
-  if((m=t.match(/\bpress(?:ao|ão)\D{0,24}(\d{1,3})(?:[.,]\d)? ?(?:por|x|\/) ?(\d{1,3})\b/))){const a=+m[1],b=+m[2];out.push({type:'pressao',value:a<30?a*10:a,value2:b<20?b*10:b,yesterday})}
+  if((m=t.match(/\bpressao\D{0,24}(\d{1,3}(?:[.,]\d)?) ?(?:por|x|\/) ?(\d{1,3}(?:[.,]\d)?)\b/))){
+   const a=num(m[1]),b=num(m[2])
+   out.push({type:'pressao',value:a<30?Math.round(a*10):a,value2:b<20?Math.round(b*10):b,yesterday})
+  }
   if((m=t.match(/\b(?:glicose|glicemia|dextro)\D{0,16}(\d{2,3})\b/)))out.push({type:'glicose',value:+m[1],yesterday})
   if((m=t.match(/\b(?:febre|temperatura)\D{0,14}(3[4-9]|4[0-2])(?:[.,](\d))?\b/)))out.push({type:'temperatura',value:num(m[1]+'.'+(m[2]||0)),yesterday})
-  if(/^(?:(?:ja|acabei de) )?(?:tomei|tomar)\b/.test(t)&&!/\?$/.test(text)){
+  if(/^(?:(?:ontem|hoje) )?(?:eu )?(?:(?:ja|acabei de) )?tomei\b/.test(t)&&!/[?]$/.test(text)){
    const known=Care.meds().filter(x=>!x.paused&&t.includes(Desk.plain(x.name)))
-   const open=Care.dosesOn(day()).filter(x=>!x.status),any=/\b(?:o|os|meu|meus) (?:remedios?|medicamentos?|comprimidos?)\b/.test(t)
-   for(const x of known)out.push({type:'remedio_tomado',name:x.name})
-   if(!known.length&&any){const near=open.filter(x=>x.time<=Care.clock()||open.length===1);for(const x of near)out.push({type:'remedio_tomado',name:x.m.name,time:x.time})}
+   const any=/\b(?:o|os|meu|meus) (?:remedios?|medicamentos?|comprimidos?)\b/.test(t)
+   if(known.length||any){
+    const date=yesterday?shift(day(),-1):day()
+    const timing=t.match(/\b(?:as?|das?) (\d{1,2}(?:h|:)?\d{0,2})h?\b|\b(\d{1,2}(?:h|:)\d{0,2})\b/)
+    const time=timing?.[1]||timing?.[2]
+    const due=Care.dosesOn(date).filter(o=>!o.status&&(date<day()||o.time<=Care.clock())&&(!time||o.time===hhmm(time)))
+    const explicitOnly=/\b(?:amanha|anteontem|noite|tarde|manha|madrugada)\b/.test(t)||/\d{1,2}(?:h|:)\d{0,2}.*\d{1,2}(?:h|:)/.test(t)
+    const med=explicitOnly?null:known.length===1?known[0]:!known.length&&due.length===1?due[0].m:null
+    out.push(med?{type:'remedio_tomado',name:med.name,date,time}:{type:'reviewDose',date})
+   }
   }
   if((m=text.match(/\b(?:me )?lembr\w*(?: de)? tomar (?:o |a |meu |minha )?(.+?),? (?:todo dia |todos os dias )?(?:às|as|à|a) (\d{1,2}(?:h|:)?\d{0,2}h?(?:(?:,| e|, e) (?:às |as )?\d{1,2}(?:h|:)?\d{0,2}h?)*)\s*$/i))&&!/água|agua/i.test(m[1]))out.push({type:'remedio_novo',name:m[1].trim().replace(/^./,c=>c.toUpperCase()),times:m[2].split(/,| e /).map(s=>s.replace(/às|as/gi,'').trim()).filter(Boolean)})
   // Sem conta não há IA para estimar calorias: a refeição entra só com a descrição.
@@ -238,6 +270,10 @@ const CareAI=(()=>{
    const undo=checkpoint(['money']);if(Desk.change(()=>state.money.push({name:x.name,category:'Alimentação',amount:-amount,date:x.date})))note('Gasto anotado',undo)
   })
  })
+ Desk.on('reviewDose',d=>{
+  if(d&&d>='1900-01-01'&&d<day()&&day(d+'T12:00')===d)return Desk.run('daySheet',d)
+  dlg.close();Desk.open(0,'pushState',day(),1)
+ })
  Desk.on('careMove',id=>{
   const t=state.tasks.find(t=>t.visit===id);if(!t)return
   Desk.form('Mudar horário',field('Dia','date',t.date,'date','required min="'+day()+'"')+field('Horário','time',t.time,'time','required'),'Salvar',d=>{
@@ -248,7 +284,7 @@ const CareAI=(()=>{
 
  // ---- Cartões na conversa
  function apply(m){
-  const a=ACTIONS[m.cact.type];if(!describe(m.cact))return warn('Confira o pedido e tente de novo.')
+  const a=ACTIONS[m.cact.type];if(!describe(m.cact))return warn(m.cact.type==='remedio_tomado'?'A dose mudou ou já foi marcada. Confira em Remédios.':'Confira o pedido e tente de novo.')
   const before=snap();a.do(m.cact);undos.set(m,{before,after:snap()})
   m.done=m.cact;delete m.cact;m.text='Salvo · '+m.text.replace(/ · hoje$/,'')
  }

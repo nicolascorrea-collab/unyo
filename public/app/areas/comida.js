@@ -71,16 +71,17 @@ const Food=(()=>{
  const valid=d=>d>='1900-01-01'&&d<=day()&&day(d+'T12:00')===d
  const feelings=['Caiu bem','Normal','Pesou']
  function repeats(d){
-  const seen=new Set(),out=[]
-  for(let j=1;j<=30&&out.length<4;j++){
+  const recent=new Map()
+  for(let j=1;j<=30;j++){
    const date=shift(d,-j)
    F.meals(date).forEach((m,i)=>{
     const k=Desk.plain(m.text||'')
-    if(!k||seen.has(k)||out.length>=4)return
-    seen.add(k);out.push({m,i,date})
+    if(!k)return
+    if(!recent.has(k))recent.set(k,{m,i,date,count:0})
+    recent.get(k).count++
    })
   }
-  return out
+  return [...recent.values()].sort((a,b)=>b.count-a.count||b.date.localeCompare(a.date)).slice(0,4)
  }
  F.diary=()=>{
   const d=chosen(),items=F.meals(d),sum=F.numbers()?F.kcal(d):null
@@ -137,7 +138,9 @@ const Food=(()=>{
   const saved=index!==''?F.meals(date)[+index]:null
   if(!valid(date)||index!==''&&!saved)return warn('Abra o diário novamente.')
   const x=draft||saved||{},time=x.time||Care.clock()
-  form(saved?'Corrigir refeição':'Refeição',field('O que você comeu?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+
+  const usual=saved||draft?[]:repeats(date).filter(x=>x.count>=2).slice(0,3)
+  const shortcuts=usual.length?'<div class="vFrequent" role="group" aria-label="Pratos frequentes">'+usual.map(({m},i)=>'<button type="button" data-dish="'+i+'">'+esc(m.text)+'</button>').join('')+'</div>':''
+  form(saved?'Corrigir refeição':'Refeição',field('O que você comeu?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+shortcuts+
    mealTypes(x.type??F.guess(time))+
    '<div class="two">'+field('Data','date',draft?.date||date,'date','required min="1900-01-01" max="'+day()+'"')+field('Horário','time',time,'time','required')+'</div>'+
    '<details class="foldy mealExtra"'+(x.feel!=null||F.numbers()&&x.kcal||draft?.expanded?' open':'')+'><summary><span>Mais detalhes<small>'+(F.numbers()?'Calorias e como caiu':'Como caiu')+'</small></span>'+icon('right',16)+'</summary>'+
@@ -157,7 +160,20 @@ const Food=(()=>{
      if(Desk.index===0&&Desk.tab===8)select(d.date)
     }))note('Refeição salva',undo)
    },saved?link('mealDrop',date+'|'+index,'Excluir refeição','danger wide'):'')
-  dlg.querySelector('form').resumeMeal=data=>meal(v,{...data,expanded:true,type:+data.type,feel:data.feel==null?null:+data.feel})
+  const editor=dlg.querySelector('form')
+  const picks=editor.querySelector('.vFrequent')
+  if(picks){
+   const text=editor.elements.namedItem('text')
+   text.addEventListener('input',()=>{picks.hidden=!!text.value})
+   picks.onclick=e=>{
+    const button=e.target.closest('[data-dish]')
+    if(!button||text.value)return
+    text.value=usual[+button.dataset.dish].m.text
+    text.dispatchEvent(new Event('input',{bubbles:true}))
+    if(!Motion.reduced())text.animate([{scale:'.98'},{scale:'1'}],{duration:240,easing:'ease-out'})
+   }
+  }
+  editor.resumeMeal=data=>meal(v,{...data,expanded:true,type:+data.type,feel:data.feel==null?null:+data.feel})
  }
  function removeMeal(date,index){
   const e=Care.write(date)

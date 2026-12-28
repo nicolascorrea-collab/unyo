@@ -65,8 +65,8 @@ const ViviHistory=(()=>{
   if(!el?.isConnected||owner()!==account)return
   const list=groups(items)
   el.innerHTML=list.length?'<h2>Por indicador</h2>'+line('Abra para ver todas as coletas. Nome, unidade, material e método precisam coincidir. Confira o laudo original antes de comparar.')+
-   list.map(g=>card(g,items)).join('')+line('Subir ou cair não define melhora ou piora. Se o laudo indicar valor crítico, procure atendimento imediato.')+
-   link('doctor',0,'Ver junto com minhas medidas','soft wide')+link('visit',0,'Planejar consulta','link wide')+'<button class="link wide" type="button" data-local-remove="all">Apagar histórico local</button>':
+   list.sort((a,b)=>Number(outside(b[0]))-Number(outside(a[0]))).map(g=>card(g,items)).join('')+line('Subir ou cair não define melhora ou piora. Se o laudo indicar valor crítico, procure atendimento imediato.')+
+   link('labCopy','write',icon('shield',17)+'Criar cópia protegida','soft wide')+link('doctor',0,'Ver junto com minhas medidas','soft wide')+link('visit',0,'Planejar consulta','link wide')+'<button class="link wide" type="button" data-local-remove="all">Apagar histórico local</button>':
    line('A primeira coleta será seu ponto de partida. A partir da segunda, veja o que subiu, caiu ou voltou à faixa do laboratório.')
   el.onclick=e=>{
    const b=e.target.closest('[data-local-remove]')
@@ -80,6 +80,67 @@ const ViviHistory=(()=>{
    },0)
   }
  }
+ // Cópia portátil local. V1: assinatura, sal de 16 bytes, IV de 12 e JSON autenticado.
+ const encoder=new TextEncoder(),header=encoder.encode('UNYO-LABS-1')
+ const limit=5*1024*1024
+ async function backupKey(password,salt){
+  const base=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveKey'])
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,
+   {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+ }
+ async function readCopy(file,password){
+  if(!file||file.size>limit||file.size<header.length+44)throw Error('format')
+  const bytes=new Uint8Array(await file.arrayBuffer()),n=header.length
+  if(!header.every((b,i)=>bytes[i]===b))throw Error('format')
+  const key=await backupKey(password,bytes.slice(n,n+16))
+  const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(n+16,n+28),additionalData:header},key,bytes.slice(n+28))
+  const items=JSON.parse(new TextDecoder().decode(data))
+  if(!Array.isArray(items)||!items.length)throw Error('empty')
+  return items.map(({date,name,value,low,high,unit,sample='',method=''})=>{
+   if(![date,name,unit,sample,method].every(s=>typeof s==='string'&&s.length<=512))throw Error('invalid')
+   return {date,name,value,low,high,unit,sample,method}
+  })
+ }
+ on('labCopy',mode=>{
+  if(!crypto.subtle)return warn('Abra a Unyo em uma conexão segura para usar as cópias.')
+  const importing=mode==='read',account=owner()
+  modal(importing?'Restaurar exames':'Proteger meus exames','<form id="labTransfer">'+
+   (importing?line('Selecione a cópia que você criou na Unyo. Você poderá conferir os resultados antes de salvar neste perfil.')+
+    '<label>Arquivo da Unyo<input type="file" name="archive" required></label>':
+    line('O arquivo guarda os resultados conferidos deste perfil, sem os PDFs. Use uma senha exclusiva com pelo menos 12 caracteres. Se esquecer, não será possível recuperar a cópia.'))+
+   field('Senha da cópia','secret','','password','required minlength="12" maxlength="256" autocomplete="off"')+
+   (importing?'':field('Repita a senha','again','','password','required autocomplete="off" maxlength="256"'))+
+   submit(importing?'Conferir resultados':'Criar cópia protegida')+'</form>',async d=>{
+    const anchor=document.getElementById('labTransfer')
+    const active=()=>anchor?.isConnected&&dlg.open&&owner()===account
+    if(importing){
+     let rows
+     try{rows=await readCopy(d.archive,d.secret)}catch{if(active())warn('Confira a senha e o arquivo da Unyo. Nenhum resultado foi alterado.');return}
+     try{await review(account,rows,[],anchor)}catch{if(active())failed()}
+     return
+    }
+    if(d.secret!==d.again||d.secret.trim().length<12)return warn('Confira as duas senhas. Use pelo menos 12 caracteres.')
+    const items=await saveLocal(account)
+    if(!active())return
+    if(!items.length)return warn('Salve um resultado antes de criar a cópia.')
+    const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+    const key=await backupKey(d.secret,salt)
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:header},key,encoder.encode(JSON.stringify(items)))
+    if(!active())return
+    const file=new Blob([header,salt,iv,data],{type:'application/octet-stream'})
+    if(file.size>limit)return warn('A cópia excede o limite de 5 MB.')
+    const url=URL.createObjectURL(file)
+    modal('Cópia protegida',line('Guarde o arquivo e a senha em lugares separados. No outro aparelho, abra Exames e escolha Restaurar cópia.')+
+     '<a id="labDownload" class="primary wide" download="unyo-'+day()+'.unyo" href="'+url+'">Baixar arquivo</a>',null,0)
+    const download=document.getElementById('labDownload')
+    const observer=new MutationObserver(()=>{
+     if(download.isConnected&&dlg.open)return
+     observer.disconnect()
+     URL.revokeObjectURL(url)
+    })
+    observer.observe(dlg,{attributes:true,attributeFilter:['open'],childList:true,subtree:true})
+   },0)
+ })
  function page(){
   const account=owner()
   requestAnimationFrame(async()=>{
@@ -87,10 +148,11 @@ const ViviHistory=(()=>{
    if(!el)return
    try{paint(el,await saveLocal(account),account)}catch{el.textContent='Histórico local indisponível neste navegador.'}
   })
-  return panel('Meus exames',line('Adicione resultados de várias datas. Confira os valores antes de salvar. O histórico fica só neste navegador e pode ser perdido ao limpar os dados.')+
+  return panel('Meus exames',line('Adicione resultados de várias datas. Confira os valores antes de salvar. O histórico fica neste navegador. Faça uma cópia protegida antes de limpar os dados ou trocar de aparelho.')+
    link('historyAdd','','Adicionar resultados','action wide')+
    (user?link('historyAttached','','Revisar PDFs dos meus arquivos','soft wide'):'')+
    (user?line('Anexar guarda o arquivo. Para incluir novos laudos no histórico, revise os PDFs novamente.'):'')+
+   link('labCopy','read','Restaurar cópia','link wide')+
    '<div id="localLabs" aria-live="polite">Abrindo histórico…</div>')+
    panel('Comparação avulsa',line('Compare duas datas sem guardar os valores.')+
    Desk.buttons(user?link('labCompare','','Dois PDFs','soft'):'',link('labManual','','Digitar valores','soft')))
