@@ -381,3 +381,25 @@ dialog.formSheet #inside.entrySheet .entrySave{z-index:5;background:linear-gradi
 }
 @keyframes plateBounce{0%{transform:scale(.88) rotate(-8deg)}55%{transform:translateY(-3px) scale(1.1) rotate(5deg)}100%{transform:none}}
 @keyframes chipPick{from{scale:.93}60%{scale:1.04}to{scale:1}}
+
+/* A superfície continua atrás da barra de sugestões e do teclado do iOS. */
+@media(max-width:800px),(pointer:coarse){
+ body dialog[open][data-keyboard]:not(.opening):not(.confirmSheet){
+  box-shadow:0 calc(100vh + var(--panel-height,100vh) - 1px) 0 100vh var(--surface),0 -8px 42px #120b271a;
+ }
+}
+dialog.formSheet{overflow-anchor:none}
+#inside .moreTask>summary:after{
+ content:"";width:32px;height:32px;
+ background:linear-gradient(currentColor,currentColor) center/14px 2px no-repeat,
+            linear-gradient(currentColor,currentColor) center/2px 14px no-repeat;
+}
+#inside .moreTask[open]:not([data-closing])>summary:after{
+ rotate:45deg;background-color:var(--formWash);
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) #inside .moreTask>summary:after{
+  transition:rotate .42s cubic-bezier(.25,.88,.28,1.2),background-color .32s,scale .22s;
+ }
+ body:not(.quiet) #inside .moreTask>summary:active:after{scale:.84}
+}

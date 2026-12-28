@@ -10,23 +10,6 @@ const Gestos=(()=>{
  const still=()=>Motion.reduced()||document.hidden
  const inside=()=>document.querySelector('#inside')
 
- // Ao abrir detalhes, mantenha o título visível e os campos acima da ação fixa.
- document.addEventListener('toggle',e=>{
-  const panel=e.target
-  if(!panel.matches?.('dialog.formSheet form details[open]'))return
-  const sheet=panel.closest('dialog')
-  const reveal=()=>{
-   if(!sheet.open||!panel.isConnected||!panel.open||panel.hasAttribute('data-closing'))return
-   const bounds=sheet.getBoundingClientRect(),rect=panel.getBoundingClientRect()
-   const footer=panel.closest('form').querySelector('.entrySave')
-   const bottom=Math.min(bounds.bottom-12,footer?.getBoundingClientRect().top??Infinity)
-   const dy=Math.min(rect.bottom-bottom+8,rect.top-bounds.top-12)
-   if(dy>1)sheet.scrollBy({top:dy,behavior:still()?'instant':'smooth'})
-  }
-  const fold=panel.getAnimations().find(a=>a.id==='detailsFold')
-  if(fold)fold.finished.then(reveal,()=>{})
-  else requestAnimationFrame(reveal)
- },true)
  document.addEventListener('change',e=>{
   if(!e.isTrusted||!e.target.matches?.('dialog.formSheet form :is(select,input[type=radio],input[type=checkbox])')||still())return
   const badge=inside()?.querySelector('.entryIcon')

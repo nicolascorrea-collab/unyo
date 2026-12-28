@@ -355,6 +355,24 @@ const Continuity=(()=>{
   const done=()=>{if(!pill.isConnected)return;next.classList.remove('gliding');pill.remove();void next.offsetWidth;host.classList.remove('sliding')}
   Promise.all(all.map(a=>a.finished)).then(done,done)
  }
+ function revealDistance(panel){
+  const rect=box(panel),bounds=box(dlg)
+  const footer=panel.closest('form')?.querySelector('.entrySave')
+  const bottom=Math.min(bounds.bottom-12,box(footer)?.top??Infinity)
+  return Math.max(0,Math.min(rect.bottom-bottom+8,rect.top-bounds.top-12))
+ }
+ // Ao abrir detalhes, mantenha o título visível e os campos acima da ação fixa.
+ document.addEventListener('toggle',e=>{
+  const panel=e.target
+  if(!panel.matches?.('dialog.formSheet form details[open]'))return
+  const sheet=panel.closest('dialog')
+  // A expansão animada já coordena a rolagem. Aqui só há abertura nativa.
+  if(!still())return
+  requestAnimationFrame(()=>{
+   if(!sheet.open||!panel.isConnected||!panel.open)return
+   sheet.scrollBy({top:revealDistance(panel),behavior:'instant'})
+  })
+ },true)
  const active=new WeakMap()
  document.addEventListener('click',e=>{
   const summary=e.target.closest('details>summary')
@@ -362,19 +380,40 @@ const Continuity=(()=>{
   e.preventDefault()
   const panel=summary.parentElement,previous=active.get(panel)
   const opening=previous?!previous.opening:!panel.open
-  const start=panel.getBoundingClientRect().height
+  const inForm=panel.closest('dialog.formSheet form')
+  const start=panel.offsetHeight,scroll=dlg.scrollTop
   previous?.effect.cancel()
   panel.toggleAttribute('data-closing',!opening)
   panel.open=opening
-  const end=panel.getBoundingClientRect().height
+  const end=panel.offsetHeight
+  const distance=inForm&&opening?revealDistance(panel):0
   panel.open=true
-  const effect=panel.animate([{height:start+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration:opening?390:285,easing:ease,id:'detailsFold'})
-  active.set(panel,{effect,opening})
-  effect.onfinish=()=>{panel.open=opening;panel.removeAttribute('data-closing');active.delete(panel)}
+  const duration=inForm?(opening?470:365):(opening?390:285)
+  const easing=inForm?'cubic-bezier(.32,.06,.16,1)':ease
+  const effect=panel.animate([{height:start+'px',overflow:'hidden'},{height:end+'px',overflow:'hidden'}],{duration,easing,id:'detailsFold'})
+  const run={effect,opening}
+  active.set(panel,run)
+  if(inForm){
+   dlg.scrollTop=scroll
+   // Uma só curva para a altura e a rolagem. Um novo toque interrompe ambas.
+   const follow=()=>{
+    if(active.get(panel)!==run||!dlg.open||!panel.isConnected)return
+    const progress=effect.effect.getComputedTiming().progress??1
+    dlg.scrollTop=scroll+distance*progress
+    if(progress<1)requestAnimationFrame(follow)
+   }
+   if(distance)requestAnimationFrame(follow)
+  }
+  effect.onfinish=()=>{
+   if(active.get(panel)!==run)return
+   panel.open=opening
+   panel.removeAttribute('data-closing')
+   active.delete(panel)
+  }
   if(opening){
    const agent=dlg.querySelector('.entryIcon .face')
    agent?.animate([{rotate:'0deg'},{rotate:'-10deg',scale:'1.09'},{rotate:'0deg'}],{duration:470,easing:ease})
-   if(dlg.contains(panel)&&box(summary).top>innerHeight*.53)summary.scrollIntoView({behavior:'smooth',block:'center'})
+   if(!inForm&&dlg.contains(panel)&&box(summary).top>innerHeight*.53)summary.scrollIntoView({behavior:'smooth',block:'center'})
   }
  })
  function submit(form,work){

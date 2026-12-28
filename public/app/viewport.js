@@ -2,6 +2,12 @@
 ;(()=>{
  const sheet=document.querySelector('dialog')
  const viewport=window.visualViewport
+ // A barra translúcida do teclado mostra o que está abaixo da janela visível.
+ // Prolongue só a pintura, sem aumentar a área de rolagem do diálogo.
+ new ResizeObserver(([entry])=>{
+  const height=entry.borderBoxSize?.[0]?.blockSize??sheet.offsetHeight
+  sheet.style.setProperty('--panel-height',height+'px')
+ }).observe(sheet)
  let frame,settled
  function adjust(){
   if(!sheet.open)return
@@ -10,6 +16,7 @@
   const height=viewport?.height??innerHeight
   const top=Math.max(0,viewport?.offsetTop||0)
   const covered=Math.max(0,innerHeight-height-top)
+  sheet.toggleAttribute('data-keyboard',covered>0)
   const history=sheet.querySelector('.history')
   const atEnd=history&&history.scrollHeight-history.clientHeight-history.scrollTop<8
   sheet.style.setProperty('--visible-h',height+'px')
