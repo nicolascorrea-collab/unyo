@@ -98,10 +98,11 @@ function careRequest(s){
  {...reply(2,'Posso reservar um horário na rotina. A confirmação com a clínica fica com você.'),visit:true}]
 }
 function visit(){
- modal('Planejar consulta','<form>'+field('Descrição','name','Consulta médica','text','required maxlength="64"')+
+ modal('Planejar consulta','<form data-entry="0">'+field('Qual é a consulta?','name','Consulta médica','text','required maxlength="64"')+
  field('Dia','date',day(),'date','required min="'+day()+'" max="2200-12-31"')+field('Horário','time','','time','required')+
  field('Custo previsto em reais · opcional','amount','','text','inputmode="decimal" placeholder="0,00"')+
- '<small>Cria uma tarefa e uma previsão em Saúde. Não agenda com a clínica nem desconta o saldo.</small>'+submit('Adicionar à rotina')+'</form>',d=>{
+ '<small>O horário fica na sua agenda. Confirme a consulta com a clínica.</small>'+submit('Salvar consulta')+'</form>',d=>{
+  if(!d.name.trim())return note('Informe o nome da consulta.')
   const amount=amountOf(d.amount)
   if(d.amount&&!amount)return note('Confira o valor ou deixe vazio.')
   if(Desk.modules[2].busy(d.date,d.time))return note('O Lume encontrou outro compromisso nesse horário.')

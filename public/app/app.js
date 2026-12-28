@@ -1375,6 +1375,7 @@ if(!matchMedia('(prefers-reduced-motion:reduce)').matches)document.addEventListe
  document.body.style.setProperty('--gy',((e.clientY/innerHeight-.5)*6)+'px')
 })
 function rollover(){
+ if(view===1&&Desk.index===0&&Desk.tab===0&&midnight===day())Desk.modules[0].refreshToday()
  if(midnight===day()||(dlg.open&&!summaryDay))return
  if(date===midnight)date=day()
  if(summaryDay)showMode(summaryDay===midnight?day():summaryDay)

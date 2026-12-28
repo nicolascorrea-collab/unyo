@@ -403,3 +403,17 @@ dialog.formSheet{overflow-anchor:none}
  }
  body:not(.quiet) #inside .moreTask>summary:active:after{scale:.84}
 }
+
+/* Saúde · decisões do dia antes dos registros e do histórico. */
+.vTodayTitle{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vTodayTitle h2{font-size:21px;margin:0}
+.vTodayTitle .link{min-height:44px;color:var(--tone);gap:6px}
+.workspace .vShortcuts .soft{min-height:46px;padding-inline:10px;font-size:15px}
+.workspace .vShortcuts .soft:first-child{color:var(--tone);background:var(--tint)}
+.workspace .careNext h2,.careName span,.careLow h2{overflow-wrap:anywhere}
+.careItems .careItem{min-width:0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .careItems .careItem i{transition:transform .24s cubic-bezier(.22,.8,.22,1.16)}
+ body:not(.quiet) .careItems .careItem:active i{transform:translateY(-2px) rotate(-7deg) scale(1.1)}
+}
+.workspace .workPanel.vAppointments:empty{display:none}
