@@ -109,8 +109,10 @@ const Food=(()=>{
   const direction=d>chosen()?1:-1
   const old=main.querySelector('.vMealWeek [aria-pressed=true]')
   const sameWeek=Desk.week(chosen()).includes(d)
+  const fill=old?.parentElement.querySelector('.slidingFill')
+  const origin=fill?{x:fill.offsetLeft,y:fill.offsetTop,w:fill.offsetWidth,h:fill.offsetHeight}:old
   select(d);Desk.refreshPeriod(direction)
-  if(sameWeek&&old?.isConnected)Continuity.glide(old,main.querySelector('.vMealWeek [aria-pressed=true]'))
+  if(sameWeek&&old?.isConnected)Continuity.glide(origin,main.querySelector('.vMealWeek [aria-pressed=true]'))
  })
  on('foodDate',()=>form('Dia das refeições',field('Data','date',chosen(),'date','min="1900-01-01" max="'+day()+'" required'),'Ver dia',d=>{
   if(!valid(d.date))return warn('Escolha hoje ou um dia anterior.')

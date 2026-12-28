@@ -37,6 +37,16 @@ with sync_playwright() as p:
     ev("Desk.run('careSpan','30');Desk.run('careMetric','mood')")
     assert ev("document.querySelectorAll('.careChart.n30').length<=1&&document.querySelector('.carePick .on').textContent==='Humor'")
     assert ev('stable()&&renders===0')
+    # Mudar de uma data vazia para outra com dados durante a animação de saída.
+    ev("""state.diary={};Food.add(day(),{type:1,text:'Feijão'});Food.add(shift(day(),-1),{type:0,text:'Banana'})
+    Desk.select(8);renders=0;hold(['.subnav','.workGrid','.vMealWeek'])""")
+    for n in (-2,-1):
+        ev("n=>Desk.run('foodDay',shift(day(),n))",n)
+        t.wait_for_timeout(60)
+    t.wait_for_timeout(650)
+    assert ev('stable()&&renders===0')
+    assert t.locator('.vMeals .workRow').count()==1 and 'Banana' in t.inner_text('.vMeals')
+    assert not t.locator('.vMeals .gestureGhost,.vMeals .slidingFill').count()
     ev("Desk.open(6);Desk.select(Desk.modules[6].tool.tab);renders=0;hold(['.period','.workGrid','.subnav']);Desk.run('weekShift','-1')")
     assert ev("stable()&&renders===0&&date===shift(day(),-7)")
     ev("go(0);chat(6,day());hold(['#brief','.dailyDate']);renders=0;showMode(shift(day(),1))")

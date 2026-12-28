@@ -162,6 +162,8 @@ const Desk=(()=>{
   if(search&&(search.value||grid.querySelector('#ledgerFilter').value)){
    fragment.content.querySelector('#entries').replaceWith(grid.querySelector('#entries').cloneNode(true))
   }
+  // Uma linha em retirada não pode ser reaproveitada pelo próximo período.
+  grid.querySelectorAll('.gestureGhost').forEach(el=>el.remove())
   const finishWeek=Continuity.calendar(grid,direction)
   Continuity.patchChildren(grid,fragment.content,direction)
   finishWeek()
