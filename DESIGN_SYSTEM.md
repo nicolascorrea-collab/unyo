@@ -49,3 +49,5 @@ No iPhone, testar também a busca com teclado aberto, rolagem nas duas pontas e 
 - Separar o que já aconteceu do que está planejado. Usar verbos específicos como “Registrar treino” e “Planejar treino”. Distinguir a dose de hoje do cadastro contínuo do remédio.
 - Em telas de acompanhamento, identificar explicitamente “Última medição”, “Hoje” ou o período exibido. Os filtros pertencem ao histórico e não alteram a data de um novo registro. Na confirmação, mostrar a data efetivamente salva.
 - Em exames, ordenar pela coleta. Distinguir mudança numérica, posição em relação à referência e avaliação clínica. Não interpretar direção como benefício. Quando faltarem limites ou forem diferentes, explicitar a limitação.
+
+Movimento, receitas e conferência quadro a quadro: [MOVIMENTO.md](MOVIMENTO.md).

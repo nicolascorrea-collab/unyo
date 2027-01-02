@@ -345,6 +345,9 @@ const Continuity=(()=>{
   pill.className='slidingFill'
   pill.style.cssText='left:'+to.x+'px;right:'+right(to)+';top:'+to.y+'px;height:'+to.h+'px;background:'+css.backgroundColor+';border-radius:'+css.borderRadius+';box-shadow:'+css.boxShadow
   host.append(pill);next.classList.add('gliding')
+  // Com legenda (fieldset), o navegador conta o topo de outro ponto. Corrige pelo que está na tela.
+  const slip=box(pill).top-box(next).top
+  if(Math.abs(slip)>4){to.y-=slip;from={...from,y:from.y-slip};pill.style.top=to.y+'px'}
   const ahead=to.x>=from.x
   const all=[
    pill.animate([{left:from.x+'px'},{left:to.x+'px'}],{id:'choice',duration:ahead?550:510,easing:ahead?TRAIL:LEAD}),

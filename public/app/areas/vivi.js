@@ -209,9 +209,9 @@ const Care=(()=>{
 
  function summary(){
   const e=C.entry(day()),due=C.dosesOn(day()).filter(x=>!x.status).length
-  if(due)return due===1?'1 dose pendente hoje':due+' doses pendentes hoje'
-  if(e?.sleep!=null&&e?.mood!=null)return 'Sono e humor registrados hoje'
-  return 'Um passo de cada vez'
+  if(due)return due===1?'1 dose pendente':due+' doses pendentes'
+  if(e?.sleep!=null&&e?.mood!=null)return 'Sono e humor em dia'
+  return 'Um passo por vez'
  }
 
  // ---------- Hoje
@@ -599,13 +599,14 @@ const Care=(()=>{
  on('careRemind',()=>reminders())
  on('medHistory',()=>{
   const days=Array.from({length:30},(_,i)=>shift(day(),-i)),list=C.meds().filter(m=>m.times?.length).map(m=>({m,a:C.adherence(days,m)})).filter(x=>x.a.due)
-  modal('Histórico das doses',line('Últimos 30 dias. Doses sem marcação contam como não marcadas, mesmo que você tenha tomado.')+(list.map(({m,a})=>'<div class="vTarget"><b>'+esc(m.name)+'</b><small>'+a.taken+' de '+a.due+' doses marcadas como tomadas</small>'+Desk.meter(a.taken*100/a.due)+'</div>').join('')||line('Ainda não há doses para mostrar.'))+btn('section',2,'Ver dia a dia no calendário','soft wide'),null,0)
+  const due=list.reduce((n,x)=>n+x.a.due,0),taken=list.reduce((n,x)=>n+x.a.taken,0)
+  ViviAI.sheet('Histórico das doses',(due?ViviAI.hero('Últimos 30 dias',taken+' de '+due,taken===1?'dose marcada como tomada':'doses marcadas como tomadas',Desk.meter(taken*100/due)):'')+(list.map(({m,a})=>'<div class="vTarget"><b>'+esc(m.name)+'</b><small>'+a.taken+' de '+a.due+' doses marcadas como tomadas</small>'+Desk.meter(a.taken*100/a.due)+'</div>').join('')||line('Ainda não há doses para mostrar.'))+btn('section',2,'Ver dia a dia no calendário','soft wide')+'<p class="careFoot">Dose sem marcação aparece como não marcada, mesmo que você tenha tomado.</p>')
  })
  // Checar interação exige um profissional: o app só monta a lista completa.
  on('pharmacist',()=>{
   const c=C.health().card||{},list=C.meds().filter(m=>!m.paused&&(!m.end||m.end>=day()))
   const text=['Remédios que eu uso','',...list.map(m=>'- '+[m.name,m.dose,C.often(m),m.how].filter(Boolean).join(' · ')),...(c.allergies?['','Alergias: '+c.allergies]:[]),...(c.conditions?['Condições: '+c.conditions]:[]),'','Algum deles não combina com outro, com comida ou com álcool?'].join('\n')
-  modal('Lista para o farmacêutico','<pre class="careReport">'+esc(text)+'</pre>'+say('A Unyo não confere interações entre remédios. Mostre esta lista na farmácia ou na consulta.')+buttons(navigator.share?btn('doctorShare',0,'Compartilhar','action'):'',btn('doctorCopy',0,'Copiar texto','soft')),null,0)
+  ViviAI.sheet('Lista para o farmacêutico','<pre class="careReport">'+esc(text)+'</pre>'+say('A Unyo não confere interações entre remédios. Mostre esta lista na farmácia ou na consulta.')+buttons(navigator.share?btn('doctorShare',0,'Compartilhar','action'):'',btn('doctorCopy',0,'Copiar texto','soft')),null,0)
  })
  on('medDrop',id=>Desk.remove('Excluir remédio?','Ele sai da lista e os avisos param. As doses que você já marcou continuam no histórico.',()=>{
   const used=Object.values(state.doses||{}).some(list=>Object.keys(list).some(k=>k.startsWith(id+' ')))
@@ -614,7 +615,13 @@ const Care=(()=>{
  }))
  on('dose',v=>{
   const [id,time,status,d=day()]=v.split('|'),undo=checkpoint(['meds','doses'])
-  if(change(()=>C.mark(d,id,time,status)))note(status==='taken'?'Marcado como tomado':status==='skip'?'Dose pulada':'Desmarcado',undo)
+  if(!change(()=>C.mark(d,id,time,status)))return
+  note(status==='taken'?'Marcado como tomado':status==='skip'?'Dose pulada':'Desmarcado',undo)
+  if(status!=='taken')return
+  // O selo assenta na linha. A última dose do dia ganha a comemoração.
+  const b=[...main.querySelectorAll('.careDose [data-act=dose]')].find(b=>b.dataset.v.startsWith(id+'|'+time+'|'))
+  b?.closest('.careDose').classList.add('justChecked')
+  const all=C.dosesOn(d);if(b&&d===day()&&all.length>1&&all.every(x=>x.status==='taken'))celebrate(b)
  })
  on('doseMenu',v=>{
   const [id,time,d]=v.split('|'),m=C.meds().find(x=>x.id===id);if(!m)return
@@ -1077,15 +1084,20 @@ const Care=(()=>{
  on('rest',n=>{
   const b=dlg.querySelector('[data-act=rest]');if(!b)return
   clearInterval(resting)
-  if(b.dataset.on){delete b.dataset.on;b.textContent='Descansar 90 s';return}
-  b.dataset.on=1;const end=Date.now()+n*1000
+  const row=b.closest('.workBtns'),old=dlg.querySelector('.timer.rest')
+  if(b.dataset.on){delete b.dataset.on;b.textContent='Descansar 90 s';old?.remove();return}
+  old?.remove();b.dataset.on=1;b.textContent='Parar descanso'
+  row.insertAdjacentHTML('beforebegin','<div class="timer rest" role="timer"><strong></strong><small>até a próxima série</small></div>')
+  const ring=row.previousElementSibling,number=ring.querySelector('strong'),end=Date.now()+n*1000
+  Continuity.enter(ring,0,9,'rest');ring.scrollIntoView({block:'nearest',behavior:Motion.reduced()?'instant':'smooth'})
   const tick=()=>{
    if(!b.isConnected)return clearInterval(resting)
-   const s=Math.ceil((end-Date.now())/1000)
-   if(s>0)return b.textContent='Parar · '+s+' s'
-   clearInterval(resting);delete b.dataset.on;b.textContent='Próxima série';navigator.vibrate?.([180,90,180])
+   const left=(end-Date.now())/1000,s=Math.ceil(left)
+   ring.style.setProperty('--progress',Math.min(100,100-left*100/n)+'%')
+   if(s>0){if(number.textContent!==String(s))number.textContent=s;return}
+   clearInterval(resting);delete b.dataset.on;b.textContent='Descansar de novo';number.textContent='Vai!';ring.querySelector('small').textContent='próxima série';ring.classList.add('over');navigator.vibrate?.([180,90,180])
   }
-  resting=setInterval(tick,250);tick()
+  resting=setInterval(tick,100);tick()
  })
  on('setDrop',v=>{const [i,j]=v.split('|').map(Number);const undo=checkpoint(['tasks']);if(change(()=>state.tasks[i].sets.splice(j,1))){Desk.run('workoutSheet',i);note('Exercício excluído',undo)}})
  on('workout',()=>Desk.series('training'))

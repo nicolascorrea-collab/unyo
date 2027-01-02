@@ -697,18 +697,47 @@ body:has(dialog[open]) :is(header,main) :is(.face,.face g,.face rect,.face>svg>p
  }
 }
 
-/* Vivi com IA: foto, leitura do mês e teste de 14 dias */
+/* Vivi com IA: foto, leitura do mês, exame e teste de 14 dias. Medidas e curvas em MOVIMENTO.md */
 #inside #viviClean[hidden]{display:none}
-.viviPhoto{margin:10px 0 14px;border-radius:20px;overflow:hidden;background:var(--pale);display:grid;place-items:center}
-.viviPhoto canvas{display:block;max-width:100%;max-height:46dvh;width:auto;height:auto}
-.viviPhoto canvas.paint{touch-action:none;cursor:crosshair}
-.viviWait{display:grid;justify-items:center;gap:14px;padding:34px 0 30px;text-align:center}.viviWait p{margin:0;color:var(--sub)}
-.viviText h3{margin:18px 0 4px;font-size:16px;line-height:1.3}.viviText p{margin:0 0 8px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
-.viviText .viviLead{font-size:18px;line-height:1.45;font-weight:500}
-.viviStep{margin:18px 0 6px;padding:16px 18px;border-radius:20px;background:color-mix(in srgb,#00a680 12%,var(--surface))}.viviStep small{display:block;color:var(--sub);font-size:13px;margin-bottom:5px}.viviStep b{font-weight:550;font-size:16px;line-height:1.4}
+.viviHero{position:relative;overflow:hidden;padding:20px;border-radius:20px;color:#036853;background:radial-gradient(circle at calc(100% - 24px) 12px,#ffffff52 62px,#ffffff33 63px 86px,#ffffff1f 87px 112px,transparent 113px),#d6f7e9}
+.viviHero small{display:block;font-size:14px;font-weight:600;max-width:78%;overflow-wrap:anywhere}
+.viviHero strong{display:block;margin:10px 0 4px;font-size:clamp(26px,7.4vw,34px);line-height:1.1;letter-spacing:-.05em;font-weight:620;color:#19191e;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#inside .viviHero p{margin:0;font-size:14px;line-height:1.4;color:inherit}
+.viviHero .workMeter{margin:16px 0 2px;background:#ffffff8c}.viviHero .workMeter i{background:#036853!important}
+.dark .viviHero{color:#d6f7e9;background:color-mix(in srgb,#00b68c 17%,var(--surface))}.dark .viviHero strong{color:var(--ink)}.dark .viviHero .workMeter{background:#ffffff1f}.dark .viviHero .workMeter i{background:#8fe6cf!important}
+.viviScale{position:relative;height:42px;margin-top:20px}.viviScale::before,.viviScale i{content:"";position:absolute;top:5px;height:8px;border-radius:8px;background:#ffffff8c}.viviScale::before{left:0;right:0}.viviScale i{background:#00b68c}
+.viviScale b{position:absolute;top:0;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#19191e;border:3px solid #fff;box-sizing:border-box}
+.viviScale span{position:absolute;top:22px;translate:-50% 0;font-size:13px;font-variant-numeric:tabular-nums}.dark .viviScale::before{background:#ffffff24}
+.viviPoint{padding:16px 18px;border-radius:18px;background:var(--pale)}.viviPoint b{display:block;font-size:16px;font-weight:600;letter-spacing:-.03em;margin-bottom:4px}#inside .viviPoint p{margin:0;font-size:15px;line-height:1.46;color:var(--sub);overflow-wrap:anywhere}
+#inside .viviLead{margin:4px 2px 6px;font-size:18px;line-height:1.42;letter-spacing:-.03em;color:var(--ink);font-weight:480}
+.viviStep{padding:16px 18px;border-radius:18px;border:1.5px solid color-mix(in srgb,#00b68c 42%,var(--line))}.viviStep small{display:block;color:#036853;font-size:14px;font-weight:600;margin-bottom:5px}.viviStep b{font-weight:560;font-size:17px;line-height:1.36;letter-spacing:-.03em}.dark .viviStep small{color:#8fe6cf}
+.viviAsk{display:flex;gap:11px;align-items:flex-start;padding:12px 2px;line-height:1.4}.viviAsk+.viviAsk{border-top:1px solid var(--line)}.viviAsk svg{flex:none;margin-top:3px;color:#00806a}.dark .viviAsk svg{color:#7fe0c6}
+#inside.viviSheet>.primary.wide{margin-top:18px;background:#036853;color:#fff}.dark #inside.viviSheet>.primary.wide{background:#d6f7e9;color:#19191e}#inside.viviSheet .careFoot{margin:14px 2px 4px;font-size:13px;line-height:1.45}
 .viviList{margin:6px 0 12px;padding-left:20px;line-height:1.5}.viviList li{margin:5px 0}
-.viviRead>small{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}.viviRead h2{margin:8px 0 10px;font-size:19px;line-height:1.35}
-.viviDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0}.viviDays>*{display:grid;place-items:center;min-height:44px;padding:0;border-radius:14px;background:var(--pale);font-size:15px;font-variant-numeric:tabular-nums}.viviDays span{color:var(--sub);opacity:.55}.viviDays .on{background:#00806a;color:#fff}
+.viviDrop{display:grid;place-items:center;align-content:center;gap:12px;width:100%;min-height:168px;margin:14px 0 10px;border-radius:22px;background:#d6f7e9;color:#036853}.viviDrop b{font-size:17px;font-weight:600;letter-spacing:-.03em}.dark .viviDrop{background:color-mix(in srgb,#00b68c 17%,var(--surface));color:#d6f7e9}
+.viviPhoto,.viviLook{margin:10px 0 14px;display:grid;place-items:center}.viviPhoto canvas,.viviLook img{border-radius:22px;background:var(--pale)}
+.viviPhoto canvas{display:block;max-width:100%;max-height:46dvh;width:auto;height:auto}.viviPhoto canvas.paint{touch-action:none;cursor:crosshair}
+.viviLook{margin-bottom:0}.viviLook img{display:block;width:100%;height:min(34dvh,270px);object-fit:cover}
+.viviWait{display:grid;justify-items:center;gap:12px;padding:24px 0 22px;text-align:center}.viviLook+.viviWait{margin-top:-46px;padding-top:0;position:relative}#inside .viviWait p{margin:0;color:var(--ink);font-size:17px;letter-spacing:-.03em}
+.viviLook+.viviWait .face{rotate:-6deg}
+.viviRead{position:relative;overflow:hidden;background:#d6f7e9;color:#19191e}.viviRead>.face{position:absolute;right:-8px;top:14px;rotate:9deg}.viviRead>small{display:flex;align-items:center;gap:6px;color:#036853;font-size:14px;font-weight:600}.viviRead h2{margin:10px 84px 10px 0;font-size:21px;line-height:1.24;letter-spacing:-.045em}.workspace .viviRead .workHint{color:#28584c;padding-right:84px}.dark .viviRead{background:color-mix(in srgb,#00b68c 15%,var(--surface));color:var(--ink)}.dark .viviRead>small,.dark .workspace .viviRead .workHint{color:#a9e9d6}
+.viviCompare{margin:16px 2px 4px}.viviCompare>b{font-size:16px;font-weight:600}.viviCompare .vTraining{grid-template-columns:4.6em minmax(0,1fr) auto}.viviResult.calm .vTraining b{animation:none!important}.dark dialog .vTraining strong{color:#8fe6cf}.dark dialog .vTraining b{background:#4fc7ab}
+.viviDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:10px 0 14px}.viviDays>*{display:grid;place-items:center;min-height:44px;padding:0;border-radius:14px;background:var(--pale);font-size:15px;font-weight:540;font-variant-numeric:tabular-nums}.viviDays span{color:var(--sub);opacity:.5}.viviDays .now{box-shadow:inset 0 0 0 2px #00806a}.viviDays .on{background:#00806a;color:#fff}
+.vMacros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.vMacros>div{--c:#00a680;padding:12px;border-radius:16px;font-size:13px;color:color-mix(in srgb,var(--c) 62%,var(--ink));background:color-mix(in srgb,var(--c) 12%,var(--surface));min-width:0}.vMacros>div:nth-child(2){--c:#e07a2f}.vMacros>div:nth-child(3){--c:#8360df}.vMacros b{display:block;font-size:21px;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--ink);margin-bottom:2px}.vMacros b small{font-size:13px;font-weight:500}@media(max-width:365px){.vMacros{gap:6px}.vMacros>div{padding:11px 8px;font-size:12px;letter-spacing:-.04em}}
+.timer.rest{width:168px;margin:20px auto 16px;background:radial-gradient(closest-side,var(--surface) 89%,transparent 90%),conic-gradient(#00a680 var(--progress,0%),var(--pale) 0)}.timer.rest small{color:var(--sub);font-size:13px}.timer.rest strong{line-height:1.1}
+.arriving{display:grid;gap:12px}.arriving>:nth-child(2){--n:1}.arriving>:nth-child(n+3){--n:2}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.quiet) .arriving>*{animation:revealUnyo .3s ease-out backwards;animation-delay:calc(40ms + 60ms*var(--n,0))}
+ body:not(.quiet) .viviScale b{animation:viviLand .62s .24s cubic-bezier(.22,.8,.24,1) backwards}
+ body:not(.quiet) .viviWait .face g{animation:eyeSearch 2.6s ease-in-out infinite}
+ body:not(.quiet) .viviWait .face rect:not(:first-child){transform-box:fill-box;transform-origin:center;animation:blinkUnyo 3s infinite}
+ body:not(.quiet) .viviLook+.viviWait .face{animation:viviPeek .52s .12s cubic-bezier(.22,.8,.25,1) backwards}
+ body:not(.quiet) :is(.viviDays .justChecked,.careDose.justChecked .careCheck){animation:sealTask .47s ease-out}
+ body:not(.quiet) :is(.viviDays .justChecked,.careDose.justChecked .careCheck) path{stroke-dasharray:75;animation:drawMark .46s ease-out}
+ body:not(.quiet) .timer.rest.over{animation:sealTask .47s ease-out}
+}
+@keyframes viviLand{from{left:50%;scale:.6}70%{scale:1.14}}
+@keyframes viviPeek{from{translate:0 34px;rotate:8deg;scale:.9 1.04}58%{translate:0 -5px;rotate:-9deg;scale:1.03 .97}}
 .printSheet{display:none}
 @media print{
  html.printing body>:not(.printSheet){display:none!important}

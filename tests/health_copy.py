@@ -34,6 +34,7 @@ with sync_playwright() as p:
     assert b'Ferro' not in blob and password.encode() not in blob
     t=page()
     def restore(secret):
+        t.evaluate("document.querySelector('[data-act=labCopy][data-v=read]').closest('details').open=true")
         t.tap('[data-act=labCopy][data-v=read]')
         t.set_input_files('[name=archive]',dict(name='teste.unyo',mimeType='application/octet-stream',buffer=blob))
         t.fill('[name=secret]',secret)

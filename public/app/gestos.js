@@ -52,8 +52,8 @@ const Gestos=(()=>{
 
  // ---------- 2 a 4. Fotografia da tela antes e depois de cada mudança
  const ITEM='.swipeTrack:not(.notice),.workRow,.trow,.careLine,.careDose,.wlog>div,.memlist>div,.cmt,.note,.goalCard,.transaction,.gwrow,.zcard,.prow,.habcard'
- const NUMBER='.workNumber,.careBig b,.measure>strong,.tmain>strong,.goalAmount b,.total b,.bannerValue,.workBanner strong,.groupCover strong,.gwbig'
- const BAR='.workMeter i,.tbar i,.track i,.careTile i i'
+ const NUMBER='.workNumber,.careBig b,.measure>strong,.tmain>strong,.goalAmount b,.total b,.bannerValue,.workBanner strong,.groupCover strong,.gwbig,.careTile>b'
+ const BAR='.workMeter i,.tbar i,.track i,.careTile .careBar u'
  const PICK=':is(.chips,.flowchips,.carePick,.careSpan,.modes,.findFilters,.quickdays,.wchips,.cupChoices)>:is(.on,.active,.selected,[aria-pressed=true])'
  const shown=el=>!el.closest('.stats.home .hlist,.arranging,.pageTrace,.gestureGhost')
  const outer=(root,sel)=>[...root.querySelectorAll(sel)].filter(el=>shown(el)&&!el.parentElement.closest(sel))

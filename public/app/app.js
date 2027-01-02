@@ -448,7 +448,7 @@ function modal(title,html,submit,agent,panelClass=''){
  const marker=form?.dataset.entry??form?.querySelector(':scope > fieldset[data-stage][data-entry]')?.dataset.entry
  if(marker!==undefined)agent=Number(marker)
  if(agent==null&&submit&&form?.querySelector('[name="amount"],[name="price"]'))agent=1
- if(agent==null&&submit&&view===1&&Desk.index>=0&&!panelClass&&!form?.closest('.tour'))agent=Desk.index
+ if(agent==null&&submit&&view===1&&Desk.index>=0&&!panelClass&&!form?.closest('.tour')&&!form?.matches('.compose'))agent=Desk.index
  prepareEntry(agent)
  if(form&&$('#inside').classList.contains('entrySheet'))FriendlyForms.enhance(form)
  // Janela aberta dentro de uma área usa a cor dela, igual aos formulários.

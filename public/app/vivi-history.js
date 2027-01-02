@@ -73,7 +73,7 @@ const ViviHistory=(()=>{
    const ask=e.target.closest('[data-local-explain]')
    if(ask&&account===owner()){
     const x=items[ask.dataset.localExplain],before=x&&items.filter(t=>key(t)===key(x)&&t.date<x.date).sort((a,b)=>b.date.localeCompare(a.date))[0]
-    if(x)ViviAI.explain([['Exame',x.name],['Resultado',label(x)],['Faixa do laudo',x.low==null?'':num(x.low)+' a '+num(x.high)],['Material',x.sample],['Coleta',when(x.date)],['Resultado anterior',before?label(before)+' em '+when(before.date):'']].filter(a=>a[1]).map(a=>a.join(': ')),x.name)
+    if(x)ViviAI.explain([['Exame',x.name],['Resultado',label(x)],['Faixa do laudo',x.low==null?'':num(x.low)+' a '+num(x.high)],['Material',x.sample],['Coleta',when(x.date)],['Resultado anterior',before?label(before)+' em '+when(before.date):'']].filter(a=>a[1]).map(a=>a.join(': ')),x.name,x)
     return
    }
    const b=e.target.closest('[data-local-remove]')

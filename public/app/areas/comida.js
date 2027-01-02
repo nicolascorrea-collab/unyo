@@ -55,7 +55,7 @@ const Food=(()=>{
  on('foodSheet',()=>{
   const list=F.meals(day()),sum=F.kcal(day()),goal=F.target(),menu=state.menu?.date===day()?state.menu.items:[]
   const top=F.numbers()&&sum?'<b>'+localNum(sum)+' kcal</b><span>'+(goal?'Sua referência é de cerca de '+localNum(goal):'Valor aproximado de hoje')+'</span>':'<b>'+(list.length?list.length+(list.length===1?' refeição hoje':' refeições hoje'):'O que você comeu hoje?')+'</b><span>'+(list.length?'Toque em uma para corrigir':'Conte para a Vivi ou registre aqui')+'</span>'
-  modal('Alimentação','<div class="careBig">'+top+'</div>'+(F.numbers()&&sum&&goal?Desk.meter(sum*100/goal):'')+(F.numbers()&&F.macroText(day())?line(F.macroText(day())):'')+
+  modal('Alimentação','<div class="careBig">'+top+'</div>'+(F.numbers()&&sum&&goal?Desk.meter(sum*100/goal):'')+(F.numbers()&&F.macros(day())?macroTiles(day()):'')+
    list.map((m,i)=>Desk.row('meal',i,F.TYPES[m.type],[m.time,m.text].filter(Boolean).join(' · '),F.numbers()&&m.kcal?'<b>'+localNum(m.kcal)+'</b>':icon('right',17))).join('')+
    (menu.length?'<h3 class="careSub">Sugestão de hoje</h3>'+menu.map((m,i)=>'<div class="careDose'+(m.done?' taken':'')+'">'+btn('menuEat',i,icon('check',17),'careCheck','Comi: '+m.text)+'<span class="careName"><span>'+esc(F.TYPES[m.type])+'<small>'+esc(m.text)+(F.numbers()&&m.kcal?' · '+localNum(m.kcal)+' kcal':'')+'</small></span></span></div>').join(''):'')+
    btn('carePhoto','comida',icon('camera',18)+'Tirar foto do prato','primary wide')+btn('foodChat','Hoje eu comi ',icon('chat',18)+'Contar para a Vivi','soft wide')+btn('meal','',icon('plus',17)+'Registrar à mão','soft wide')+
@@ -102,7 +102,7 @@ const Food=(()=>{
   const title=items.length?items.length+(items.length===1?' refeição':' refeições'):'O que você comeu?'
   const days=week.filter(x=>x<=day()&&F.meals(x).length),total=days.reduce((n,x)=>n+F.meals(x).length,0)
   return '<section class="workPanel vMeals">'+head+strip+(d===day()?'':link('foodDay',day(),'Voltar para hoje','link wide'))+
-   '<h2>'+title+'</h2>'+(sum?line('Cerca de '+localNum(sum)+' kcal registradas'+(items.some(m=>!m.kcal)?' · total parcial':'')):'')+(F.numbers()&&F.macroText(d)?line(F.macroText(d)):'')+
+   '<h2>'+title+'</h2>'+(sum?line('Cerca de '+localNum(sum)+' kcal registradas'+(items.some(m=>!m.kcal)?' · total parcial':'')):'')+(F.numbers()&&F.macros(d)?macroTiles(d):'')+
    buttons(link('meal',d+'|',icon('plus',17)+'Registrar refeição'),link('carePhoto','comida|'+d,icon('camera',17)+'Foto','soft'))+logged+'</section>'+
    (recent.length?Desk.panel('Repetir um prato',line('Confira a porção e o horário antes de salvar.')+recent.map(({m,i,date})=>Desk.row('foodRepeat',date+'|'+i,m.text,show(date),icon('plus',18))).join('')):'')+
    (d===day()?Desk.panel('Cardápio de hoje',menu.map((m,i)=>Desk.row('menuEat',i,m.text,F.TYPES[m.type],icon(m.done?'check':'plus',18))).join('')+buttons(link('foodChat','Monte um cardápio simples para hoje',icon('chat',16)+'Planejar com a Vivi','soft'))):'')+
@@ -179,6 +179,8 @@ const Food=(()=>{
   }
   editor.resumeMeal=data=>meal(v,{...data,expanded:true,type:+data.type,feel:data.feel==null?null:+data.feel})
  }
+ // Três números lado a lado, cada um com a sua cor.
+ function macroTiles(d){return '<div class="vMacros">'+F.macros(d).map(x=>'<div><b>'+localNum(x.g)+'<small> g</small></b>'+x.name+'</div>').join('')+'</div>'}
  function removeMeal(date,index){
   const e=Care.write(date)
   e.meals.splice(+index,1)

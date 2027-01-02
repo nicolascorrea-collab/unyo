@@ -60,7 +60,7 @@ with sync_playwright() as p:
     t.locator('[data-act="care-ok"]').tap()
     test("Food.meals(day())[0].protein===42&&Food.macros(day())[1].g===70")
     test("!JSON.stringify(state).includes('base64')")
-    ev("dlg.close();Desk.select(8)"); test("document.querySelector('main').innerText.includes('Proteína 42 g')"); shot('alimentacao')
+    ev("dlg.close();Desk.select(8)"); test("document.querySelector('main').querySelector('.vMacros')?.innerText.includes('42 g')"); shot('alimentacao')
     run('meal', '2026-12-28|0'); test("document.querySelector('dialog [name=protein]').value==='42'")
     ev("document.querySelector('dialog [name=protein]').value='40'"); send(); test("Food.meals(day())[0].protein===40&&Food.meals(day())[0].fat===16")
     # Quem esconde números não os recebe nem por foto.
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     t.wait_for_selector('.labHistory'); test("document.querySelectorAll('.labHistory').length===2&&!JSON.stringify(state).includes('Ferritina')")
     answer['now'] = {'body': {'oque': 'Mostra o ferro guardado.', 'leitura': 'Está abaixo da faixa do laudo.', 'influencia': ['Alimentação'], 'perguntas': ['Preciso repetir?'], 'left': 3}}
     ev("document.querySelector('.labHistory').open=true"); t.locator('[data-local-explain]').first.tap(); test("dlg.innerText.includes('Ferritina')&&!dlg.innerText.includes('Alex')")
-    t.locator('#viviExplain').tap(); t.wait_for_selector('.viviList'); test("dlg.innerText.includes('Restam 3')"); shot('explicar')
+    t.locator('#viviExplain').tap(); t.wait_for_selector('.viviAsk'); test("dlg.innerText.includes('Restam 3')"); shot('explicar')
     assert sent[-1]['mode'] == 'exame' and 'Alex' not in json.dumps(sent[-1])
     print('OK · laudo por foto e explicação')
 

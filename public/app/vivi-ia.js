@@ -2,6 +2,16 @@
 // Regra da área: a IA propõe, a pessoa confere. Nada é salvo sem um toque e a foto nunca é guardada.
 const ViviAI=(()=>{
  const {on,line,panel,row,form,change,option,plain}=Desk
+ // Mesmo cabeçalho de Água e Sono nas folhas sem formulário.
+ const openSheet=window.modal
+ function modal(title,html,submit,agent,vivi){
+  openSheet(title,html,submit,agent)
+  const inside=$('#inside')
+  if(!vivi||inside.classList.contains('entrySheet'))return
+  dlg.classList.add('formSheet');inside.classList.add('entrySheet','viviSheet')
+  $('#title').insertAdjacentHTML('beforebegin','<span class="entryIcon"></span>');paintEntry(0)
+ }
+ const hero=(label,value,hint,extra='')=>'<div class="viviHero"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><p>'+esc(hint)+'</p>'+extra+'</div>'
  const ERRORS={429:'Você usou todos os pedidos à IA de hoje. Amanhã tem mais.',503:'A IA está ocupada agora. Tente de novo em um minuto.',403:'Ative sua conta com o convite para usar a IA.',413:'A foto ficou grande demais. Tente uma mais de perto.'}
  const failed=e=>ERRORS[e]||(navigator.onLine===false?'Você está sem internet. Tente de novo quando a conexão voltar.':'A IA não respondeu agora. Tente de novo em instantes.')
  const ask=(mode,body)=>call('/functions/v1/saude',{body:{mode,today:day(),...body},timeout:mode==='foto'?60000:40000})
@@ -14,7 +24,7 @@ const ViviAI=(()=>{
  }
  const left=r=>r.left!=null&&r.left<=5?line(r.left?'Restam '+r.left+(r.left===1?' pedido':' pedidos')+' à IA hoje.':'Esse foi o último pedido à IA de hoje.'):''
  const bullets=a=>'<ul class="viviList">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>'
- const waiting=text=>'<div class="viviWait" role="status">'+face(0,64)+'<p>'+text+'</p></div>'
+ const waiting=text=>'<div class="viviWait" role="status">'+face(0,76)+'<p>'+text+'</p></div>'
 
  // ---------- Foto
  const PHOTO={
@@ -30,8 +40,8 @@ const ViviAI=(()=>{
  })
  function pick(kind){
   const [title,text]=PHOTO[kind]
-  modal(title,line(text)+'<input hidden id="viviPick" type="file" accept="image/*"><button type="button" class="primary wide" id="viviOpen">'+icon('camera',19)+'Tirar ou escolher foto</button>'+
-   (kind==='comida'?'':line('Antes de enviar, você pode cobrir nome, CPF e outros dados com o dedo.')),null,0)
+  modal(title,line(text)+'<input hidden id="viviPick" type="file" accept="image/*"><button type="button" class="viviDrop" id="viviOpen">'+icon('camera',34)+'<b>Tirar ou escolher foto</b></button>'+
+   (kind==='comida'?'':line('Antes de enviar, você pode cobrir nome, CPF e outros dados com o dedo.')),null,0,1)
   const input=document.getElementById('viviPick')
   document.getElementById('viviOpen').onclick=()=>input.click()
   input.onchange=async()=>{
@@ -55,7 +65,7 @@ const ViviAI=(()=>{
   modal(kind==='comida'?'Ficou boa?':'Cubra seus dados',(kind==='comida'?'':line('Passe o dedo sobre nome, CPF, endereço e carteirinha. Deixe os remédios e os resultados à mostra.'))+
    '<div class="viviPhoto"><canvas aria-label="Foto escolhida"></canvas></div>'+
    '<button type="button" class="primary wide" id="viviSend">'+icon('spark',18)+'Ler com a Vivi</button><div class="workBtns"><button type="button" class="link" id="viviClean" hidden>Tirar a pintura</button><button type="button" class="link" id="viviAgain">Trocar foto</button></div>'+
-   line('A foto vai para a IA do Google e não fica guardada na Unyo.'),null,0)
+   line('A foto vai para a IA do Google e não fica guardada na Unyo.'),null,0,1)
   const c=dlg.querySelector('.viviPhoto canvas'),x=c.getContext('2d'),clean=document.getElementById('viviClean')
   c.width=image.width;c.height=image.height;x.drawImage(image,0,0)
   let last=null
@@ -79,13 +89,14 @@ const ViviAI=(()=>{
   const owner=user?.id,when=meal
   let image
   try{image=encode(c)}catch(e){return warn(failed(e))}
-  modal('Lendo a foto',waiting('Um instante. A Vivi está lendo.'),null,0)
+  // A foto continua na tela: a Vivi aparece na borda, procurando.
+  modal('Lendo a foto','<div class="viviLook"><img alt="" src="data:image/jpeg;base64,'+image+'"></div>'+waiting({comida:'Procurando os alimentos.',receita:'Lendo nomes, doses e horários.',exame:'Procurando os resultados e as faixas.'}[kind]||'Vendo o que tem na foto.'),null,0,1)
   const anchor=dlg.querySelector('.viviWait'),alive=()=>anchor?.isConnected&&dlg.open&&user?.id===owner
   let r
   try{r=await ask('foto',{image,kind:kind==='receita'?'receita':kind,hide:quiet()})}
   catch(e){
    if(!alive())return
-   modal('Não deu certo','<p>'+esc(failed(e))+'</p><button type="button" class="primary wide" id="viviRetry">Tentar de novo</button>'+btn('careMore',0,'Registrar à mão','soft wide'),null,0)
+   modal('Não deu certo','<p>'+esc(failed(e))+'</p><button type="button" class="primary wide" id="viviRetry">Tentar de novo</button>'+btn('careMore',0,'Registrar à mão','soft wide'),null,0,1)
    document.getElementById('viviRetry').onclick=()=>cover(c,kind)
    return
   }
@@ -94,7 +105,7 @@ const ViviAI=(()=>{
   const cards=(r.care||[]).map(x=>({...x,...(x.type!=='consulta'&&x.date>day()?{date:''}:{}),...(x.type==='refeicao'?{date:when||''}:{}),...(quiet()?{kcal:0,protein:0,carbs:0,fat:0}:{})})).filter(x=>CareAI.describe(x)||x.type==='consulta'&&x.text)
   if(r.labs?.length)return labs(r,anchor)
   if(!cards.length){
-   modal(r.legivel===false?'A foto não ficou legível':'Não achei o que registrar','<p>'+esc(r.fala||'Tente outra foto, mais de perto e com boa luz.')+'</p><button type="button" class="primary wide" id="viviRetry">'+icon('camera',18)+'Tirar outra</button>'+btn('careMore',0,'Registrar à mão','soft wide'),null,0)
+   modal(r.legivel===false?'A foto não ficou legível':'Não achei o que registrar','<p>'+esc(r.fala||'Tente outra foto, mais de perto e com boa luz.')+'</p><button type="button" class="primary wide" id="viviRetry">'+icon('camera',18)+'Tirar outra</button>'+btn('careMore',0,'Registrar à mão','soft wide'),null,0,1)
    document.getElementById('viviRetry').onclick=()=>pick(kind)
    return
   }
@@ -104,7 +115,9 @@ const ViviAI=(()=>{
   const pending=cards.filter(x=>x.type==='consulta'&&!(x.date>=day())),rest=cards.filter(x=>!pending.includes(x))
   log.push({agent:-1,text:'Foto enviada',ts:now,private:true},{agent:0,local:true,private:true,text:(r.fala||'Li a foto.')+' Confira antes de confirmar.',ts:now+1},...CareAI.bubbles(rest,now+2))
   for(const x of pending)log.push({agent:0,local:true,private:true,cact:{type:'marcar',text:x.text},text:CareAI.describe({type:'marcar',text:x.text}),ts:now+30})
-  save();dlg.close();chat(0)
+  save();chat(0)
+  const fresh=[...document.querySelectorAll('.history .bubble')].slice(-cards.length-1)
+  fresh.forEach((b,j)=>{b.style.animationDelay=(.12+j*.18)+'s';b.classList.add('reply')})
  }
  // Pedido de exame ou encaminhamento ainda sem data: abre a consulta já com o nome.
  CareAI.ACTIONS.marcar={say:x=>x.text&&'Pedido · '+x.text+'. Quer marcar a data?',ok:'Marcar',go:x=>['visitFrom',x.text]}
@@ -116,18 +129,27 @@ const ViviAI=(()=>{
   modal('Quando foi a coleta?','<form id="viviDate">'+line('Não achei a data na foto. Ela fica perto do seu nome ou no fim do laudo.')+field('Data da coleta','date','','date','required max="'+day()+'"')+submit('Conferir resultados')+'</form>',d=>{go(d.date,document.getElementById('viviDate'))},0)
  }
 
+ const point=(title,text)=>'<div class="viviPoint"><b>'+esc(title)+'</b><p>'+esc(text)+'</p></div>'
+
  // ---------- Explicar um exame
- function explain(lines,name){
+ // Onde o valor cai em relação à faixa impressa no laudo. Sem faixa, só o número.
+ function scale(x){
+  if(x?.low==null)return ''
+  const span=x.high-x.low,lo=x.low-span*.55,hi=x.high+span*.55,at=Math.max(3,Math.min(97,(x.value-lo)*100/(hi-lo))),a=(x.low-lo)*100/(hi-lo),b=(x.high-lo)*100/(hi-lo)
+  return '<div class="viviScale" role="img" aria-label="Faixa do laudo de '+localNum(x.low)+' a '+localNum(x.high)+'"><i style="left:'+a+'%;right:'+(100-b)+'%"></i><b style="left:'+at+'%"></b><span style="left:'+a+'%">'+localNum(x.low)+'</span><span style="left:'+b+'%">'+localNum(x.high)+'</span></div>'
+ }
+ const position=x=>x?.low==null?'Sem faixa informada no laudo':x.value<x.low?'Abaixo da faixa do laudo':x.value>x.high?'Acima da faixa do laudo':'Dentro da faixa do laudo'
+ function explain(lines,name,x){
   ready(()=>{
-   modal('Entender '+esc(name),line('Só estas linhas vão para a IA. Seu nome não vai.')+'<pre class="careReport">'+esc(lines.join('\n'))+'</pre><button type="button" class="primary wide" id="viviExplain">'+icon('spark',18)+'Explicar</button>'+btn('close',0,'Agora não','link wide'),null,0)
+   modal('Entender '+esc(name),line('Só estas linhas vão para a IA. Seu nome não vai.')+'<pre class="careReport">'+esc(lines.join('\n'))+'</pre><button type="button" class="primary wide" id="viviExplain">'+icon('spark',18)+'Explicar</button>'+btn('close',0,'Agora não','link wide'),null,0,1)
    document.getElementById('viviExplain').onclick=async()=>{
-    modal('Entender '+esc(name),waiting('Preparando uma explicação simples.'),null,0)
+    modal('Entender '+esc(name),waiting('Preparando uma explicação simples.'),null,0,1)
     const anchor=dlg.querySelector('.viviWait')
     try{
      const r=await ask('exame',{lines})
      if(!anchor.isConnected||!dlg.open)return
-     modal(esc(name),'<div class="viviText"><p>'+esc(r.oque)+'</p><h3>O seu resultado</h3><p>'+esc(r.leitura)+'</p>'+(r.influencia?.length?'<h3>O que pode mexer nesse número</h3>'+bullets(r.influencia):'')+(r.perguntas?.length?'<h3>Pergunte a quem pediu o exame</h3>'+bullets(r.perguntas):'')+'</div>'+
-      line('A IA pode errar. Só um profissional interpreta o exame junto com a sua história.')+left(r)+btn('visit',0,'Planejar consulta','soft wide'),null,0)
+     modal(esc(name),'<div class="arriving">'+(x?hero('Seu resultado',localNum(x.value)+(x.unit==='sem unidade'?'':' '+x.unit),position(x),scale(x)):'')+point('O que ele mostra',r.oque)+point('O que dá para dizer',r.leitura)+(r.influencia?.length?point('O que pode mexer nesse número',r.influencia.join('. ').replace(/\.\./g,'.')+'.'):'')+'</div>'+(r.perguntas?.length?'<h3 class="careSub">Pergunte a quem pediu o exame</h3>'+r.perguntas.map(q=>'<div class="viviAsk">'+icon('chat',17)+'<span>'+esc(q)+'</span></div>').join(''):'')+
+      btn('visit',0,'Planejar consulta','primary wide')+left(r)+'<p class="careFoot">A IA pode errar. Só um profissional interpreta o exame com a sua história.</p>',null,0,1)
     }catch(e){if(anchor.isConnected&&dlg.open)modal('Não deu certo','<p>'+esc(failed(e))+'</p>'+btn('close',0,'Fechar','primary wide'))}
    }
   })
@@ -150,27 +172,36 @@ const ViviAI=(()=>{
   if(n<5)return modal('Ainda é cedo','<p>A Vivi precisa de pelo menos 5 dias com registros para dizer algo útil. Você tem '+n+'.</p>'+btn('careMore',0,'Registrar agora','primary wide'))
   ready(()=>{
    const data=lines()
-   modal('Leitura da Vivi',line('Ela lê os últimos 30 dias e conta o que mudou, com os números.')+'<details class="foldy"><summary>Ver o que vai para a IA'+icon('right',15)+'</summary><pre class="careReport">'+esc(data.join('\n'))+'</pre></details><button type="button" class="primary wide" id="viviGo">'+icon('spark',18)+'Ler meu mês</button>',null,0)
+   modal('Leitura da Vivi',line('Ela lê os últimos 30 dias e conta o que mudou, com os números.')+'<details class="foldy"><summary>Ver o que vai para a IA'+icon('right',15)+'</summary><pre class="careReport">'+esc(data.join('\n'))+'</pre></details><button type="button" class="primary wide" id="viviGo">'+icon('spark',18)+'Ler meu mês</button>',null,0,1)
    document.getElementById('viviGo').onclick=async()=>{
     const owner=user?.id
-    modal('Leitura da Vivi',waiting('Olhando seus últimos 30 dias.'),null,0)
+    modal('Leitura da Vivi',waiting('Olhando seus últimos 30 dias.'),null,0,1)
     const anchor=dlg.querySelector('.viviWait')
     try{
      const r=await ask('leitura',{lines:data})
      if(user?.id!==owner)return
-     state.healthRead={date:day(),days:n,resumo:r.resumo,pontos:r.pontos,passo:r.passo,teste:r.teste,perguntas:r.perguntas};save()
+     state.healthRead={date:day(),days:n,top:headline(),resumo:r.resumo,pontos:r.pontos,passo:r.passo,teste:r.teste,perguntas:r.perguntas};save()
      if(anchor.isConnected&&dlg.open){render(false);showRead(state.healthRead,r)}
     }catch(e){if(anchor.isConnected&&dlg.open)modal('Não deu certo','<p>'+esc(failed(e))+'</p>'+btn('healthRead',1,'Tentar de novo','primary wide'))}
    }
   })
  })
+ // O número grande vem dos registros, não da IA.
+ function headline(){
+  const days=Array.from({length:30},(_,i)=>shift(day(),-i)),vals=f=>days.map(f).filter(n=>n!=null),avg=a=>a.reduce((x,y)=>x+y,0)/a.length
+  const sleep=vals(d=>Care.entry(d)?.sleep),mood=vals(d=>Care.entry(d)?.mood)
+  if(sleep.length>=5)return ['Seu sono em 30 dias',Tracker.dur(avg(sleep)),'por noite, em '+sleep.length+' noites anotadas']
+  if(mood.length>=5)return ['Seu humor em 30 dias',Care.moods[Math.round(avg(mood))],'na média de '+mood.length+' dias']
+  return ['Seus últimos 30 dias',recorded()+' dias','com algum registro']
+ }
  function showRead(r,fresh={}){
   const next=nextVisit()
-  modal('Leitura da Vivi','<div class="viviText"><p class="viviLead">'+esc(r.resumo)+'</p>'+r.pontos.map(p=>'<h3>'+esc(p.titulo)+'</h3><p>'+esc(p.texto)+'</p>').join('')+
-   '<div class="viviStep"><small>Um passo para esta semana</small><b>'+esc(r.passo)+'</b></div>'+(r.perguntas?.length?'<h3>Para levar ao médico</h3>'+bullets(r.perguntas):'')+'</div>'+
+  const top=r.top||headline()
+  modal('Leitura da Vivi','<div class="arriving">'+hero(...top)+'<p class="viviLead">'+esc(r.resumo)+'</p>'+r.pontos.map(p=>point(p.titulo,p.texto)).join('')+
+   '<div class="viviStep"><small>Um passo para esta semana</small><b>'+esc(r.passo)+'</b></div></div>'+(r.perguntas?.length?'<h3 class="careSub">Para levar ao médico</h3>'+r.perguntas.map(q=>'<div class="viviAsk">'+icon('chat',17)+'<span>'+esc(q)+'</span></div>').join(''):'')+
    (r.teste&&!trial()?btn('trialNew','sugerido',icon('check',17)+'Testar por 14 dias','primary wide'):'')+
    (r.perguntas?.length?btn('readToVisit',0,next?'Guardar perguntas na consulta':'Marcar consulta com as perguntas','soft wide'):'')+
-   line('Leitura de '+fmt(r.date,{day:'numeric',month:'long'})+', com '+r.days+' dias de registros. A IA pode errar e não faz diagnóstico.')+left(fresh)+(r.date<day()?btn('healthRead',1,'Ler de novo','link wide'):''),null,0)
+   (r.date<day()?btn('healthRead',1,'Ler de novo','link wide'):'')+left(fresh)+'<p class="careFoot">Leitura de '+fmt(r.date,{day:'numeric',month:'long'})+', com '+r.days+' dias de registros. A IA pode errar e não faz diagnóstico.</p>',null,0,1)
  }
  const nextVisit=()=>state.tasks.filter(t=>t.visit&&!t.done&&t.date>=day()).sort((a,b)=>a.date.localeCompare(b.date))[0]
  const addAsk=(t,list)=>{t.ask=[t.ask,...list.filter(q=>!(t.ask||'').includes(q))].filter(Boolean).join('\n').slice(0,1500)}
@@ -185,7 +216,7 @@ const ViviAI=(()=>{
  on('visitAsk',id=>{
   const t=typed(id);if(!t)return;save()
   ready(async()=>{
-   modal('Perguntas para a consulta',waiting('Montando perguntas a partir dos seus registros.'),null,0)
+   modal('Perguntas para a consulta',waiting('Montando perguntas a partir dos seus registros.'),null,0,1)
    const anchor=dlg.querySelector('.viviWait')
    try{
     const r=await ask('consulta',{lines:['Consulta: '+t.name,...(t.ask?['Ela já anotou: '+t.ask]:[]),...lines()]})
@@ -225,7 +256,7 @@ const ViviAI=(()=>{
   const before=Array.from({length:14},(_,i)=>m[2](shift(t.start,-i-1))).filter(n=>n!=null),during=Object.keys(t.log||{}).filter(d=>d>=t.start&&d<=ends(t)).map(m[2]).filter(n=>n!=null)
   if(before.length<4||during.length<4)return {before:before.length,during:during.length,text:''}
   const a=avg(before),b=avg(during),diff=b-a
-  return {before:before.length,during:during.length,text:m[1]+': '+m[3](a)+' antes e '+m[3](b)+' nos dias em que você fez.',verdict:Math.abs(diff)<m[4]?'Quase não mudou.':diff*m[5]>0?'Parece ter melhorado.':'Não parece ter ajudado.'}
+  return {before:before.length,during:during.length,pair:[[a,m[3](a)],[b,m[3](b)]],name:m[1],text:m[1]+': '+m[3](a)+' antes e '+m[3](b)+' nos dias em que você fez.',verdict:Math.abs(diff)<m[4]?'Quase não mudou.':diff*m[5]>0?'Parece ter melhorado.':'Não parece ter ajudado.'}
  }
  const DRUG=/\b(?:parar|suspender|cortar|reduzir|diminuir|dobrar|aumentar|tomar)\b.*\b(?!cafeina|rotina|proteina|alcool|piscina|cortina)\w{3,}(?:ina|pam|lam|azol|sartana|pril|olol|statina)\b/
  const risky=s=>/remedio|medicament|comprimid|\bdose|insulin|jejum|antidepress|ansiolit|parar de tomar|sem comer|caloria|dieta|so (?:com )?agua|pular (?:o |a )?(?:cafe|almoco|lanche|jantar|refeic)|melatonina|suplement|laxante|vomit|emagrec/.test(plain(s))||DRUG.test(plain(s))||quiet()&&/comer|comida|peso|treino|exercici/.test(plain(s))||Care.meds().some(m=>m.name.length>3&&plain(s).includes(plain(m.name)))
@@ -241,16 +272,32 @@ const ViviAI=(()=>{
  })
  on('trialMark',d=>{
   const t=trial();if(!t)return
-  const undo=checkpoint(['trial']),was=t.log?.[d]
-  if(change(()=>{(t.log??={});if(was)delete t.log[d];else t.log[d]=1}))note(was?'Desmarcado':'Marcado',undo)
+  const was=t.log?.[d],cell=dlg.open&&dlg.querySelector('.viviDays [data-v="'+d+'"]')
+  t.log??={};if(was)delete t.log[d];else t.log[d]=1
+  if(!save())return
+  // Na folha, só o dia tocado reage. Na tela de Hoje, a linha recebe o selo.
+  if(cell){
+   cell.classList.toggle('on',!was);cell.classList.toggle('justChecked',!was);cell.innerHTML=was?String(1+Math.round((new Date(d+'T12:00')-new Date(t.start+'T12:00'))/864e5)):icon('check',17)
+   const box=dlg.querySelector('.viviResult'),widths=[...box.querySelectorAll('.vTraining b')].map(b=>b.style.width);box.classList.add('calm');box.innerHTML=outcome(t)
+   if(!Motion.reduced())box.querySelectorAll('.vTraining b').forEach((b,i)=>widths[i]&&b.animate([{width:widths[i]},{width:b.style.width}],{duration:440,easing:Gestos.EASE}))
+   render(false);return
+  }
+  render(false)
+  if(!was)document.querySelector('[data-act=trialMark]')?.closest('.careDose')?.classList.add('justChecked')
  })
+ // Duas barras na mesma escala. A de agora chega depois.
+ function outcome(t){
+  const r=result(t),did=Object.keys(t.log||{}).length
+  if(!r.text)return hero(t.name,did+' de '+t.days,did===1?'dia feito':'dias feitos')+line('Para comparar, falta '+measure(t)[1].toLowerCase()+' anotado: '+Math.min(4,r.before)+' de 4 dias antes e '+Math.min(4,r.during)+' de 4 no teste.')
+  const top=Math.max(...r.pair.map(p=>p[0]),.01)
+  return hero(t.name,r.verdict.replace(/\.$/,''),did+' de '+t.days+' dias feitos')+'<div class="viviCompare"><b>'+esc(r.name)+'</b>'+r.pair.map(([v,text],i)=>'<div class="vTraining"><span>'+(i?'No teste':'Antes')+'</span><i><b style="width:'+Math.max(3,v*100/top)+'%"></b></i><strong>'+esc(text)+'</strong></div>').join('')+'</div>'
+ }
  on('trialSheet',()=>{
   const t=trial();if(!t)return Desk.run('trialNew','')
-  const r=result(t),over=day()>ends(t),days=Array.from({length:t.days},(_,i)=>shift(t.start,i)),did=Object.keys(t.log||{}).length
-  modal('Teste de 14 dias','<div class="viviText"><h3>'+esc(t.name)+'</h3>'+(r.text?'<p class="viviLead">'+esc(r.verdict)+'</p><p>'+esc(r.text)+'</p>':'<p>'+esc('Para comparar, a Vivi precisa de '+measure(t)[1].toLowerCase()+' anotado em 4 dias antes e 4 dias do teste. Até agora: '+r.before+' antes e '+r.during+' no teste.')+'</p>')+'</div>'+
-   '<div class="viviDays">'+days.map((d,i)=>d>day()?'<span>'+(i+1)+'</span>':btn('trialMark',d,String(i+1),t.log?.[d]?'on':'',fmt(d,{day:'numeric',month:'long'})+(t.log?.[d]?', feito':', marcar como feito'))).join('')+'</div>'+
-   line('Feito em '+did+' de '+t.days+' dias. Toque em um dia para marcar.'+(r.text?' É só um sinal seu, não uma prova: outras coisas também mudam.':''))+
-   btn('trialEnd',0,over?'Guardar resultado e encerrar':'Encerrar teste',over?'primary wide':'link wide'),null,0)
+  const r=result(t),over=day()>ends(t),days=Array.from({length:t.days},(_,i)=>shift(t.start,i))
+  modal('Teste de 14 dias','<div class="viviResult">'+outcome(t)+'</div><h3 class="careSub">Em que dias você fez?</h3>'+
+   '<div class="viviDays">'+days.map((d,i)=>d>day()?'<span>'+(i+1)+'</span>':btn('trialMark',d,t.log?.[d]?icon('check',17):String(i+1),(t.log?.[d]?'on':'')+(d===day()?' now':''),fmt(d,{day:'numeric',month:'long'})+(t.log?.[d]?', feito':', marcar como feito'))).join('')+'</div>'+
+   btn('trialEnd',0,over?'Guardar resultado e encerrar':'Encerrar teste',over?'primary wide':'link wide')+(r.text?'<p class="careFoot">É só um sinal seu, não uma prova. Outras coisas também mudam.</p>':''),null,0,1)
  })
  on('trialEnd',()=>{
   const undo=checkpoint(['trial','trials'])
@@ -264,10 +311,11 @@ const ViviAI=(()=>{
  }
  function evolution(){
   const r=state.healthRead,t=trial(),done=(state.trials||[]).slice(-3).reverse()
-  return '<section class="workPanel viviRead">'+(r?'<small>'+icon('spark',16)+'Leitura da Vivi em '+fmt(r.date,{day:'numeric',month:'short'})+'</small><h2>'+esc(r.resumo)+'</h2>'+Desk.buttons(btn('healthRead',0,'Ver leitura','action'),r.date<day()?btn('healthRead',1,'Atualizar','soft'):''):
+  return '<section class="workPanel viviRead">'+face(0,88)+(r?'<small>'+icon('spark',16)+'Leitura de '+fmt(r.date,{day:'numeric',month:'short'})+'</small><h2>'+esc(r.resumo.split(/(?<=[.!?])\s/)[0])+'</h2>'+Desk.buttons(btn('healthRead',0,'Ver leitura','action'),r.date<day()?btn('healthRead',1,'Atualizar','soft'):''):
    '<small>'+icon('spark',16)+'Leitura da Vivi</small><h2>O que seus últimos 30 dias dizem?</h2>'+line('Sono, humor, sintomas, remédios e medidas em um texto curto, com os números.')+Desk.buttons(btn('healthRead',0,'Ler meu mês','action')))+'</section>'+
    panel('Teste de 14 dias',t?row('trialSheet',0,t.name,day()>ends(t)?'Terminou. Veja o resultado':'Feito em '+Object.keys(t.log||{}).length+' dias'):line('Escolha um hábito e descubra se ele muda seu humor, seu sono ou um sintoma.')+Desk.buttons(btn('trialNew','','Começar um teste','soft'))+
    done.map(x=>'<div class="careLine tall"><span>'+esc(x.name)+'</span><b>'+esc(x.verdict)+'</b></div>').join(''))
  }
- return {explain,evolution,todayTrial,lines,result}
+ const sheet=(title,html)=>modal(title,html,null,0,1)
+ return {sheet,hero,explain,evolution,todayTrial,lines,result}
 })()
