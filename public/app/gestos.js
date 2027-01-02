@@ -247,7 +247,7 @@ const Gestos=(()=>{
  // ---------- 5. Arrastar para o lado e apagar
  // O que cada linha apaga. Sem botão de apagar próprio, vale o do formulário dela.
  const DROP='[data-act=fam-shopdel],[data-act=sip-undo],[data-act=measureDrop],[data-act=setDrop],[data-act=forget],[data-act=goal-undo],[data-act=dropRule],[data-act=fam-unnote],[data-act=cmt-del]'
- const FORM={editM:v=>['delete','money,'+v],editT:v=>['delete','tasks,'+v],editH:v=>['delete','habits,'+v],med:v=>['medDrop',v],vaccine:v=>['vaccineDrop',v],meal:v=>['mealDrop',v],eraseCost:v=>['eraseCost',v],cashDetail:v=>['dropCash',v],deal:v=>['removeDeal',v],bill:v=>['cancelBill',v],goal:v=>['goal-del',v],
+ const FORM={editM:v=>['delete','money,'+v],editT:v=>['delete','tasks,'+v],editH:v=>['delete','habits,'+v],med:v=>['medDrop',v],vaccine:v=>['vaccineDrop',v],meal:v=>['mealDrop',v],cardOpen:v=>['dropCard',v],digest:v=>['digestDrop',v],essayOpen:v=>['essayDrop',v],eraseCost:v=>['eraseCost',v],cashDetail:v=>['dropCash',v],deal:v=>['removeDeal',v],bill:v=>['cancelBill',v],goal:v=>['goal-del',v],
   'fam-task':v=>['grp-del','family:tasks|'+v],'fam-habit':v=>['grp-del','family:habits|'+v],'fam-exp':v=>['grp-del','family:expenses|'+v],'fam-in':v=>['grp-del','family:incomes|'+v],'fam-bill':v=>['grp-del','family:bills|'+v],'fam-event':v=>['grp-del','family:events|'+v],
   'biz-task':v=>['grp-del','business:tasks|'+v],'biz-deal':v=>['grp-del','business:deals|'+v],'biz-client':v=>['grp-del','business:clients|'+v],'biz-prod':v=>['grp-del','business:products|'+v]}
  const ROW='.workRow,.trow,.careLine,.careDose,.wlog>div,.memlist>div,.transaction,.cmt.mine,.note'

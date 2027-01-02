@@ -132,27 +132,7 @@ function business(){
    '<div class="ledger"><small>Para cobrir os custos</small><strong>'+Math.ceil(fixed/margin)+' un./mês</strong>Margem de contribuição de '+money(margin)+' por unidade.</div>'
  })
 }
-function study(){
- const p=state.profile?.study||{}
- modal('Plano de estudos','<form>'+field('Matéria','name',p.subject||p.goal||'','text','required maxlength="60"')+
- field('Dia da prova','exam',p.exam>day()?p.exam:'','date','required min="'+shift(day(),1)+'" max="2200-12-31"')+
- field('Minutos por sessão','minutes',p.minutes||25,'number','required min="5" max="240"')+submit('Prévia do plano')+'</form>',d=>{
-  const days=Math.round((Date.parse(d.exam)-Date.parse(day()))/86400000)
-  const count=Math.min(days,Math.max(3,Math.min(20,Math.ceil(days/5))))
-  const slots=Array.from({length:count},(_,i)=>({
-   name:(i===count-1?'Revisar erros':i%2?'Resolver exercícios':'Revisar conceitos')+' · '+d.name,
-   duration:+d.minutes,date:shift(day(),Math.round(i*(days-1)/Math.max(1,count-1))),agent:4,time:'',done:false
-  }))
-  slots.push({name:'Prova · '+d.name,exam:true,date:d.exam,time:'',agent:4,done:false})
-  modal('Revisões da Pipa',slots.map(x=>'<p>'+fmt(x.date,{dateStyle:'short'})+' · '+esc(x.name)+(x.duration?' · '+x.duration+' min':'')+'</p>').join('')+'<form>'+submit('Adicionar à rotina')+'</form>',()=>{
-   const undo=checkpoint(['tasks','profile'])
-   for(const x of slots)if(!state.tasks.some(t=>t.date===x.date&&t.name===x.name))state.tasks.push(x)
-   ;(state.profile??={}).study={...p,exam:d.exam,subject:d.name,minutes:+d.minutes}
-   if(Desk.index!==4)view=3
-   date=slots[0].date;update();note('Prova e revisões na rotina',undo)
-  })
- })
-}
+function study(){Desk.run('exam','')}
 function outing(){
  modal('Planejar passeio','<form>'+field('Passeio','name','','text','required maxlength="52"')+field('Dia','date',day(),'date','required min="'+day()+'"')+field('Pessoas','people','2','number','required min="1" max="100"')+field('Orçamento total em reais','budget','0','text','inputmode="decimal" required')+submit('Dividir orçamento')+'</form>',d=>{
   const amount=amountOf(d.budget)

@@ -1,7 +1,7 @@
 // Ponte entre as conversas e a Saúde: o que a pessoa conta vira um cartão pronto, que ela confirma com um toque.
 // Frases simples são entendidas no aparelho, sem IA. As outras vão para a IA, que devolve os mesmos tipos de cartão.
 const CareAI=(()=>{
- const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu','snoozes']
+ const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu','snoozes','cards','sessions','subjects']
  const snap=()=>JSON.stringify(KEYS.map(k=>state[k]??null))
  const undos=new WeakMap()
  const num=s=>+String(s).replace(',','.')
@@ -372,9 +372,9 @@ const CareAI=(()=>{
    const join=list=>{const now=Date.now();for(const x of list)if(x.done&&!x.passed){x.passed=true;log.push(...bubbles(handoff(x.done),now))}}
    if(act==='care-ok'&&m.cact){if(a.go){const go=typeof a.go==='function'?a.go(m.cact):a.go;delete m.cact;save();messages();return Desk.run(...go)}apply(m);join([m])}
    if(act==='care-all'){const list=log.filter(x=>x.cact&&x.cact.type!=='comeu'&&!ACTIONS[x.cact.type]?.go);list.forEach(apply);join(list)}
-   if(act==='care-see'){if(a.open[0]==='section')return Desk.open(0,'pushState',day(),a.open[1]);return Desk.run(...a.open)}
+   if(act==='care-see'){if(a.open[0]==='area')return Desk.open(a.open[1],'pushState',day(),a.open[2]);if(a.open[0]==='section')return Desk.open(0,'pushState',day(),a.open[1]);return Desk.run(...a.open)}
    if(act==='care-undo'){
-    const u=undos.get(m);if(!u||u.after!==snap())return warn('Os dados mudaram. Confira em Saúde antes de alterar.')
+    const u=undos.get(m);if(!u||u.after!==snap())return warn('Os dados mudaram. Confira na área antes de alterar.')
     JSON.parse(u.before).forEach((v,i)=>{if(v==null)delete state[KEYS[i]];else state[KEYS[i]]=v})
     undos.delete(m);m.cact=m.done;delete m.done;m.text=describe(m.cact)
    }

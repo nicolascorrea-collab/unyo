@@ -40,7 +40,7 @@ function aiContext(agent){
  return lines.slice(0,20)
 }
 // An undo expires if the affected collection has since changed or the account switched.
-function checkpoint(keys=['tasks','habits','money','bills','diary','meds','doses','measures','vaccines','goals','deals','projects','outings','cashbook','creditCards','cards','sources','limits','catRules','menu','timer','snoozes','careFor','measureKinds']){
+function checkpoint(keys=['tasks','habits','money','bills','diary','meds','doses','measures','vaccines','goals','deals','projects','outings','cashbook','creditCards','cards','sources','limits','catRules','menu','timer','snoozes','careFor','measureKinds','subjects','questions','digests','essays','drill','sessions']){
  const owner=state,copy=()=>JSON.stringify(keys.map(k=>owner[k]??null))
  const before=copy()
  let after
