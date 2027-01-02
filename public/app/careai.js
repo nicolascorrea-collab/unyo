@@ -1,7 +1,7 @@
 // Ponte entre as conversas e a Saúde: o que a pessoa conta vira um cartão pronto, que ela confirma com um toque.
 // Frases simples são entendidas no aparelho, sem IA. As outras vão para a IA, que devolve os mesmos tipos de cartão.
 const CareAI=(()=>{
- const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu']
+ const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu','snoozes']
  const snap=()=>JSON.stringify(KEYS.map(k=>state[k]??null))
  const undos=new WeakMap()
  const num=s=>+String(s).replace(',','.')
@@ -10,10 +10,15 @@ const CareAI=(()=>{
  const label=d=>d===day()?'':d===shift(day(),-1)?' · ontem':' · '+fmt(d,{day:'numeric',month:'short',...(d.slice(0,4)===day().slice(0,4)?{}:{year:'numeric'})})
  const MEASURE={peso:'weight',pressao:'pressure',glicose:'glucose',temperatura:'temp',batimentos:'pulse'}
  const findMed=name=>{
-  const p=Desk.plain(name||''),list=Care.meds().filter(m=>!m.paused)
+  // Os meus primeiro. Remédio de quem eu cuido só entra quando nenhum meu combina.
+  // Dois meus com nome parecido: a pessoa escolhe, nunca cai no de outra.
+  const all=Care.meds().filter(m=>!m.paused),a=matchMed(name,all.filter(m=>!m.who)),pick=a.length?a:matchMed(name,all.filter(m=>m.who))
+  return pick.length===1?pick[0]:null
+ }
+ const matchMed=(name,list)=>{
+  const p=Desk.plain(name||'')
   const exact=list.filter(m=>Desk.plain(m.name)===p)
-  const matches=exact.length?exact:p.length>3?list.filter(m=>Desk.plain(m.name).includes(p)||p.includes(Desk.plain(m.name))):[]
-  return matches.length===1?matches[0]:null
+  return exact.length?exact:p.length>3?list.filter(m=>Desk.plain(m.name).includes(p)||p.includes(Desk.plain(m.name))):[]
  }
  // Vincule a confirmação à dose mostrada, mesmo se o relógio mudar ou outro cartão for salvo.
  function lockDose(x){
@@ -45,7 +50,7 @@ const CareAI=(()=>{
  const courseEnd=(x,start,wrap)=>lasts(x)?shift(start,lasts(x)-1+(wrap?1:0)):''
  function newMed(x){
   const list=times(x),first=gap(x)&&hhmm(x.first)||'',start=first&&first<=Care.clock()?shift(day(),1):day(),wrap=!!first&&list.some(t=>t<first)
-  return {id:Care.uid(),name:x.name,dose:x.dose||'',times:list,start,...(first?{first}:{}),...(x.how?{how:x.how}:{}),...(skips(x)?{every:skips(x)}:{}),...(lasts(x)?{end:courseEnd(x,start,wrap),...(wrap?{wrap}:{})}:{}),...(x.value>0?{stock:x.value}:{})}
+  return {id:Care.uid(),name:x.name,...(x.who&&Care.cared().some(p=>p.id===x.who)?{who:x.who}:{}),dose:x.dose||'',times:list,start,...(first?{first}:{}),...(x.how?{how:x.how}:{}),...(skips(x)?{every:skips(x)}:{}),...(lasts(x)?{end:courseEnd(x,start,wrap),...(wrap?{wrap}:{})}:{}),...(x.value>0?{stock:x.value}:{})}
  }
  const spread=(first,every)=>Array.from({length:24/every},(_,i)=>{const t=(Care.minutes(first)+i*every*60)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}).sort()
 
@@ -57,16 +62,18 @@ const CareAI=(()=>{
   humor:{say:x=>x.value>=1&&x.value<=5&&'Humor · '+Care.moods[Math.round(x.value)-1]+(x.text?' · '+x.text:'')+label(when(x)),do:x=>{const e=Care.write(when(x));e.mood=Math.round(x.value)-1;if(x.text)e.note=[e.note,x.text].filter(Boolean).join('\n')}},
   sintoma:{say:x=>x.text&&'Sintoma · '+x.text+' · '+['leve','média','forte'][level(x)]+label(when(x)),do:x=>{(Care.write(when(x)).symptoms??=[]).push({name:x.text,level:level(x),time:hhmm(x.time)||Care.clock()})}},
   anotacao:{say:x=>x.text&&'Anotação · '+x.text,do:x=>{const e=Care.write(when(x));e.note=[e.note,x.text].filter(Boolean).join('\n')}},
-  remedio_novo:{say:x=>x.name&&'Remédio · '+[x.name,x.dose,times(x).join(', ')||(gap(x)?'a cada '+gap(x)+' h':'quando precisar'),skips(x)?'a cada '+skips(x)+' dias':'',x.how].filter(Boolean).join(' · ')+(lasts(x)?', por '+lasts(x)+(lasts(x)===1?' dia':' dias'):'')+(x.value?' · tenho '+x.value:'')+allergy(x.name),
+  remedio_novo:{say:x=>x.name&&(Care.whoName(x)?Care.whoName(x)+' · ':'')+'Remédio · '+[x.name,x.dose,times(x).join(', ')||(gap(x)?'a cada '+gap(x)+' h':'quando precisar'),skips(x)?'a cada '+skips(x)+' dias':'',x.how].filter(Boolean).join(' · ')+(lasts(x)?', por '+lasts(x)+(lasts(x)===1?' dia':' dias'):'')+(x.value?' · tenho '+x.value:'')+(x.who?'':allergy(x.name)),
    do:x=>{(state.meds??=[]).push(newMed(x))},edit:x=>{const {id,...draft}=newMed(x);Care.medDraft=draft;Desk.run('med','')},
-   stop:x=>gap(x)&&!times(x).length?'Diga a hora da próxima dose antes de confirmar.':unsure(x)?'Esse remédio não é de todo dia. Toque em Editar e confira os dias com a receita.':findMed(x.name)&&!x.again?(x.again=true,'Você já tem '+x.name+' na lista. Toque de novo só se for outro remédio.'):'',open:['section',1]},
+   stop:x=>x.who===undefined&&Care.cared().length&&!(x.asked||[]).includes('who')?'Diga para quem é o remédio antes de confirmar.':gap(x)&&!times(x).length?'Diga a hora da próxima dose antes de confirmar.':unsure(x)?'Esse remédio não é de todo dia. Toque em Editar e confira os dias com a receita.':findMed(x.name)&&!x.again?(x.again=true,'Você já tem '+x.name+' na lista. Toque de novo só se for outro remédio.'):'',open:['section',1]},
   reviewDose:{say:()=> 'Confira o remédio e o horário antes de registrar. Nenhuma dose foi marcada.',ok:'Conferir doses',go:x=>['reviewDose',x.date]},
   remedio_tomado:{say:x=>{
    const dose=lockDose(x)
    if(!dose||!x.medId||dose.medId!==x.medId||!!dose.asNeeded!==!!x.asNeeded)return ''
-   return 'Tomei '+x.name+(x.asNeeded?' às ':' das ')+x.time+label(x.date)
+   const who=Care.whoName(Care.meds().find(m=>m.id===x.medId))
+   return (who?who+' · dose de ':'Tomei ')+x.name+(x.asNeeded?' às ':' das ')+x.time+label(x.date)
   },do:x=>Care.mark(x.date,x.medId,x.time,'taken')},
-  remedio_parar:{say:x=>{const m=findMed(x.name);return m&&'Pausar os avisos de '+m.name+'. Só pare de tomar se o seu médico orientou.'},do:x=>{findMed(x.name).paused=true}},
+  adiar:{say:x=>{const m=Care.meds().find(m=>m.id===x.medId);return m&&!Care.doseOf(day(),m,x.time)&&x.until>Care.clock()&&x.until>x.time&&'Adiar '+(Care.whoName(m)?Care.whoName(m)+', ':'')+m.name+' das '+x.time+' para '+x.until},do:x=>Care.snooze(day(),Care.meds().find(m=>m.id===x.medId),x.time,x.until)},
+  remedio_parar:{say:x=>{const m=findMed(x.name);return m&&'Pausar os avisos de '+m.name+(Care.whoName(m)?', de '+Care.whoName(m):'')+'. Só pare de tomar se o seu médico orientou.'},do:x=>{findMed(x.name).paused=true}},
   consulta:{say:x=>x.text&&when(x)>=day()&&'Marcar · '+[x.text,fmt(when(x),{weekday:'short',day:'numeric',month:'short'}),hhmm(x.time),x.place].filter(Boolean).join(' · '),
    do:x=>state.tasks.push({name:x.text,date:when(x),time:hhmm(x.time),done:false,agent:0,visit:x.visit=Care.uid(),...(x.place?{place:x.place}:{})})},
   vacina:{say:x=>x.name&&when(x)<=day()&&'Vacina · '+x.name+(label(when(x))||' · hoje'),do:x=>(state.vaccines??=[]).push({id:Care.uid(),name:x.name,date:when(x)})},
@@ -109,7 +116,8 @@ const CareAI=(()=>{
  const ASK={
   consulta:x=>!hhmm(x.time)&&{key:'time',text:'Que horas é?',free:'time',options:[]}||
    !x.place&&{key:'place',text:'Onde vai ser?',free:'place',options:[...new Set(state.tasks.filter(t=>t.visit&&t.place).map(t=>t.place).reverse())].slice(0,2).map(p=>({text:p}))},
-  remedio_novo:x=>!times(x).length&&gap(x)&&{key:'first',text:'É a cada '+gap(x)+' h. Que horas é a próxima dose?',free:'first',options:nextHours().map(text=>({text}))}||
+  remedio_novo:x=>x.who===undefined&&Care.cared().length&&{key:'who',text:'Para quem é?',options:[{text:'Para mim',who:''},...Care.cared().slice(0,5).map(p=>({text:p.name,who:p.id}))]}||
+   !times(x).length&&gap(x)&&{key:'first',text:'É a cada '+gap(x)+' h. Que horas é a próxima dose?',free:'first',options:nextHours().map(text=>({text}))}||
    !times(x).length&&!onDemand(x)&&!unsure(x)&&{key:'times',text:'Que horas você toma?',free:'times',options:[['De manhã, 8h',['08:00']],['À noite, 20h',['20:00']],['8h e 20h',['08:00','20:00']],['Só quando precisar',[]]].map(([text,times])=>({text,times}))}||
    !x.dose&&{key:'dose',text:'Quanto você toma por vez?',free:'dose',options:['1 comprimido','2 comprimidos','10 gotas'].map(text=>({text}))},
   comeu:x=>{const p=Desk.plain(x.place),usual=Object.keys(state.diary||{}).sort().slice(-60).flatMap(d=>Food.meals(d)).filter(m=>m.place&&Desk.plain(m.place)===p&&m.text).at(-1)
@@ -139,6 +147,7 @@ const CareAI=(()=>{
   else if(q.key==='first'){const t=hhmm(o.text);if(t){x.first=t;x.times=spread(t,gap(x))}}
   else if(q.key==='place')x.place=o.text.slice(0,80)
   else if(q.key==='times')x.times=o.times
+  else if(q.key==='who')x.who=o.who
   else if(q.key==='dose')x.dose=o.text.slice(0,60)
   else if(q.key==='level')x.level=o.level
   else if(q.key==='ate')Object.assign(x,{type:'refeicao',text:o.text.slice(0,200),kcal:o.kcal||0,yesterday:x.date===shift(day(),-1)})
@@ -205,6 +214,12 @@ const CareAI=(()=>{
   }
   if((m=t.match(/\b(?:glicose|glicemia|dextro)\D{0,16}(\d{2,3})\b/)))out.push({type:'glicose',value:+m[1],yesterday})
   if((m=t.match(/\b(?:febre|temperatura)\D{0,14}(3[4-9]|4[0-2])(?:[.,](\d))?\b/)))out.push({type:'temperatura',value:num(m[1]+'.'+(m[2]||0)),yesterday})
+  // “Adia o remédio 30 minutos”, “me lembra da losartana daqui a 1 hora”.
+  if((m=t.match(/\b(?:adi[ae]r?|me lembr\w+|lembr\w+)\b.*?\b(\d{1,3}) ?(min\w*|h\b|horas?)/))&&!/\btomar\b.*\bas \d|\b(?:compr|busc|peg|pag|ped|receita|farmac)/.test(t)){
+   const n=+m[1]*(m[2][0]==='h'?60:1),left=Care.dosesOn(day()).filter(o=>!o.status&&o.time<=Care.clock()).sort((a,b)=>!!a.m.who-!!b.m.who),named=left.filter(o=>t.includes(Desk.plain(o.m.name))),pick=(named.length?named:/remedio|dose|comprimido|medicament/.test(t)?left:[])[0]
+   const at=Care.minutes(Care.clock())+n
+   if(pick&&n>=5&&n<=720&&at<1440)out.push({type:'adiar',medId:pick.m.id,time:pick.time,until:pad(Math.floor(at/60))+':'+pad(at%60)})
+  }
   if(/^(?:(?:ontem|hoje) )?(?:eu )?(?:(?:ja|acabei de) )?tomei\b/.test(t)&&!/[?]$/.test(text)){
    const known=Care.meds().filter(x=>!x.paused&&t.includes(Desk.plain(x.name)))
    const any=/\b(?:o|os|meu|meus) (?:remedios?|medicamentos?|comprimidos?)\b/.test(t)
@@ -250,12 +265,13 @@ const CareAI=(()=>{
   if(h.card?.allergies)out.push('Alergias: '+h.card.allergies)
   if(h.card?.conditions)out.push('Condições: '+h.card.conditions)
   if(h.weight&&!f.care&&!f.hide)out.push('Peso: '+h.weight+' kg'+(h.weightGoal?', quer chegar a '+h.weightGoal+' kg':''))
-  const meds=Care.meds().filter(m=>!m.paused)
+  const b=Care.baby();if(b)out.unshift('Está grávida de '+b.week+' semanas. Não sugira remédio, chá, suplemento, dieta nem exercício novo','Na gestação, sangramento, perda de líquido, dor forte, visão embaçada, inchaço súbito ou bebê mexendo menos: mande procurar atendimento agora')
+  const meds=Care.mine().filter(m=>!m.paused)
   if(meds.length)out.push('Remédios: '+meds.map(m=>m.name+' '+Care.often(m)).join('; '))
-  const left=Care.dosesOn(d).filter(x=>!x.status);if(left.length)out.push('Doses de hoje sem marcar: '+left.map(x=>x.m.name+' '+x.time).join(', '))
+  const left=Care.dosesOn(d).filter(x=>!x.status&&!x.m.who);if(left.length)out.push('Doses de hoje sem marcar: '+left.map(x=>x.m.name+' '+x.time).join(', '))
   const p=Care.measures('pressure').at(-1);if(p)out.push('Última pressão: '+p.v+' por '+p.v2+' em '+p.date)
   if(wide())out.push(...month())
-  return out.map(s=>s.slice(0,200)).slice(0,15)
+  return out.map(s=>s.slice(0,200)).slice(0,17)
  }
 
  // Um mês em poucas linhas, para responder “por que ando cansado?” com números de verdade.
@@ -323,6 +339,10 @@ const CareAI=(()=>{
   const stop=a.stop?.(m.cact);if(stop)return warn(stop)
   const before=snap();a.do(m.cact);undos.set(m,{before,after:snap()})
   m.done=m.cact;delete m.cact;m.text='Salvo · '+m.text.replace(/ · hoje$/,'')
+  // Os mesmos alertas do formulário valem para o que chega pela conversa ou pela foto.
+  const x=m.done,now=when(x)===day()
+  if(now&&x.type==='pressao')setTimeout(()=>ViviMais.pressure(x.value,x.value2),500)
+  if(now&&x.type==='sintoma')setTimeout(()=>ViviMais.warnBaby(x.text,level(x),day()),500)
  }
  function mount(){
   const base=Records.controls

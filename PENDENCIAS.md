@@ -77,4 +77,4 @@ O Claude tirou a versão dele. A ideia é o ChatGPT construir do jeito dele, no 
 
 ## Saúde: próximas rodadas (pesquisa de concorrentes de 02/01/2027)
 
-Em ordem: adiar a dose pelo aviso (botões no Android, folha no iPhone); perfis de quem eu cuido (Mãe, Filho), com permissão de ver ou registrar; treino guiado com gráfico de carga; código de barras com Open Food Facts e cache próprio; medidas criadas pela pessoa e rodízio do local da injeção; link temporário do resumo para o médico; modo gravidez. Relógio e Apple Health dependem do app nativo. Não fazer: interação entre remédios por IA, cálculo de dose, janela fértil, plano de jejum, nota única de saúde.
+Feito em 02/01/2027: adiar dose, pessoas de quem cuido, treino guiado com evolução de carga, código de barras, medidas próprias, rodízio da injeção, link temporário para o médico e gestação. Detalhes em `SOL_VIVI.md`. Falta, e exige app nativo: Apple Health, Health Connect e relógio. Por decisão, o app não confere interação entre remédios, não calcula dose, não mostra janela fértil, não monta jejum e não dá nota única de saúde.

@@ -2,6 +2,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const ORIGINS = ["https://nicolascorrea-collab.github.io", "http://localhost:3000", "http://localhost:3010"];
 const LIMIT = 40; // pedidos por pessoa por dia
 const MODELS = [Deno.env.get("GEMINI_MODEL"), "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
@@ -128,6 +129,8 @@ Deno.serve(async (req) => {
   });
   const { data: who } = await db.auth.getUser();
   if (!who?.user) return out(401, { error: "login" });
+  // Devolver um pedido é só do servidor: assim ninguém zera o próprio limite.
+  const refund = () => admin.rpc("refund_ai_for", { p_user: who.user.id });
 
   let body: { agent?: number; message?: string; history?: { mine?: boolean; text?: string }[]; memory?: unknown[]; context?: unknown[] };
   try { body = await req.json(); } catch { return out(400, { error: "json" }); }
@@ -174,7 +177,7 @@ Deno.serve(async (req) => {
     }).catch(() => null);
     if (!r) continue;
     if (r.status === 404) continue; // modelo saiu do ar: tenta o próximo
-    if (r.status === 429) { await db.rpc("refund_ai"); return out(503, { error: "gemini_ocupado" }); }
+    if (r.status === 429) { await refund(); return out(503, { error: "gemini_ocupado" }); }
     if (!r.ok) {
       const err = (await r.text().catch(() => "")).slice(0, 300);
       console.error("gemini", model, r.status, err);
@@ -187,10 +190,10 @@ Deno.serve(async (req) => {
     let parsed: unknown = null;
     try { parsed = JSON.parse(text); } catch { /* resposta fora do formato */ }
     const { replies, plan, records, group, care } = tidy(parsed, agent);
-    if (!replies.length) { await db.rpc("refund_ai"); return out(502, { error: "sem_resposta" }); }
+    if (!replies.length) { await refund(); return out(502, { error: "sem_resposta" }); }
     // "text" mantém funcionando versões antigas do app que ainda estão no cache do celular.
     return out(200, { replies, plan, records, group, care, left: Math.max(0, Number(used.data ?? 0)), model, agent: replies[0].agent, text: replies.map((r) => (r.agent === agent ? "" : NAMES[r.agent] + ": ") + r.text).join("\n") });
   }
-  await db.rpc("refund_ai");
+  await refund();
   return out(502, { error: "gemini" });
 });

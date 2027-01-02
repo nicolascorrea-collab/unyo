@@ -23,7 +23,7 @@ const CareBuddy=(()=>{
 
  // Perto da meia-noite o servidor prefere não avisar. Melhor contar antes.
  function late(after){
-  const times=Care.meds().filter(m=>!m.paused&&(!m.end||m.end>=day())).flatMap(m=>m.times||[])
+  const times=Care.mine().filter(m=>!m.paused&&(!m.end||m.end>=day())).flatMap(m=>m.times||[])
   const lost=[...new Set(times)].filter(t=>Care.minutes(t)+after>1435).sort()
   return lost.length?'Com esse tempo, '+(lost.length>1?'as doses das '+lost.join(', ')+' ficam':'a dose das '+lost[0]+' fica')+' sem aviso, porque passaria da meia-noite.':''
  }

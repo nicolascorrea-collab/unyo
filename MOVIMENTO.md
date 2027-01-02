@@ -52,6 +52,8 @@ Reduzido (`.quiet` ou sistema): tudo troca na hora, salvo nota.
 | Tema | tinta escorre do botão | 920 | conteúdo | motion.js `paintTheme` |
 | Abertura | Juno reúne a equipe e pousa no logo; tela surge aos 5,35 s | 6,4 s; reduzido: quadro fixo | | `Motion.opening` |
 
+Saúde, parte 2: o ponto da injeção cresce com o selo (470) e o texto sobe 5 px; a contração em curso respira em 3200; o anel de descanso fica sempre montado, para marcar a série não empurrar os botões.
+
 No site: personagens sobem em 800, 64 entre eles; mensagens 440, +280 cada.
 
 ## 3. Reusar

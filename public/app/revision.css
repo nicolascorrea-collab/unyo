@@ -671,6 +671,7 @@ dialog:not(.compact) .entrySheet form:not(:last-child) .entrySave{margin-bottom:
 .workspace .pipeline div{width:100%;animation:none;position:relative;overflow:hidden}
 .pipeline div::after{content:"";position:absolute;left:0;bottom:0;height:4px;border-radius:4px;width:var(--share);background:currentColor;opacity:.65}
 .entrySheet .waterPreview,#inside #sleepcalc{display:block;margin:10px 0 0;font-weight:600;font-size:14px;color:var(--entryInk)}
+.dark :is(.entrySheet .waterPreview,#inside #sleepcalc){color:var(--entryTint)}
 .cupChoices{margin:14px 0}
 .cupChoices .chip{min-height:44px;flex:auto}
 @media(max-width:365px){

@@ -39,3 +39,17 @@ Com `public/` em localhost na porta 3010, rode `python care_test.py`, `python te
 - **Interação entre remédios:** de propósito, o app não confere. A lista para o farmacêutico existe para isso.
 
 Teste local: `python vivi_ia_test.py` (IA simulada).
+
+## Saúde, parte 2 (02/01/2027)
+
+Arquivos: `vivi-mais.js`, `treino.js`, `codigo.js`, `medico.html` e `medico.js`. Teste: `python vivi_mais_test.py`.
+
+- **Pessoas de quem cuido:** `state.careFor` e `who` no remédio e na consulta. `Care.meds()` traz todos e `Care.mine()` só os meus. Resumo, IA, ficha de emergência, farmacêutico e adesão usam só os meus. O aviso na tela bloqueada não diz de quem é.
+- **Adiar:** `state.snoozes[dia]['id hora'] = 'HH:MM'`, só no mesmo dia. `push_care` cala o horário original e avisa no novo. O aviso para a pessoa de confiança continua contando do original. O iPhone não aceita botões na notificação, então o toque abre Remédios, onde Adiar está à mão.
+- **Injeção:** `sites` (regiões da receita) e `spots` (últimas 40 aplicações). Sugere o lugar que descansou mais e evita repetir a região.
+- **Medida própria:** `state.measureKinds`. Use sempre `Care.KINDS` ou `Care.kindOf`, nunca uma lista fixa.
+- **Gestação:** `profile.health.baby.due`. Liga `food.care`, que tira calorias e meta de peso. Textos da Caderneta Brasileira da Gestante e do Calendário de Vacinação da Gestante de 2026. A caderneta não ensina a contar movimentos do bebê em casa, por isso não há contador.
+- **Treino guiado:** em andamento fica em `state.live`. Ao encerrar vira um treino comum, com `done` por série.
+- **Código de barras:** leitor do navegador quando existe, `vendor/ean.js` nos outros. Guarda 60 produtos no aparelho.
+- **Link do médico:** AES-GCM no aparelho, chave depois do `#`. Funções `doctor_link_*` e tabela `private.doctor_links`, com limpeza de hora em hora. Exames não entram, porque ficam só no aparelho.
+- **Limite da IA:** a devolução de pedido usa `refund_ai_for`, só do servidor.

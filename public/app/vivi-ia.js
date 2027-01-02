@@ -7,8 +7,10 @@ const ViviAI=(()=>{
  function modal(title,html,submit,agent,vivi){
   openSheet(title,html,submit,agent)
   const inside=$('#inside')
-  if(!vivi||inside.classList.contains('entrySheet'))return
-  dlg.classList.add('formSheet');inside.classList.add('entrySheet','viviSheet')
+  if(!vivi)return
+  dlg.classList.add('formSheet')
+  if(inside.classList.contains('entrySheet'))return inside.classList.add('viviSheet')
+  inside.classList.add('entrySheet','viviSheet')
   $('#title').insertAdjacentHTML('beforebegin','<span class="entryIcon"></span>');paintEntry(0)
  }
  const hero=(label,value,hint,extra='')=>'<div class="viviHero"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong><p>'+esc(hint)+'</p>'+extra+'</div>'
@@ -33,9 +35,9 @@ const ViviAI=(()=>{
   receita:['Foto do remédio ou da receita','Pode ser a caixa ou a receita. Confira tudo antes de salvar: letra de médico engana.'],
   exame:['Foto do laudo','Uma página por vez, reta e sem sombra. Os resultados ficam só neste aparelho.']
  }
- let meal=''
+ let meal='',whoFor
  on('carePhoto',v=>{
-  const [kind,when='']=String(v||'').split('|');meal=when
+  const [kind,when='']=String(v||'').split('|');meal=when;whoFor=Care.photoWho?.()
   ready(()=>pick(PHOTO[kind]?kind:''))
  })
  function pick(kind){
@@ -102,7 +104,7 @@ const ViviAI=(()=>{
   }
   if(!alive())return
   // Cada item recebe a data da foto só quando ela estava escrita. Refeição usa o dia aberto no diário.
-  const cards=(r.care||[]).map(x=>({...x,...(x.type!=='consulta'&&x.date>day()?{date:''}:{}),...(x.type==='refeicao'?{date:when||''}:{}),...(quiet()?{kcal:0,protein:0,carbs:0,fat:0}:{})})).filter(x=>CareAI.describe(x)||x.type==='consulta'&&x.text)
+  const cards=(r.care||[]).map(x=>({...x,...(x.type!=='consulta'&&x.date>day()?{date:''}:{}),...(x.type==='refeicao'?{date:when||''}:{}),...(quiet()?{kcal:0,protein:0,carbs:0,fat:0}:{}),...(x.type==='remedio_novo'&&whoFor!==undefined?{who:whoFor}:{})})).filter(x=>CareAI.describe(x)||x.type==='consulta'&&x.text)
   if(r.labs?.length)return labs(r,anchor)
   if(!cards.length){
    modal(r.legivel===false?'A foto não ficou legível':'Não achei o que registrar','<p>'+esc(r.fala||'Tente outra foto, mais de perto e com boa luz.')+'</p><button type="button" class="primary wide" id="viviRetry">'+icon('camera',18)+'Tirar outra</button>'+btn('careMore',0,'Registrar à mão','soft wide'),null,0,1)
@@ -203,7 +205,7 @@ const ViviAI=(()=>{
    (r.perguntas?.length?btn('readToVisit',0,next?'Guardar perguntas na consulta':'Marcar consulta com as perguntas','soft wide'):'')+
    (r.date<day()?btn('healthRead',1,'Ler de novo','link wide'):'')+left(fresh)+'<p class="careFoot">Leitura de '+fmt(r.date,{day:'numeric',month:'long'})+', com '+r.days+' dias de registros. A IA pode errar e não faz diagnóstico.</p>',null,0,1)
  }
- const nextVisit=()=>state.tasks.filter(t=>t.visit&&!t.done&&t.date>=day()).sort((a,b)=>a.date.localeCompare(b.date))[0]
+ const nextVisit=()=>state.tasks.filter(t=>t.visit&&!t.who&&!t.done&&t.date>=day()).sort((a,b)=>a.date.localeCompare(b.date))[0]
  const addAsk=(t,list)=>{t.ask=[t.ask,...list.filter(q=>!(t.ask||'').includes(q))].filter(Boolean).join('\n').slice(0,1500)}
  on('readToVisit',()=>{
   const list=state.healthRead?.perguntas||[],t=nextVisit()
@@ -219,7 +221,7 @@ const ViviAI=(()=>{
    modal('Perguntas para a consulta',waiting('Montando perguntas a partir dos seus registros.'),null,0,1)
    const anchor=dlg.querySelector('.viviWait')
    try{
-    const r=await ask('consulta',{lines:['Consulta: '+t.name,...(t.ask?['Ela já anotou: '+t.ask]:[]),...lines()]})
+    const r=await ask('consulta',{lines:['Consulta: '+t.name,...(t.ask?['Ela já anotou: '+t.ask]:[]),...(t.who?['A consulta é de outra pessoa, de quem ela cuida. Não use registros dela.',...Care.meds().filter(m=>m.who===t.who&&!m.paused).map(m=>'Remédio de quem vai à consulta: '+[m.name,m.dose,Care.often(m)].filter(Boolean).join(', '))]:lines())]})
     if(!anchor.isConnected||!dlg.open)return
     modal('Escolha as perguntas','<form>'+r.perguntas.map((q,i)=>Desk.check('q'+i,q,true)).join('')+(r.levar?.length?'<h3 class="careSub">O que levar</h3>'+bullets(r.levar):'')+left(r)+submit('Guardar na consulta')+'</form>',d=>{
      const list=r.perguntas.filter((_,i)=>d['q'+i]);if(!list.length)return warn('Marque pelo menos uma.')

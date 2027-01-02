@@ -1,5 +1,5 @@
-const cache='junto-app-144'
-const files=['./continuity.js','./gestos.js','./dia.js','./gestos.css','./studio.css','./abertura.m4a','./motion.js','./task-agent.js','./records.js','./revision.css','./areas/core.js', './areas/library.js', './areas/nico.js', './areas/vivi.js','./areas/comida.js','./careai.js','./cuidado.js','./vivi-ia.js', './areas/lume.js', './areas/pipa.js', './areas/sol.js', './areas/zuri.js', './areas/juno.js', './areas/desk.css', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs','./','./index.html','./style.css','./app.js','./checkout.js','./setup.js','./onboard.js','./inbox.js','./goals.js','./files.js','./vivi-history.js','./extrato.js','./home.js','./plans.js','./groups.js','./family.js','./business.js','./consultora.js','./comments.js','./shared.js','./search.js','./tracker.js','./config.js','./privacidade.html','./accounts.js','./features.css','./engines.js','./categorias.js','./faces.js','./logo.svg','./icon.svg','./viewport.js','./apple-touch-icon.png','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
+const cache='junto-app-145'
+const files=['./continuity.js','./gestos.js','./dia.js','./gestos.css','./studio.css','./abertura.m4a','./motion.js','./task-agent.js','./records.js','./revision.css','./areas/core.js', './areas/library.js', './areas/nico.js', './areas/vivi.js','./areas/comida.js','./careai.js','./cuidado.js','./vivi-ia.js','./vivi-mais.js','./treino.js','./codigo.js','./vendor/ean.js','./vendor/qrcode.js', './areas/lume.js', './areas/pipa.js', './areas/sol.js', './areas/zuri.js', './areas/juno.js', './areas/desk.css', './vendor/pdfjs/pdf.min.mjs', './vendor/pdfjs/pdf.worker.min.mjs','./','./index.html','./style.css','./app.js','./checkout.js','./setup.js','./onboard.js','./inbox.js','./goals.js','./files.js','./vivi-history.js','./extrato.js','./home.js','./plans.js','./groups.js','./family.js','./business.js','./consultora.js','./comments.js','./shared.js','./search.js','./tracker.js','./config.js','./privacidade.html','./accounts.js','./features.css','./engines.js','./categorias.js','./faces.js','./logo.svg','./icon.svg','./viewport.js','./apple-touch-icon.png','./180.png','./192.png','./512.png','./app.webmanifest',...Array.from({length:7},(_,i)=>'./'+i+'.mp3')]
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('junto-app-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{
@@ -25,7 +25,7 @@ self.addEventListener('fetch',e=>{
 // Lembretes: mostra a notificação enviada pela função "lembretes" e abre o app ao tocar.
 self.addEventListener('push',e=>{
  let d={};try{d=e.data?.json()||{}}catch{d={body:e.data?.text()}}
- e.waitUntil(self.registration.showNotification(d.title||'Unyo',{body:d.body||'',tag:d.tag,icon:'./192.png',badge:'./192.png',data:{url:d.url||'./'}}))
+ e.waitUntil(self.registration.showNotification(d.title||'Unyo',{body:d.body||'',tag:d.tag,renotify:!!d.tag,icon:'./192.png',badge:'./192.png',data:{url:d.url||'./'}}))
 })
 self.addEventListener('notificationclick',e=>{
  e.notification.close()

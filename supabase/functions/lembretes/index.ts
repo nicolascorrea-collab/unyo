@@ -15,6 +15,9 @@ const cors = (origin: string | null) => ({
   "Vary": "Origin",
 });
 
+// Um aviso por horário e por dono: o meu remédio não apaga o de quem eu cuido, e a insistência substitui o primeiro.
+const careTag = (key: string) => key.startsWith("remedio ") ? key.split(" ").slice(0, 3).join("-") + (key.endsWith(" c") ? "-c" : "") : key.split(" ")[0];
+
 async function vapid() {
   const fresh = webpush.generateVAPIDKeys();
   const { data, error } = await admin.rpc("push_secret", { p_name: "vapid", p_default: JSON.stringify(fresh) });
@@ -77,7 +80,7 @@ Deno.serve(async (req) => {
     await loadPrefs(care);
     for (const d of care ?? []) {
       if (!prefs.has(d.user_id) || prefs.get(d.user_id)?.health === false) continue;
-      if (await deliver(d, { title: "Vivi", body: d.name, tag: d.key.split(" ")[0], url: "./#equipe" })) sent++;
+      if (await deliver(d, { title: "Vivi", body: d.name, tag: careTag(d.key), url: d.key.startsWith("remedio") ? "./#saude/1" : "./#saude" })) sent++;
       await admin.rpc("push_mark", { p_user: d.user_id, p_key: d.key });
     }
     // Hábitos com horário, nos dias da semana escolhidos.

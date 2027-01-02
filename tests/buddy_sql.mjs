@@ -181,4 +181,22 @@ for(const s of cases){
 }
 assert(seen>30,'a comparação precisa ter avisos: '+seen)
 console.log('OK · avisos antigos iguais ('+seen+' comparados)')
+
+// Adiar: cala o horário original e a insistência, avisa uma vez no novo horário, só no dia e sem atrasar o aviso de confiança.
+const mine=async()=>(await run()).filter(r=>r.key.startsWith('remedio')&&r.user_id===BIA)
+await put(BIA,state({snoozes:{'2027-01-02':{'m1 08:00':'08:40'}}}))
+await at('08:00');assert.equal((await mine()).length,0);await at('08:15');assert.equal((await mine()).length,0)
+await at('08:40');const late=await mine();assert.equal(late.length,1);assert.equal(late[0].name,'Você pediu para lembrar do remédio das 08:00.');assert(!/losartana/i.test(JSON.stringify(late)))
+await mark(BIA,late[0].key);assert.equal((await mine()).length,0)
+await at('09:00');await one('a pessoa de confiança segue o horário original')
+await at('08:00','2027-01-03');assert.equal((await mine()).length,1,'no outro dia volta ao normal')
+for(const bad of ['x',null,5,[],{'2027-01-02':5},{'2027-01-02':{'m1 08:00':'99:99'}},{'2027-01-02':{'m1 08:00':{}}}]){await put(BIA,state({snoozes:bad}));await at('08:00');assert.equal((await mine()).length,1,JSON.stringify(bad))}
+await put(BIA,state({doses:{'2027-01-02':{'m1 08:00':'taken'}},snoozes:{'2027-01-02':{'m1 08:00':'08:50'}}}));await at('08:50');assert.equal((await mine()).length,0,'já tomou')
+// Remédio de quem ela cuida: aviso separado e sem nome.
+await put(BIA,state({meds:[med(),med({id:'m2',name:'Xarope',who:'p1'})]}));await at('08:00')
+const both=await mine();assert.equal(both.length,2);assert(both.some(r=>r.name==='Hora do seu remédio.')&&both.some(r=>r.name==='Hora do remédio de quem você cuida.'));assert(!/xarope/i.test(JSON.stringify(both)))
+await at('09:00');assert.equal((await alerts()).length,1,'o meu ainda avisa')
+await put(BIA,state({meds:[med({who:'p1'})]}));await at('09:00');assert.equal((await alerts()).length,0,'remédio de outra pessoa não avisa a minha pessoa de confiança')
+await put(BIA,state({meds:[med({times:['20:00']})],snoozes:{'2027-01-02':{'m1 20:00':'10:30'}}}));await at('10:30');assert.equal((await mine()).length,0,'adiar não adianta');await at('20:00');assert.equal((await mine()).length,1)
+console.log('OK · adiar e pessoas de quem cuido')
 await db.close()
