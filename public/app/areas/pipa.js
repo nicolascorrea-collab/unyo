@@ -3,12 +3,15 @@ const Pipa=(()=>{
  const {on,form,link,row,panel,line,short,change,response,plain,stats}=Desk
  const MAX=3000,WHY=['Não sabia','Confundi','Li rápido','Faltou tempo']
  const INKS=['#ec3981','#2464fa','#00a680','#e07a2f','#7655e0','#0e93b8','#c0392b','#8a7a1f']
+ const MAXBYTES=1100000
  const uid=()=>crypto.randomUUID().slice(0,8)
  const study=()=>state.profile?.study||{}
  const own=()=>(state.profile??={}).study??={}
  // Cartões antigos não tinham identidade. Ela é criada na leitura e salva no próximo registro.
  const cards=()=>{for(const c of state.cards||[])c.id??=uid();return state.cards||[]}
  const byId=id=>cards().find(c=>c.id===id)
+ // Grava ou volta tudo: um armazenamento cheio nunca deixa metade da mudança na memória.
+ function commit(fn){const before=JSON.stringify(state);fn();if(save())return true;state=JSON.parse(before);render(false);return false}
  const many=(n,one,more)=>localNum(n)+' '+(n===1?one:more)
  const time=m=>m<60?Math.round(m)+' min':Math.floor(m/60)+' h'+(Math.round(m)%60?' '+pad(Math.round(m)%60):'')
  const counts=(d=day())=>state.reviews?.[d]||[0,0,0,0,0]
@@ -50,17 +53,18 @@ const Pipa=(()=>{
 
  // ---------- O que fazer agora: uma coisa só, com o motivo.
  let slot=25
+ const session=(m,topic='',exam='',step='')=>JSON.stringify({m,topic,exam,step})
  function suggest(min=slot){
   const q=due(),t=day(),exam=nextExams()[0],left=exam?Estudo.days(t,exam.date):99,room=Math.max(5,Math.round(min*2.5)),n=Math.min(q.length,room)
   const reviewNow=why=>({kind:'cards',n,label:'Para agora',big:'Revisar '+many(n,'cartão','cartões'),why,act:'reviewCard',v:n,cta:'Começar revisão'})
   if(q.length&&left<=1)return reviewNow(left?'A prova é amanhã. Lembrar sem olhar vale mais que reler.':'A prova é hoje. Uma passada rápida pelos mais frágeis.')
-  const task=state.tasks.filter(x=>x.examId&&!x.done&&x.date<=t).sort((a,b)=>b.date.localeCompare(a.date))[0],step=task&&(task.subs||[]).find(s=>!s.done)
+  const coming=nextExams(),task=state.tasks.filter(x=>x.examId&&!x.exam&&!x.done&&x.date<=t&&coming.some(e=>e.examId===x.examId)).sort((a,b)=>b.date.localeCompare(a.date))[0],step=task&&(task.subs||[]).find(s=>!s.done)
   if(q.length>=8||q.length&&min<=10)return reviewNow(q[0]&&!Estudo.isNew(q[0])?'São os que você está mais perto de esquecer.':'Cartões novos entram melhor em sessões curtas.')
-  if(step){const e=exams().find(x=>x.examId===task.examId);return {kind:'plan',label:task.date<t?'Do seu plano, atrasado':'Do seu plano de hoje',big:step.t,why:e?examName(e)+' em '+many(Estudo.days(t,e.date),'dia','dias')+'.':'',act:'studyStart',v:min+'|'+(e?subjectOf(e):'')+'|'+task.examId+'|'+step.t,cta:'Estudar '+min+' min'}}
+  if(step){const e=exams().find(x=>x.examId===task.examId);return {kind:'plan',label:task.date<t?'Do seu plano, atrasado':'Do seu plano de hoje',big:step.t,why:e?examName(e)+' em '+many(Estudo.days(t,e.date),'dia','dias')+'.':'',act:'studyStart',v:session(min,e?subjectOf(e):'',task.examId,step.t),cta:'Estudar '+min+' min'}}
   if(q.length)return reviewNow('Poucos e rápidos. Depois sobra tempo para assunto novo.')
   // Ciclo de estudos: a matéria que recebeu menos tempo para o peso que tem.
   const range=last(14),list=names().map(name=>({name,w:subjects().find(s=>same(s.name,name))?.w||2,m:minutes(range,name),exam:examFor(name)})).sort((a,b)=>(a.exam||'9').localeCompare(b.exam||'9')*(a.exam||b.exam?1:0)||a.m/a.w-b.m/b.w)
-  if(list.length){const x=list[0];return {kind:'focus',label:'Para agora',big:'Estudar '+x.name,why:x.m?'Recebeu '+time(x.m)+' em 14 dias, menos que as outras para o peso que tem.':'Você ainda não registrou tempo nesta matéria.',act:'studyStart',v:min+'|'+x.name,cta:'Estudar '+min+' min'}}
+  if(list.length){const x=list[0];return {kind:'focus',label:'Para agora',big:'Estudar '+x.name,why:x.m?'Recebeu '+time(x.m)+' em 14 dias'+(list.length>1?', menos que as outras para o peso que tem.':'.'):'Sem tempo registrado nas últimas duas semanas.',act:'studyStart',v:session(min,x.name),cta:'Estudar '+min+' min'}}
   return null
  }
  on('studySlot',v=>{slot=+v;Desk.refreshPeriod(0)})
@@ -92,6 +96,7 @@ const Pipa=(()=>{
  // ---------- Cartões
  let filter=''
  function cardsPage(){
+  if(filter&&!(filter==='?'?cards().some(c=>c.why!=null):cards().some(c=>same(c.topic,filter))))filter=''
   const all=cards(),q=due(),fore=Estudo.forecast(all,day(),7),shown=all.filter(c=>!filter||(filter==='?'?c.why!=null:same(c.topic,filter)))
   if(!all.length)return '<section class="workPanel pEmpty">'+stack(0)+'<h2>Lembrar sem olhar</h2><p>Cartões perguntam na hora em que você está quase esquecendo. É o jeito de estudar com mais prova a favor.</p>'+link('pipaCreate','',icon('spark',18)+'Criar com a Pipa')+Desk.buttons(link('makeCard','','Escrever um','soft'),link('cardImport','','Trazer do Anki ou Quizlet','soft'))+'</section>'
   const topics=[...new Set(all.map(c=>c.topic).filter(Boolean))],wrong=all.filter(c=>c.why!=null).length
@@ -106,8 +111,10 @@ const Pipa=(()=>{
  on('cardFilter',v=>{filter=v;Desk.refreshPeriod(0)})
  on('cardMenu',()=>sheet('Seus cartões',row('cardImport','','Trazer cartões','Do Anki, Quizlet ou planilha')+row('cardExport','','Levar cartões','Arquivo que abre no Anki, Quizlet e Excel')+row('cardPace','','Cartões novos por dia',freshLimit()+' por dia')))
  on('cardPace',()=>form('Ritmo de cartões novos',field('Novos por dia','fresh',freshLimit(),'number','required min="0" max="100" inputmode="numeric"')+line('Cada cartão novo volta umas 4 vezes no primeiro mês. Se a fila crescer demais, diminua por alguns dias.'),'Salvar',d=>change(()=>{own().fresh=+d.fresh},'Ritmo atualizado')))
+ const full=()=>cards().length>=MAX||JSON.stringify(state.cards||[]).length>MAXBYTES
+ const FULL='Seus cartões chegaram ao limite. Apague os que não usa mais para guardar novos.'
  function make(list){
-  const t=day(),room=MAX-cards().length,got=new Set(cards().map(c=>plain(c.question))),out=[]
+  const t=day(),room=full()?0:MAX-cards().length,got=new Set(cards().map(c=>plain(c.question))),out=[]
   for(const c of list){const k=plain(c.question);if(!k||!c.answer||got.has(k)||out.length>=room)continue;got.add(k);out.push({id:uid(),topic:(c.topic||'').slice(0,36),question:c.question.slice(0,1400),answer:c.answer.slice(0,1200),next:t,step:0,...(c.from?{from:c.from.slice(0,200)}:{}),...(c.why!=null?{why:c.why}:{}),...(c.source?{source:c.source}:{})})}
   ;(state.cards??=[]).push(...out);return out
  }
@@ -115,7 +122,7 @@ const Pipa=(()=>{
   const ref=i!==''&&i!=null?state.sources?.[i]:null
   form('Novo cartão','<label>Pergunta<textarea name="name" required maxlength="300" rows="2" placeholder="Uma ideia por cartão"></textarea></label><label>Resposta<textarea name="answer" required maxlength="1200" rows="4" placeholder="Curta, do jeito que você diria"></textarea></label>'+pick('topic','Matéria · opcional')+(ref?line('Fonte · '+ref.title):''),'Criar cartão',d=>{
    if(!d.answer.trim())return warn('Escreva a resposta.')
-   if(cards().length>=MAX)return warn('O limite é de '+MAX+' cartões. Apague os que não usa mais.')
+   if(full())return warn(FULL)
    if(cards().some(c=>plain(c.question)===plain(d.name)))return warn('Você já tem um cartão com essa pergunta.')
    change(()=>make([{question:d.name.trim(),answer:d.answer.trim(),topic:d.topic.trim(),source:ref?.doi}]),'Cartão criado')
   })
@@ -142,7 +149,9 @@ const Pipa=(()=>{
   form('Trazer cartões',line('No Quizlet: Exportar e copiar. No Anki: Exportar como “Notas em texto simples”. Cada linha vira um cartão, com pergunta e resposta.')+
    '<label class="attach">'+icon('plus')+'Escolher arquivo<input type="file" id="cardFile" accept=".txt,.csv,.tsv,text/*"></label><label>Ou cole aqui<textarea name="list" rows="5" maxlength="400000" placeholder="mitose - divisão em duas células iguais"></textarea></label>'+pick('topic','Matéria · opcional')+'<p class="pFound" role="status"></p>','Trazer',d=>{
    const found=Estudo.parse(d.list||'');if(!found.length)return warn('Não achei pergunta e resposta. Separe com tabulação, ponto e vírgula ou hífen.')
-   let n=0;if(change(()=>{n=make(found.map(c=>({...c,topic:c.topic||d.topic.trim()}))).length}))note(n?many(n,'cartão novo','cartões novos')+(n<found.length?'. '+(found.length-n)+' já existiam':''):'Você já tinha todos esses cartões')
+   if(full())return warn(FULL)
+   let n=0;const had=new Set(cards().map(c=>plain(c.question))),unique=new Set(found.map(c=>plain(c.question)).filter(q=>!had.has(q))).size
+   if(change(()=>{n=make(found.map(c=>({...c,topic:c.topic||d.topic.trim()}))).length}))note(n<unique?many(n,'cartão novo','cartões novos')+'. '+(unique-n)+' ficaram de fora: você chegou ao limite':n?many(n,'cartão novo','cartões novos')+(n<found.length?'. '+(found.length-n)+(found.length-n===1?' era repetido':' eram repetidos'):''):'Você já tinha todos esses cartões')
   })
   const area=$('[name=list]'),say=dlg.querySelector('.pFound'),count=()=>{const n=area.value.trim()?Estudo.parse(area.value).length:0;say.textContent=area.value.trim()?n?many(n,'cartão encontrado','cartões encontrados'):'Ainda não reconheci pergunta e resposta.':''}
   area.oninput=count
@@ -163,6 +172,11 @@ const Pipa=(()=>{
   sheet(title,'<div class="pTop">'+meter(0,'Progresso')+'<span id="pCount"></span></div><div class="pDeck" id="pDeck"></div><div class="pGrade" id="pGrade" role="group" aria-label="Como foi?"></div><div class="pUnder"><button type="button" class="link" id="pUndo" hidden>'+icon('left',16)+'Desfazer</button><button type="button" class="link" id="pWhy" hidden>'+icon('spark',16)+'Não entendi</button></div><div id="pExplain" aria-live="polite"></div>',null,'pReview')
   $('#pUndo').onclick=undo;$('#pWhy').onclick=()=>PipaIA.explain(run.ids[0],$('#pExplain'),$('#pWhy'));draw()
  }
+ // Cada resposta vale na hora. O envio à conta é agrupado: a cada 12 s, ao terminar, ao fechar ou ao sair do app.
+ let sending
+ function soon(){if(!user)return save();pending=true;syncStatus();sending??=setTimeout(settle,12000);return true}
+ function settle(){if(!sending)return;clearTimeout(sending);sending=null;save()}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)settle()})
  const here=()=>run&&dlg.open&&$('#pDeck')
  function draw(from=''){
   if(!here())return
@@ -195,17 +209,18 @@ const Pipa=(()=>{
   // Errou: volta ainda nesta sessão, alguns cartões depois.
   if(g===1){if(!run.missed.includes(c.id))run.missed.push(c.id);run.ids.splice(Math.min(run.ids.length,4),0,c.id)}
   else{run.done++;if(c.why!=null&&c.s>21&&!run.free)delete c.why}
-  trim();save();draw('next')
+  trim();if(soon())draw('next')
  }
  function undo(){
   const b=run?.back.pop();if(!b)return
   const i=cards().findIndex(c=>c.id===b.id);if(i<0)return warn('Esse cartão não existe mais.')
   state.cards[i]=JSON.parse(b.card);if(!run.free)state.reviews[b.d]=JSON.parse(b.log)
-  Object.assign(run,{ids:b.ids,done:b.done,tally:b.tally,missed:b.missed});save();draw('back')
+  Object.assign(run,{ids:b.ids,done:b.done,tally:b.tally,missed:b.missed});soon();draw('back')
  }
  // Guarda 400 dias de contagem. O detalhe de cada cartão fica no próprio cartão.
  function trim(){const k=Object.keys(state.reviews||{}).sort();while(k.length>400)delete state.reviews[k.shift()]}
  function finish(){
+  settle()
   const [no,hard,ok,easy]=run.tally,n=run.done,missed=run.missed.map(byId).filter(Boolean),t=Estudo.forecast(cards(),day(),2)[1]
   sheet(run.title,'<div class="arriving">'+hero('Revisão concluída',many(n,'cartão','cartões'),n?(missed.length?many(n-missed.length,'lembrado','lembrados')+' de primeira.':'Todos lembrados de primeira.'):'')+
    stats(['Errei',no],['Difícil',hard],['Acertei',ok+easy])+
@@ -234,7 +249,8 @@ const Pipa=(()=>{
  const clock=s=>pad(Math.floor(s/60))+':'+pad(s%60)
  let ticking
  on('studyStart',v=>{
-  const [n,topic='',exam='',step='']=String(v||'').split('|')
+  let o={};try{o=JSON.parse(v||'{}')}catch{}
+  const {m:n,topic='',exam='',step=''}=o
   if(state.timer)return state.timer.study!=null?live():note('Já existe uma sessão de foco no Lume.')
   if(!n)return form('Estudar agora',pick('topic','Matéria')+field('Minutos','minutes',study().minutes||25,'number','required min="5" max="180"'),'Começar',d=>begin(+d.minutes,d.topic.trim()))
   begin(+n,topic,exam,step)
@@ -246,7 +262,7 @@ const Pipa=(()=>{
  }
  function live(){
   const t=state.timer;if(t?.study==null)return
-  sheet(t.step||t.study||'Estudo livre','<div class="pTimer" id="pTimer"><div><strong>'+clock(left(t))+'</strong><small></small></div>'+face(4,64)+'</div><p class="pHint">Guarde o celular virado. No fim eu pergunto o que ficou.</p><button type="button" class="primary wide" id="pPause"></button><div class="workBtns"><button type="button" class="soft" id="pEnd">Terminar agora</button><button type="button" class="link" id="pDrop">Descartar</button></div>',null,'pLive')
+  sheet(esc(t.step||t.study||'Estudo livre'),'<div class="pTimer" id="pTimer"><div><strong>'+clock(left(t))+'</strong><small></small></div>'+face(4,64)+'</div><p class="pHint">Guarde o celular virado. No fim eu pergunto o que ficou.</p><button type="button" class="primary wide" id="pPause"></button><div class="workBtns"><button type="button" class="soft" id="pEnd">Terminar agora</button><button type="button" class="link" id="pDrop">Descartar</button></div>',null,'pLive')
   const tick=()=>{
    const x=state.timer,box=$('#pTimer');if(!box||!dlg.open){clearInterval(ticking);return}
    if(x?.study==null){clearInterval(ticking);return}
@@ -310,5 +326,5 @@ const Pipa=(()=>{
   if(/^(pesquis|buscar artigos|procurar artigos)/.test(q))return [{agent:4,text:'Revise o tema antes de consultar o Crossref. Você pode salvar as fontes na sua biblioteca.',search:q.replace(/^(?:pesquis\w*|buscar artigos|procurar artigos)\s*(?:sobre |por )?/,'').slice(0,140),local:true,ts:Date.now()}]
   if(/\b(?:cartoes|revisoes|biblioteca|plano de estudo)\b|tenho prova/.test(q))return (n=>response(4,n?'Você tem '+n+(n>1?' cartões':' cartão')+' para revisar hoje. Quer começar agora? Tudo fica em Estudos.':'Nada para revisar hoje. Quer planejar a próxima prova ou guardar um material novo?'))(due().length)
  }})
- return {cards,byId,due,make,review,suggest,names,same,subjects,ink,tag,pick,sheet,hero,meter,bars,many,time,minutes,hits,last,exams,nextExams,examName,subjectOf,examFor,log,counts,own,study,uid,tile,stack,whyRow,WHY,INKS,MAX,get slot(){return slot}}
+ return {cards,byId,due,make,full,FULL,commit,session,settle,review,suggest,names,same,subjects,ink,tag,pick,sheet,hero,meter,bars,many,time,minutes,hits,last,exams,nextExams,examName,subjectOf,examFor,log,counts,own,study,uid,tile,stack,whyRow,WHY,INKS,MAX,get slot(){return slot}}
 })()

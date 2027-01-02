@@ -20,7 +20,7 @@ const PipaProva=(()=>{
  let draft=null
  on('exam',id=>{
   const t=id&&examBy(id),p=study()
-  draft=t?{id,name:examName(t),subject:t.subject||'',date:t.date,time:t.time||'',minutes:t.daily||p.minutes||40,week:t.week||[1,2,3,4,5],topics:(t.topics||[]).map(x=>({...x}))}
+  draft=t?{id,name:examName(t),subject:t.subject||'',date:t.date,time:t.time||'',minutes:t.daily||p.minutes||40,week:t.week||[1,2,3,4,5],topics:(t.topics||[]).map(x=>({...x,...(seen(t,x)?{done:true}:{})}))}
    :{name:typeof id==='object'&&id?.name||'',subject:typeof id==='object'&&id?.subject||p.subject||'',date:typeof id==='object'&&id?.date||(p.exam>day()?p.exam:''),time:typeof id==='object'&&id?.time||'',minutes:p.minutes||40,week:[1,2,3,4,5],topics:typeof id==='object'&&id?.topics||[]}
   basics()
  })
@@ -38,7 +38,7 @@ const PipaProva=(()=>{
   form('O que cai?','<label>Um assunto por linha<textarea name="list" rows="8" maxlength="6000" placeholder="Limites&#10;Derivadas&#10;Regra da cadeia">'+esc(x.topics.map(t=>t.t).join('\n'))+'</textarea></label>'+
    '<div class="workBtns pFill"><button type="button" class="soft" id="pRead">'+icon('camera',17)+'Ler edital ou ementa</button>'+(enem?'<button type="button" class="soft" id="pEnem">Assuntos do ENEM</button>':'')+'</div>'+
    line(enem?'A lista do ENEM é um ponto de partida pelas áreas da prova. Confira a data no site do Inep.':'Pode deixar vazio: eu guardo só a prova e as revisões dos cartões dessa matéria.'),'Ver o plano',d=>{
-   const old=new Map(x.topics.map(t=>[plain(t.t),t])),seen=new Set(),list=(d.list||'').split('\n').map(s=>s.replace(/^[\s•*\-–\d.)]+(?=\D)/,'').trim().slice(0,90)).filter(s=>s&&!seen.has(plain(s))&&seen.add(plain(s))).slice(0,80)
+   const old=new Map(x.topics.map(t=>[plain(t.t),t])),seen=new Set(),list=(d.list||'').split('\n').map(s=>s.replace(/^\s*(?:[•*–-]\s*|\d{1,3}(?:\.\d+)*[.)]\s+|\d+(?:\.\d+)+\s+)/,'').trim().slice(0,90)).filter(s=>s&&!seen.has(plain(s))&&seen.add(plain(s))).slice(0,80)
    x.topics=list.map(t=>old.get(plain(t))||{t,level:1});x.topics.length?preview():store([])
   })
   const keep=()=>{const m=new Map(x.topics.map(t=>[plain(t.t),t]));x.topics=$('[name=list]').value.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>m.get(plain(t))||{t:t.slice(0,90),level:1})}
@@ -53,24 +53,26 @@ const PipaProva=(()=>{
   const paint=b=>{const t=x.topics[b.dataset.i],l=t.done?3:t.level??1;b.className='l'+l;b.querySelector('em').textContent=LEVELS[l];b.setAttribute('aria-label',t.t+', '+LEVELS[l]+'. Toque para mudar')}
   const draw=first=>{
    const p=build(x),sum=p.days.reduce((a,d)=>a+d.minutes,0)
-   const box=$('#pPlanHero'),value=many(p.days.length,'dia de estudo','dias de estudo'),hint=time(sum)+' até '+fmt(x.date,{day:'numeric',month:'long'})+', com revisões e um dia para os erros.'
+   const box=$('#pPlanHero'),value=many(p.days.length,'dia de estudo','dias de estudo'),kinds=p.days.flatMap(d=>d.items.map(i=>i.kind)),rev=kinds.filter(k=>k==='review').length,hint=!p.days.length?'A prova é hoje. Guarde a data e faça uma passada pelos cartões.':time(sum)+' até '+fmt(x.date,{day:'numeric',month:'long'})+(rev?', com '+many(rev,'revisão','revisões'):'')+(kinds.includes('final')?' e um dia para os erros':'')+'.'
    if(first)box.innerHTML=hero(x.name,value,hint);else{box.querySelector('strong').textContent=value;box.querySelector('p').textContent=hint}
    $('#pPlanDays').innerHTML=(p.left.length?'<div class="pWarn"><b>'+many(p.left.length,'assunto não coube','assuntos não couberam')+'</b><p>'+esc(p.left.slice(0,4).join(', '))+(p.left.length>4?' e mais '+(p.left.length-4):'')+'. Aumente os minutos, inclua mais dias ou marque como “Já sei” o que dá para pular.</p></div>':'')+
-    '<h3>Primeiros dias</h3>'+p.days.slice(0,4).map(d=>'<div class="pDay"><b>'+(d.date===day()?'Hoje':fmt(d.date,{weekday:'short',day:'numeric'}))+'</b><span>'+d.items.map(i=>esc(Estudo.label(i))).join('<br>')+'</span><small>'+d.minutes+' min</small></div>').join('')
+    (p.days.length?'<h3>Primeiros dias</h3>':'')+p.days.slice(0,4).map(d=>'<div class="pDay"><b>'+(d.date===day()?'Hoje':fmt(d.date,{weekday:'short',day:'numeric'}))+'</b><span>'+d.items.map(i=>esc(Estudo.label(i))).join('<br>')+'</span><small>'+d.minutes+' min</small></div>').join('')
   }
   for(const b of dlg.querySelectorAll('.pTopics button')){paint(b);b.onclick=()=>{const t=x.topics[b.dataset.i],l=t.done?3:t.level??1,n={1:0,0:2,2:3,3:1}[l];delete t.done;t.level=n;paint(b);draw()}}
   draw(true);$('#pStore').onclick=()=>store(build(x).days);$('#pBackTopics').onclick=topics
  }
  function store(list){
-  const x=draft,id=x.id||uid(),old=x.id&&examBy(x.id)
+  const x=draft,id=x.id||uid()
   const undo=checkpoint(['tasks','profile'])
   // O que já foi feito fica. Só o que estava em aberto é refeito.
-  state.tasks=state.tasks.filter(t=>t===old||t.examId!==id||t.done||t.exam)
-  const base=old||{done:false};Object.assign(base,{name:'Prova · '+x.name,exam:true,examId:id,date:x.date,time:x.time,agent:4,subject:x.subject,daily:x.minutes,week:x.week,topics:x.topics.map(t=>({t:t.t,level:t.level===3?2:t.level??1,...(t.done||t.level===3?{done:true}:{})}))})
-  if(!old)state.tasks.push(base)
-  place(id,x.name,list)
-  Object.assign(own(),{exam:x.date,subject:own().subject||x.subject,minutes:x.minutes})
-  if(!save())return
+  if(!Pipa.commit(()=>{
+   const old=x.id&&examBy(x.id)
+   state.tasks=state.tasks.filter(t=>t===old||t.examId!==id||t.done||t.exam)
+   const base=old||{done:false};Object.assign(base,{name:'Prova · '+x.name,exam:true,examId:id,date:x.date,time:x.time,agent:4,subject:x.subject,daily:x.minutes,week:x.week,topics:x.topics.map(t=>({t:t.t,level:t.level===3?2:t.level??1,...(t.done||t.level===3?{done:true}:{})}))})
+   if(!old)state.tasks.push(base)
+   place(id,x.name,list)
+   Object.assign(own(),{exam:x.date,subject:own().subject||x.subject,minutes:x.minutes})
+  }))return
   dlg.close();if(Desk.index===4)render(false);else Desk.open(4,'pushState',day(),3)
   note(list.length?'Prova e '+many(list.length,'dia','dias')+' na rotina':'Prova guardada',undo);draft=null
  }
@@ -80,9 +82,10 @@ const PipaProva=(()=>{
   const t=examBy(id);if(!t)return
   const undo=checkpoint(['tasks']),topics=(t.topics||[]).map(x=>({...x,done:seen(t,x)}))
   const p=Estudo.plan({topics,from:day(),exam:t.date,week:t.week||[],minutes:t.daily||40})
-  t.topics=topics.map(x=>({t:x.t,level:x.level,...(x.done?{done:true}:{})}))
-  state.tasks=state.tasks.filter(x=>x.examId!==id||x.exam||x.done);place(id,examName(t),p.days)
-  if(!save())return
+  if(!Pipa.commit(()=>{
+   t.topics=topics.map(x=>({t:x.t,level:x.level,...(x.done?{done:true}:{})}))
+   state.tasks=state.tasks.filter(x=>x.examId!==id||x.exam||x.done);place(id,examName(t),p.days)
+  }))return
   if(dlg.open)dlg.close();render(false);note(p.left.length?'Plano refeito. '+many(p.left.length,'assunto não coube','assuntos não couberam')+' no tempo que falta':'Plano refeito a partir de hoje',undo)
  })
  on('examOpen',id=>{
@@ -92,7 +95,7 @@ const PipaProva=(()=>{
    (late?'<div class="pWarn"><b>'+many(late,'dia ficou','dias ficaram')+' para trás</b><p>Acontece. Eu redistribuo o que falta até a prova.</p>'+link('examReplan',id,'Refazer o plano','soft')+'</div>':'')+
    (g.all?'<h3>O que cai</h3><div class="pSeenList">'+t.topics.map((x,i)=>'<button type="button" class="pCheck" data-i="'+i+'" aria-pressed="'+seen(t,x)+'"><i>'+icon('check',18)+'</i><span>'+esc(x.t)+'<small>'+LEVELS[x.level??1]+'</small></span></button>').join('')+'</div>':line('Diga o que cai e eu monto o plano até o dia.'))+
    (next.length?'<h3>Próximos dias</h3>'+next.map(x=>'<div class="pDay"><b>'+(x.date===day()?'Hoje':fmt(x.date,{weekday:'short',day:'numeric'}))+'</b><span>'+(x.subs||[]).map(s=>esc(s.t)).join('<br>')+'</span><small>'+(x.duration||'')+' min</small></div>').join(''):'')+
-   (g.all?link('studyStart','25|'+subjectOf(t),'Estudar 25 min','primary wide'):link('exam',id,'Montar o plano','primary wide'))+Desk.buttons(link('pipaQuiz',JSON.stringify({exam:id}),'Questões','soft'),link('exam',id,'Editar','soft'))+link('examDrop',id,'Excluir prova','danger'))
+   (g.all?link('studyStart',Pipa.session(25,subjectOf(t)),'Estudar 25 min','primary wide'):link('exam',id,'Montar o plano','primary wide'))+Desk.buttons(link('pipaQuiz',JSON.stringify({exam:id}),'Questões','soft'),link('exam',id,'Editar','soft'))+link('examDrop',id,'Excluir prova','danger'))
   for(const b of dlg.querySelectorAll('.pSeenList .pCheck'))b.onclick=()=>{
    const now=examBy(id),x=now?.topics[b.dataset.i];if(!x)return
    const was=seen(now,x);if(was){delete x.done;for(const p of plan(now))for(const s of p.subs||[])if(s.t==='Estudar '+x.t&&(s.done||p.done)){s.done=false;p.done=false}}else{x.done=true;for(const p of plan(now))for(const s of p.subs||[])if(s.t==='Estudar '+x.t){s.done=true;if(p.subs.every(y=>y.done))p.done=true}}
@@ -118,11 +121,14 @@ const PipaProva=(()=>{
  }
  on('examDone',id=>{
   const t=examBy(id);if(!t)return
-  form(esc(examName(t)),line('Como foi? A nota entra na matéria e eu uso para ajustar o que revisar.')+field('Nota · opcional','score',t.score??'','number','min="0" max="1000" step="any" inputmode="decimal"')+(t.subject?field('Peso na média','weight',1,'number','required min="0.1" max="100" step="any" inputmode="decimal"'):''),'Guardar',d=>change(()=>{
-   t.done=true;if(d.score===''){delete t.score;return}
+  const old=find(t.subject)?.grades?.find(g=>g.exam===id),top=t.subject?max(find(t.subject)||{}):1000
+  form(esc(examName(t)),line('Como foi? '+(t.subject?'A nota entra em '+t.subject+', de 0 a '+localNum(top)+'.':'Guarde a nota para acompanhar sua evolução.')+' O que ainda estava em aberto no plano sai da rotina.')+field('Nota · opcional','score',t.score??'','number','min="0" max="'+top+'" step="any" inputmode="decimal"')+(t.subject?field('Peso na média','weight',old?.w??1,'number','required min="0.1" max="100" step="any" inputmode="decimal"'):''),'Guardar',d=>change(()=>{
+   const t=examBy(id);if(!t)return
+   t.done=true;state.tasks=state.tasks.filter(x=>x.examId!==id||x.exam||x.done)
+   if(d.score===''){delete t.score;const s=find(t.subject);if(s?.grades)s.grades=s.grades.filter(g=>g.exam!==id);return}
    t.score=+d.score
    if(t.subject){const s=ensure(t.subject),g=(s.grades??=[]).find(g=>g.exam===id);if(g)Object.assign(g,{v:t.score,w:+d.weight||1});else s.grades.push({id:uid(),exam:id,n:examName(t).slice(0,40),v:t.score,w:+d.weight||1})}
-  },'Prova registrada'))
+  },'Prova registrada'),link('examDrop',id,'Excluir prova','danger'))
  })
  // Peças da tela Hoje
  const examCard=()=>{const t=nextExams()[0];return t?card(t,true):'<section class="workPanel pSlim"><button type="button" class="pAdd" data-act="exam" data-v="">'+icon('date',22)+'<span><b>Tem prova chegando?</b><small>Eu monto o plano até o dia</small></span>'+icon('plus',18)+'</button></section>'}
@@ -133,7 +139,7 @@ const PipaProva=(()=>{
  const max=s=>s.max||10
  const gradesOf=s=>Estudo.grades(s?.grades||[],s?.pass??6,max(s||{}))
  const say=s=>{
-  const g=gradesOf(s),n=v=>localNum(Math.round(v*100)/100)
+  const g=gradesOf(s),n=v=>localNum((g.status==='failed'?Math.floor:Math.round)(v*100+(g.status==='failed'?1e-7:0))/100)
   return {empty:['Sem notas','Lance a primeira nota ou as provas que faltam.'],passed:['Média '+n(g.avg??0),'Passou. A média mínima é '+n(s?.pass??6)+'.'],failed:['Média '+n(g.avg??0),'Abaixo de '+n(s?.pass??6)+'. Veja se há recuperação ou prova final.'],
    safe:['Já passou','Mesmo com zero no que falta, a média fica acima de '+n(s?.pass??6)+'.'],hard:['Precisa de '+n(g.need??0),'É mais que o máximo nas avaliações que faltam. Fale com o professor sobre recuperação.'],open:['Precisa de '+n(g.need??0),(g.avg!=null?'Média até agora: '+n(g.avg)+'. ':'')+'É o que falta tirar, em média, no que resta.']}[g.status]
  }
@@ -165,6 +171,9 @@ const PipaProva=(()=>{
   for(const x of state.sessions||[])if(x.study!=null&&same(x.study,a))x.study=b
   for(const q of state.quizzes||[])if(same(q.topic,a))q.topic=b
   for(const t of state.tasks)if(t.exam&&same(t.subject,a))t.subject=b
+  for(const k of ['questions','digests'])for(const q of state[k]||[])if(same(q.topic,a))q.topic=b
+  if(state.drill){if(same(state.drill.topic,a))state.drill.topic=b;for(const q of state.drill.items)if(same(q.topic,a))q.topic=b}
+  if(state.timer?.study!=null&&same(state.timer.study,a)){state.timer.study=b;state.timer.name='Estudo · '+b}
   if(same(own().subject,a))own().subject=b
  }
  on('subject',name=>{
@@ -174,7 +183,7 @@ const PipaProva=(()=>{
    '<div class="pBlock"><div class="pStep"><span><b>Faltas</b><small id="pAway"></small></span><button type="button" data-n="-1" aria-label="Tirar uma falta">−</button><strong id="pMissed"></strong><button type="button" data-n="1" aria-label="Somar uma falta">+</button></div></div>'+
    '<div class="pBlock"><div class="workTitle"><h3>Aulas</h3>'+link('slotNew',name,'Adicionar','link')+'</div>'+((s.slots||[]).map((x,i)=>row('slotDrop',s.id+'|'+i,slotText(x),'Toque para remover',icon('x',16))).join('')||line('Com o horário, a aula de hoje aparece na primeira tela.'))+'</div>'+
    Desk.stats(['Estudo em 30 dias',m?time(m):'0 min'],['Cartões',String(cards.length)],['Nas questões',h?h.pct+'%':'Sem dados'])+
-   link('studyStart','25|'+name,'Estudar 25 min','primary wide')+Desk.buttons(link('pipaCreate',name,'Criar cartões','soft'),link('pipaQuiz',JSON.stringify({topic:name}),'Questões','soft'))+Desk.buttons(link('subjectEdit',name,'Editar matéria','link'),find(name)?link('subjectDrop',name,'Excluir','link'):''))
+   link('studyStart',Pipa.session(25,name),'Estudar 25 min','primary wide')+Desk.buttons(link('pipaCreate',name,'Criar cartões','soft'),link('pipaQuiz',JSON.stringify({topic:name}),'Questões','soft'))+Desk.buttons(link('subjectEdit',name,'Editar matéria','link'),find(name)?link('subjectDrop',name,'Excluir','link'):''))
   const draw=()=>{const x=find(name),a=away(x);$('#pMissed').textContent=x?.missed||0;$('#pAway').textContent=!a?'Informe quantas aulas há em Editar matéria':a.left<0?'Passou do limite de '+a.allowed:a.left===0?'Você está no limite':'Ainda dá para faltar '+a.left+' de '+a.allowed;dlg.querySelector('.pStep').classList.toggle('over',!!a&&a.left<=0)}
   for(const b of dlg.querySelectorAll('.pStep button'))b.onclick=()=>{const x=ensure(name),n=Math.max(0,Math.min(999,(x.missed||0)+ +b.dataset.n));if(n===(x.missed||0))return;x.missed=n;save();render(false);draw()}
   draw()
@@ -185,20 +194,18 @@ const PipaProva=(()=>{
  function gradeForm(name,g){
   const s=find(name),top=max(s||{})
   form(g?'Editar avaliação':'Nova avaliação',field('Nome','name',g?.n||'','text','required maxlength="40" placeholder="Ex.: P1, trabalho, seminário"')+'<div class="two">'+field('Nota · vazio se não fez','v',g?.v??'','number','min="0" max="'+top+'" step="any" inputmode="decimal"')+field('Peso','w',g?.w??1,'number','required min="0.1" max="100" step="any" inputmode="decimal"')+'</div>'+line('De 0 a '+localNum(top)+'. Se a média é simples, deixe todos os pesos iguais a 1.'),'Salvar',d=>{
-   const x=ensure(name),id=g?.id
-   x.grades??=[];const data={n:d.name.trim(),v:d.v===''?null:+d.v,w:+d.w},old=id&&x.grades.find(y=>y.id===id)
-   if(old)Object.assign(old,data);else x.grades.push({id:uid(),...data})
-   if(save()){render(false);Desk.run('subject',name)}
+   const id=g?.id,data={n:d.name.trim(),v:d.v===''?null:+d.v,w:+d.w}
+   if(Pipa.commit(()=>{const x=ensure(name),old=id&&(x.grades??=[]).find(y=>y.id===id);if(old)Object.assign(old,data);else(x.grades??=[]).push({id:uid(),...data})})){render(false);Desk.run('subject',name)}
   },g?link('gradeDrop',s.id+'|'+g.id,'Excluir avaliação','danger'):'')
  }
- on('gradeDrop',v=>{const [sid,gid]=v.split('|'),s=subjects().find(s=>s.id===sid);if(!s)return;s.grades=s.grades.filter(g=>g.id!==gid);if(save()){render(false);Desk.run('subject',s.name)}})
+ on('gradeDrop',v=>{const [sid,gid]=v.split('|'),name=subjects().find(s=>s.id===sid)?.name;if(!name)return;const undo=checkpoint(['subjects']);if(Pipa.commit(()=>{const s=find(name);s.grades=s.grades.filter(g=>g.id!==gid)})){render(false);Desk.run('subject',name);note('Avaliação excluída',undo)}})
  on('slotNew',name=>form('Horário da aula',chipBoxes('Dias','w',[1,2,3,4,5,6,0].map(i=>[i,WD[i]]),[])+'<div class="two">'+field('Começa','from','08:00','time','required')+field('Termina','to','','time')+'</div>'+field('Sala · opcional','room','','text','maxlength="30"'),'Salvar',d=>{
   const list=[0,1,2,3,4,5,6].filter(i=>d['w'+i]);if(!list.length)return warn('Escolha o dia da aula.')
   if(d.to&&d.to<=d.from)return warn('A aula precisa terminar depois de começar.')
-  addSlots(name,list.map(x=>({d:x,from:d.from,...(d.to?{to:d.to}:{}),...(d.room.trim()?{room:d.room.trim()}:{})})));if(save()){render(false);Desk.run('subject',name)}
+  if(Pipa.commit(()=>addSlots(name,list.map(x=>({d:x,from:d.from,...(d.to?{to:d.to}:{}),...(d.room.trim()?{room:d.room.trim()}:{})}))))){render(false);Desk.run('subject',name)}
  }))
  function addSlots(name,list){const s=ensure(name);s.slots??=[];for(const x of list)if(!s.slots.some(y=>y.d===x.d&&y.from===x.from))s.slots.push(x);s.slots.sort((a,b)=>(a.d+6)%7-(b.d+6)%7||a.from.localeCompare(b.from))}
- on('slotDrop',v=>{const [sid,i]=v.split('|'),s=subjects().find(s=>s.id===sid);if(!s)return;s.slots.splice(+i,1);if(save()){render(false);Desk.run('subject',s.name)}})
+ on('slotDrop',v=>{const [sid,i]=v.split('|'),name=subjects().find(s=>s.id===sid)?.name;if(!name)return;const undo=checkpoint(['subjects']);if(Pipa.commit(()=>find(name).slots.splice(+i,1))){render(false);Desk.run('subject',name);note('Aula removida',undo)}})
  // Aulas de hoje: uma falta é um toque.
  function today(){
   const d=new Date().getDay(),list=subjects().flatMap(s=>(s.slots||[]).filter(x=>x.d===d).map(x=>({...x,s}))).sort((a,b)=>a.from.localeCompare(b.from));if(!list.length)return ''

@@ -66,9 +66,19 @@ const Estudo=(()=>{
  }
 
  // ---------- Plano até a prova
- const NEED=[50,35,20]
+ const NEED=[50,35,20],LEAST=15
  // topics: [{t,level 0 difícil | 1 médio | 2 tranquilo,done}] → um dia por item, com os assuntos dentro.
- function plan({topics,from,exam,week,minutes}){
+ // Com pouco tempo, cada assunto encolhe (até a metade) para que todos caibam e sobre espaço para rever.
+ function plan(o){
+  let best
+  for(const k of [1,.85,.7,.6,.5]){
+   const p=spread(o,k),open=o.topics.filter(x=>!x.done).length,rev=p.days.reduce((a,d)=>a+d.items.filter(i=>i.kind==='review').length,0)
+   if(!best||p.left.length<best.left.length||p.left.length===best.left.length&&rev>best.rev)best={...p,rev}
+   if(!p.left.length&&rev>=open*.8)break
+  }
+  return {days:best.days,left:best.left,tight:best.tight}
+ }
+ function spread({topics,from,exam,week,minutes},k){
   const total=days(from,exam);if(total<1)return {days:[],left:topics.filter(x=>!x.done).map(x=>x.t),tight:true}
   let list=Array.from({length:total},(_,i)=>add(from,i)).filter(d=>!week?.length||week.includes(new Date(d+'T12:00Z').getUTCDay()))
   if(!list.length)list=Array.from({length:total},(_,i)=>add(from,i))
@@ -77,9 +87,10 @@ const Estudo=(()=>{
   // O último dia fica leve: erros e revisão geral. Com folga, um simulado antes.
   if(n>1)put(last,'Erros e revisão geral','final',Math.min(minutes,45))
   if(n>=8){const s=slots[Math.round(n*.8)-1];put(s,'Simulado','quiz',Math.min(minutes,60))}
+  const again=minutes>=45?15:10
   const reach=Math.max(1,Math.ceil((n-(n>1?1:0))*.72)),review=[]
   open.forEach((x,i)=>{
-   const need=Math.min(minutes,NEED[x.level]??35),at=Math.min(reach-1,Math.floor(i*reach/open.length))
+   const need=Math.min(minutes,Math.max(LEAST,Math.round((NEED[x.level]??35)*k/5)*5)),at=Math.min(reach-1,Math.floor(i*reach/open.length))
    const fits=s=>s.free>=need&&(s!==last||n===1),s=slots.slice(at).find(fits)||slots.slice(0,at).reverse().find(fits)
    if(!s)return left.push(x.t)
    put(s,x.t,'learn',need);review.push([x,s.date])
@@ -88,8 +99,8 @@ const Estudo=(()=>{
   for(const [x,date] of review){
    const gaps=x.level===0?[.2,.55]:[.3],far=days(date,exam)
    for(const g of gaps){
-    const target=add(date,Math.max(1,Math.round(far*g))),s=slots.find(s=>s.date>=target&&s.date>date&&s.free>=15&&!s.items.some(i=>i.t===x.t))
-    if(s)put(s,x.t,'review',15)
+    const target=add(date,Math.max(1,Math.round(far*g))),s=slots.find(s=>s.date>=target&&s.date>date&&s.free>=again&&!s.items.some(i=>i.t===x.t))
+    if(s)put(s,x.t,'review',again)
    }
   }
   const order={learn:0,review:1,quiz:2,final:3}
@@ -138,27 +149,33 @@ const Estudo=(()=>{
  }
 
  // ---------- Importar e exportar: Anki (texto), Quizlet e planilhas.
- const clean=t=>String(t).replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\{\{c\d+::(.*?)(?:::.*?)?\}\}/g,'$1').trim()
+ const clean=t=>String(t).replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(?:b|i|u|s|em|strong|div|p|span|font|a|ul|ol|li|img|sub|sup|h[1-6]|table|tbody|tr|td|th|hr|anki-[a-z-]+)(?:\s[^<>]*)?\/?>/gi,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/\{\{c\d+::(.*?)(?:::.*?)?\}\}/g,'$1').trim()
+ // Aspas só valem como moldura quando fecham antes de um separador. Senão, são texto.
  function split(text,sep){
-  const rows=[];let row=[],cell='',q=false
-  for(let i=0;i<text.length;i++){
+  const rows=[];let row=[],cell='',i=0
+  const closes=from=>{for(let k=from;k<text.length;k++)if(text[k]==='"'){if(text[k+1]==='"'){k++;continue}return !text[k+1]||text[k+1]===sep||/[\r\n]/.test(text[k+1])?k:-1}return -1}
+  while(i<text.length){
    const c=text[i]
-   if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
-   else if(c==='"'&&!cell)q=true
-   else if(c===sep){row.push(cell);cell=''}
+   if(c==='"'&&!cell){const end=closes(i+1);if(end>0){cell=text.slice(i+1,end).replace(/""/g,'"');i=end+1;continue}}
+   if(c===sep){row.push(cell);cell=''}
    else if(c==='\n'){row.push(cell);rows.push(row);row=[];cell=''}
    else if(c!=='\r')cell+=c
+   i++
   }
   row.push(cell);rows.push(row);return rows
  }
+ const DASH=/\s+[-–—=]\s+|\s*→\s*/
  function parse(text){
-  const body=String(text).replace(/^\uFEFF/,'').split(/\r?\n/).filter(l=>!/^#(?:separator|html|tags|columns|notetype|deck|guid)/i.test(l)).join('\n')
-  const sep=['\t',';',','].map(s=>[s,body.split('\n').filter(l=>l.includes(s)).length]).sort((a,b)=>b[1]-a[1])
-  const lines=body.split('\n').filter(l=>l.trim()).length,pick=body.includes('\t')?'\t':sep[0][1]>=lines*.6?sep[0][0]:''
-  const rows=pick?split(body,pick):body.split('\n').map(l=>l.split(/\s+[-–—=:]\s+/))
-  const out=rows.map(r=>[clean(r[0]||''),clean((r[1]||'')+(pick===','&&r.length>3?','+r.slice(2).join(','):'')),clean(r[2]||'')]).filter(r=>r[0]&&r[1])
-  if(out[0]&&/^(pergunta|frente|front|question|termo)$/i.test(out[0][0]))out.shift()
-  return out.slice(0,1000).map(([question,answer,topic])=>({question:question.slice(0,300),answer:answer.slice(0,1200),topic:pick&&pick!==','?topic.slice(0,36):''}))
+  const raw=String(text).replace(/^\uFEFF/,''),ours=/^"?Pergunta"?;"?Resposta"?;"?Mat[ée]ria"?/i.test(raw)
+  const body=raw.split(/\r?\n/).filter(l=>!/^#(?:separator|html|tags|columns|notetype|deck|guid)/i.test(l)).join('\n'),lines=body.split('\n').filter(l=>l.trim())
+  const share=f=>lines.filter(f).length/(lines.length||1)
+  // Tabulação é sempre separador. Hífen entre espaços vem antes de ponto e vírgula e vírgula, que também aparecem nas respostas.
+  const sep=body.includes('\t')?'\t':ours?';':share(l=>DASH.test(l))>=.6?'':share(l=>l.includes(';'))>=.6?';':share(l=>l.includes(','))>=.6?',':''
+  const rows=sep?split(body,sep):lines.map(l=>{const m=l.match(DASH)||l.match(/:\s+/);return m?[l.slice(0,m.index),l.slice(m.index+m[0].length)]:[l]})
+  const head=/^(pergunta|frente|front|question|termo)$/i.test(clean(rows[0]?.[0]||''))?rows.shift():null
+  const third=!!sep&&(ours||sep==='\t'||!!head?.[2]),tail=sep===';'?'; ':', '
+  const out=rows.map(r=>third?[r[0],r[1],r[2]]:[r[0],r.slice(1).map(x=>x.trim()).filter(Boolean).join(tail),'']).map(r=>r.map(x=>clean(x||''))).map(r=>ours?r.map(x=>x.replace(/^'(?=[=+\-@])/,'')):r).filter(r=>r[0]&&r[1])
+  return out.map(([question,answer,topic])=>({question:question.slice(0,1400),answer:answer.slice(0,1200),topic:topic.slice(0,36)}))
  }
  const csv=cards=>'\uFEFF'+[['Pergunta','Resposta','Matéria'],...cards.map(c=>[c.question,c.answer,c.topic||''])].map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(';')).join('\r\n')
 

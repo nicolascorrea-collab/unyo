@@ -44,5 +44,12 @@ assert.ok(E.chunks('palavra '.repeat(2000)).every(c => c.text.length <= 1130))
 // Importar e exportar
 assert.deepEqual(E.parse('#separator:tab\n#html:true\nCapital da França\tParis\n<b>2+2</b>\t4<br>quatro'), [{ question: 'Capital da França', answer: 'Paris', topic: '' }, { question: '2+2', answer: '4\nquatro', topic: '' }])
 assert.equal(E.parse('Pergunta;Resposta;Matéria\n"a; b";"c ""d""";Bio')[0].answer, 'c "d"'); assert.equal(E.parse('dog - cachorro\ncat - gato').length, 2)
+const one = t => E.parse(t)[0]
+assert.deepEqual([one('mitose - divisão em duas células, iguais').question, one('mitose - divisão em duas células, iguais').answer], ['mitose', 'divisão em duas células, iguais'])
+assert.equal(one('desigualdade - x < -3 ou x > 3').answer, 'x < -3 ou x > 3'); assert.equal(one('Revolução Francesa - 1789 - 1799').answer, '1789 - 1799')
+assert.equal(one('Capitais;Curitiba; Florianópolis; Porto Alegre').answer, 'Curitiba; Florianópolis; Porto Alegre'); assert.equal(E.parse('a;"b sem fim\nc;d\ne;f\ng;h').length, 4)
+assert.equal(E.parse(Array.from({ length: 1800 }, (_, i) => 'p' + i + '\tr' + i).join('\n')).length, 1800); assert.equal(E.parse(E.csv([{ question: '-2', answer: '=1+1', topic: '' }]))[0].question, '-2')
+{ const p = E.plan({ topics: Array.from({ length: 20 }, (_, i) => ({ t: 'T' + i, level: 1 })), from: T, exam: E.add(T, 30), week: [1, 2, 3, 4, 5], minutes: 40 }); assert.equal(p.left.length, 0); assert.ok(p.days.flatMap(d => d.items).filter(i => i.kind === 'review').length >= 10); assert.ok(p.days.every(d => d.minutes <= 40)) }
+for (const days of [1, 2, 3, 7, 300]) for (const n of [1, 80]) for (const minutes of [10, 60]) { const p = E.plan({ topics: Array.from({ length: n }, (_, i) => ({ t: 'T' + i, level: i % 3 })), from: T, exam: E.add(T, days), week: [], minutes }); assert.ok(p.days.every(d => d.minutes <= minutes && d.items.length)); assert.equal(p.days.flatMap(d => d.items).filter(i => i.kind === 'learn').length + p.left.length, n) }
 const back = E.parse(E.csv([{ question: 'a;"b"', answer: 'c\nd', topic: 'X' }])); assert.deepEqual(back, [{ question: 'a;"b"', answer: 'c\nd', topic: 'X' }])
 console.log('OK · contas de Estudos')

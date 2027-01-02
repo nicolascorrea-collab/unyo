@@ -7,7 +7,7 @@ const PipaIA=(()=>{
  const level=()=>LEVELS[study().level??0]
  const ERRORS={429:'Você usou todos os pedidos à IA de hoje. Amanhã tem mais.',503:'A IA está ocupada agora. Tente de novo em um minuto.',403:'Ative sua conta com o convite para usar a IA.',413:'As fotos ficaram grandes demais. Envie menos páginas por vez.',401:'Sua sessão expirou. Entre de novo na conta.'}
  const failed=e=>ERRORS[e]||(navigator.onLine===false?'Você está sem internet. Tente de novo quando a conexão voltar.':'A IA não respondeu agora. Tente de novo em instantes.')
- const ask=(mode,body)=>call('/functions/v1/estudos',{body:{mode,today:day(),level:level(),...body},timeout:60000})
+ const ask=(mode,body)=>call('/functions/v1/estudos',{body:{mode,today:day(),level:level(),...body},timeout:body.images?.length?95000:62000})
  const consentText='O que você enviar aqui (fotos, textos, perguntas, redações) e seus números de estudo vão para a IA do Google (Gemini). No plano atual, o Google pode usar esse conteúdo para melhorar os produtos dele, inclusive com revisão por pessoas. Não envie dados pessoais nem prova em andamento. Se você tem menos de 18 anos, combine antes com um responsável. Dá para desligar em Memória da equipe.'
  const allowed=()=>!!state.memory?.studyChat
  function ready(then){
@@ -22,16 +22,17 @@ const PipaIA=(()=>{
  const setLevel=d=>{if(d.level!=null)own().level=+d.level}
 
  // ---------- Espera: o material continua na tela e a Pipa procura nele.
- async function working(title,say,look,mode,body,then,again){
+ // Se a pessoa fechar antes, "late" decide o que guardar do pedido já feito.
+ async function working(title,say,look,mode,body,then,again,late){
   const owner=user?.id
   sheet(title,(look?'<div class="viviLook"><img alt="" src="data:image/jpeg;base64,'+look+'"></div>':'<div class="pPage" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>')+'<div class="viviWait" role="status">'+face(4,76)+'<p>'+esc(say)+'</p></div>')
   const anchor=dlg.querySelector('.viviWait'),alive=()=>anchor.isConnected&&dlg.open&&user?.id===owner
   let r
   try{r=await ask(mode,body)}catch(e){
-   if(!alive())return
-   sheet('Não deu certo','<p>'+esc(failed(e))+'</p>'+line('Nada foi perdido.')+'<button type="button" class="primary wide" id="pRetry">Tentar de novo</button>'+btn('close',0,'Fechar','link wide'));$('#pRetry').onclick=again;return
+   if(!alive()){if(late&&user?.id===owner)note('A Pipa não conseguiu terminar. Tente de novo.');return}
+   sheet('Não deu certo','<p>'+esc(failed(e))+'</p>'+'<button type="button" class="primary wide" id="pRetry">Tentar de novo</button>'+btn('close',0,'Fechar','link wide'));$('#pRetry').onclick=again;return
   }
-  if(alive())then(r)
+  if(alive())then(r);else if(user?.id===owner)late?.(r)
  }
  const nothing=(title,text,again)=>{sheet(title,'<p>'+esc(text||'Tente de novo com outra foto ou mais texto.')+'</p><button type="button" class="primary wide" id="pRetry">Tentar de outro jeito</button>');$('#pRetry').onclick=again}
 
@@ -67,13 +68,16 @@ const PipaIA=(()=>{
 
  // ---------- Criar: foto, material guardado, texto ou só o tema
  let forTopic=''
+ // Chegou depois que a folha fechou: fica esperando a conferência, sem abrir nada sozinho.
+ let waiting=null
+ on('pipaWaiting',()=>{if(waiting)results(waiting.r,waiting.body,waiting.again)})
  const amounts=()=>'<div class="pAmount">'+chips('Cartões','cards',[[5,'5'],[10,'10'],[15,'15']],10)+chips('Questões','count',[[0,'0'],[3,'3'],[5,'5']],3)+'</div>'+levelChips()
  on('pipaCreate',topic=>{
   forTopic=topic||''
   ready(()=>sheet('Criar com a Pipa','<p class="pLead">'+(forTopic?'Novo material de '+esc(forTopic)+'.':'De onde vem o assunto?')+'</p><div class="pTiles">'+Pipa.tile('pipaFrom','foto','camera','Foto','Caderno, lousa ou livro')+Pipa.tile('pipaFrom','arquivo','book','PDF ou arquivo','Da sua biblioteca')+Pipa.tile('pipaFrom','texto','note','Colar texto','Resumo, artigo, aula')+Pipa.tile('pipaFrom','tema','spark','Só o tema','Confira com seu material')+'</div>'))
  })
  on('pipaFrom',v=>({foto:fromPhoto,arquivo:fromFile,texto:fromText,tema:fromTopic})[v]?.())
- const go=(body,d,look,again)=>{setLevel(d);save();working('Criando',look?'Lendo as páginas e separando as ideias.':'Separando as ideias principais.',look,'material',{...body,cards:+d.cards,count:+d.count},r=>results(r,body,again),again)}
+ const go=(body,d,look,again)=>{setLevel(d);save();working('Criando',look?'Lendo as páginas e separando as ideias.':'Separando as ideias principais.',look,'material',{...body,cards:+d.cards,count:+d.count},r=>results(r,body,again),again,r=>{if(!r.cartoes?.length&&!r.questoes?.length)return;waiting={r,body,again};if(!dlg.open)render(false);note('Seus cartões ficaram prontos. Estão em Materiais.')})}
  function fromPhoto(shots=[]){photos({title:'Foto do material',hint:'Envie as páginas na ordem. Letra legível ajuda muito.',cta:icon('spark',18)+'Criar cartões',extra:amounts(),shots,then:(s,d)=>go({images:s,topic:forTopic},d,s[0],()=>fromPhoto(s))})}
  function fromText(text=''){
   form('Colar texto','<label>Seu texto<textarea name="text" rows="8" required minlength="60" maxlength="30000" placeholder="Cole o resumo, o capítulo ou a transcrição da aula">'+esc(text)+'</textarea></label>'+amounts(),'Criar cartões',d=>{if(d.text.trim().length<60)return warn('Cole pelo menos um parágrafo.');go({text:d.text,topic:forTopic},d,'',()=>fromText(d.text))})
@@ -131,10 +135,14 @@ const PipaIA=(()=>{
   $('#pSaveForm').onsubmit=e=>{
    e.preventDefault();for(const b of dlg.querySelectorAll('.pItem textarea:first-child'))b.closest('.pItem').querySelector('.pEdit').click()
    if(dlg.querySelector('.pItem textarea'))return
-   const t=e.target.elements.topic.value.trim(),made=Pipa.make(cards.filter((c,i)=>on.has('c'+i)).map(c=>({question:c.q,answer:c.a,from:c.from?(c.page?'Pág. '+c.page+' · ':'')+c.from:'',topic:t})))
-   const kept=bank(qs.filter((q,i)=>on.has('q'+i)),t)
-   if(r.resumo?.length)digest(r.titulo,t,r.resumo)
-   if(!save())return;render(false)
+   if(Pipa.full()&&[...on].some(k=>k[0]==='c'))return warn(Pipa.FULL)
+   const t=e.target.elements.topic.value.trim()
+   let made,kept
+   if(!Pipa.commit(()=>{made=Pipa.make(cards.filter((c,i)=>on.has('c'+i)).map(c=>({question:c.q,answer:c.a,from:c.from?(c.page?'Pág. '+c.page+' · ':'')+c.from:'',topic:t})))
+    kept=bank(qs.filter((q,i)=>on.has('q'+i)),t)
+    if(r.resumo?.length)digest(r.titulo,t,r.resumo)
+   }))return
+   waiting=null;render(false)
    sheet('Guardado','<div class="arriving">'+hero(t||r.titulo,[made.length?many(made.length,'cartão','cartões'):'',kept.length?many(kept.length,'questão','questões'):''].filter(Boolean).join(' e ')||'Você já tinha tudo','A primeira revisão logo depois de estudar é a que mais conta.')+'</div>'+(made.length?'<button type="button" class="primary wide" id="pFirst">Revisar agora</button>':'')+(kept.length?'<button type="button" class="soft wide" id="pTry">Responder as questões</button>':'')+btn('close',0,'Depois','link wide'))
    if($('#pFirst'))$('#pFirst').onclick=()=>Pipa.review(made.map(c=>c.id))
    if($('#pTry'))$('#pTry').onclick=()=>drill(kept,t||r.titulo)
@@ -154,7 +162,7 @@ const PipaIA=(()=>{
  function materials(){
   requestAnimationFrame(shelf)
   const d=state.digests||[],s=state.sources||[]
-  return '<section class="workPanel pNow"><div><small>Seu material</small><h2>Do caderno para a memória</h2><p>Foto, PDF ou texto viram cartões e questões. Você escolhe o que fica.</p></div>'+Pipa.stack(0)+link('pipaCreate','',icon('spark',18)+'Criar com a Pipa')+'</section>'+
+  return (waiting?'<section class="workPanel pSlim"><button type="button" class="pAdd" data-act="pipaWaiting" data-v="">'+icon('spark',22)+'<span><b>'+esc(waiting.r.titulo||'Cartões prontos')+'</b><small>Pronto para você conferir</small></span>'+icon('right',18)+'</button></section>':'')+'<section class="workPanel pNow"><div><small>Seu material</small><h2>Do caderno para a memória</h2><p>Foto, PDF ou texto viram cartões e questões. Você escolhe o que fica.</p></div>'+Pipa.stack(0)+link('pipaCreate','',icon('spark',18)+'Criar com a Pipa')+'</section>'+
    panel('Arquivos','<div id="pShelf">'+line('Abrindo sua biblioteca…')+'</div>'+Desk.buttons(link('pipaAsk','',icon('search',17)+'Perguntar ao material'),link('library','','Guardar e buscar','soft')))+
    (d.length?panel('Resumos',d.slice(-6).reverse().map(x=>row('digest',x.id,x.title,[x.topic,short(x.date)].filter(Boolean).join(' · '))).join('')):'')+
    panel('Artigos e fontes',s.slice(-4).map(x=>row('source',s.indexOf(x),x.title,x.credit)).join('')||line('Procure trabalhos acadêmicos por tema e guarde a referência com DOI.'),link('papers','','Pesquisar','link'))
@@ -166,27 +174,29 @@ const PipaIA=(()=>{
   box.innerHTML=!docs?line('O armazenamento de arquivos não está disponível neste navegador.'):docs.slice(-6).reverse().map(f=>row('document',f.id,f.name,(f.body||'').trim().length>60?'Pronto para virar cartão':'Sem texto para ler')).join('')||line('Nenhum arquivo neste aparelho. PDF digital, TXT e MD podem ser lidos pela Pipa.')
  }
  // Pergunta respondida só com os trechos do arquivo, e a prova vem junto.
- on('pipaAsk',id=>ready(async()=>{
+ on('pipaAsk',id=>askDoc(id,''))
+ const askDoc=(id,before)=>ready(async()=>{
   let docs=[];try{docs=withText(await Library.list())}catch{}
   if(!docs.length)return fromFile()
-  form('Perguntar ao material',(docs.length>1?'<label>Onde procurar<select name="doc"><option value="">Em todos os arquivos</option>'+docs.map(f=>'<option value="'+f.id+'" '+(f.id===id?'selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label>':line(docs[0].name))+field('Sua pergunta','name','','text','required maxlength="190" placeholder="Ex.: Quais são as fases da mitose?"')+line('A resposta usa só o que está no arquivo e mostra a página.'),'Perguntar',d=>{
+  form('Perguntar ao material',(docs.length>1?'<label>Onde procurar<select name="doc"><option value="">Em todos os arquivos</option>'+docs.map(f=>'<option value="'+f.id+'" '+(f.id===id?'selected':'')+'>'+esc(f.name)+'</option>').join('')+'</select></label>':line(docs[0].name))+field('Sua pergunta','name',before,'text','required maxlength="190" placeholder="Ex.: Quais são as fases da mitose?"')+line('A resposta usa só o que está no arquivo e mostra a página.'),'Perguntar',d=>{
    const list=docs.filter(f=>!d.doc||f.id===d.doc),hits=list.flatMap(f=>Estudo.find(f.body,d.name,8).map(h=>({...h,name:f.name}))).sort((a,b)=>b.score-a.score).slice(0,8)
    if(!hits.length)return warn('Não achei esse assunto nos arquivos. Use palavras que aparecem no texto.')
-   const back=()=>Desk.run('pipaAsk',d.doc)
+   const back=()=>askDoc(d.doc,d.name),next=()=>askDoc(d.doc,'')
    working('Procurando','Lendo os trechos que falam disso.','','perguntar',{topic:d.name.trim(),passages:hits.map(h=>h.text)},r=>{
     const src=(r.achou?r.fontes:[]).map(n=>hits[n-1]).filter(Boolean)
     sheet(r.achou?'No seu material':'O material não responde','<div class="arriving"><div class="pAnswer"><small>'+esc(d.name)+'</small><p>'+esc(r.resposta)+'</p></div>'+(src.length?'<section><h3>De onde saiu</h3>'+src.map(h=>'<blockquote><b>'+esc(h.name)+(h.page?' · pág. '+h.page:'')+'</b>'+esc(h.text.slice(0,420))+(h.text.length>420?'…':'')+'</blockquote>').join('')+'</section>':'')+leftLine(r)+'</div><button type="button" class="primary wide" id="pAgain">Outra pergunta</button>'+(r.achou?'<button type="button" class="soft wide" id="pCardIt">Virar cartão</button>':''))
-    $('#pAgain').onclick=back;if($('#pCardIt'))$('#pCardIt').onclick=e=>keepCard(e.currentTarget,d.name.trim(),r.resposta,'')
+    $('#pAgain').onclick=next;if($('#pCardIt'))$('#pCardIt').onclick=e=>keepCard(e.currentTarget,d.name.trim(),r.resposta,'')
    },back)
   })
- }))
- function keepCard(b,q,a,topic,why){const made=Pipa.make([{question:q,answer:a,topic:topic||'',...(why!=null?{why}:{})}]);if(!save())return;render(false);b.disabled=true;b.textContent=made.length?'Cartão criado':'Você já tem esse cartão'}
+ })
+ function keepCard(b,q,a,topic,why){if(Pipa.full())return warn(Pipa.FULL);let made;if(!Pipa.commit(()=>{made=Pipa.make([{question:q,answer:a,topic:topic||'',...(why!=null?{why}:{})}])}))return;render(false);b.disabled=true;b.textContent=made.length?'Cartão criado':'Você já tem esse cartão'}
 
  // ---------- Tirar dúvida: pista, passos e só então a resposta
- on('pipaDoubt',()=>ready(()=>{
-  form('Qual é a dúvida?','<button type="button" class="pDrop" id="pShot">'+icon('camera',34)+'<b>Foto do exercício</b><small>Impresso ou escrito à mão</small></button><label>Ou escreva<textarea name="text" rows="4" maxlength="3000" placeholder="Ex.: Por que o gelo flutua na água?"></textarea></label>','Pedir uma pista',d=>{if(!d.text.trim())return warn('Escreva a dúvida ou envie uma foto.');doubt({text:d.text.trim()},'',()=>Desk.run('pipaDoubt'))})
+ on('pipaDoubt',()=>askDoubt(''))
+ const askDoubt=before=>ready(()=>{
+  form('Qual é a dúvida?','<button type="button" class="pDrop" id="pShot">'+icon('camera',34)+'<b>Foto do exercício</b><small>Impresso ou escrito à mão</small></button><label>Ou escreva<textarea name="text" rows="4" maxlength="3000" placeholder="Ex.: Por que o gelo flutua na água?">'+esc(before)+'</textarea></label>','Pedir uma pista',d=>{if(!d.text.trim())return warn('Escreva a dúvida ou envie uma foto.');doubt({text:d.text.trim()},'',()=>askDoubt(d.text))})
   $('#pShot').onclick=()=>shotDoubt()
- }))
+ })
  const shotDoubt=(shots=[])=>photos({title:'Foto do exercício',hint:'Um exercício por vez, com o enunciado inteiro.',cta:'Pedir uma pista',max:2,shots,extra:'<label>Quer dizer onde travou? · opcional<textarea name="text" rows="2" maxlength="400"></textarea></label>',then:(s,d)=>doubt({images:s,text:d.text.trim()},s[0],()=>shotDoubt(s))})
  function doubt(body,look,again){working('Pensando junto',look?'Lendo o enunciado.':'Procurando uma boa pista.',look,'duvida',body,r=>solve(r,again),again)}
  function solve(r,again){
@@ -238,7 +248,7 @@ const PipaIA=(()=>{
    list('Faltou','pGap',r.faltou.map(x=>'<p>'+icon('plus',17)+'<span>'+esc(x.t)+'</span></p>'))+
    (r.pergunta?'<div class="viviPoint"><b>Um passo além</b><p>'+esc(r.pergunta)+'</p></div>':'')+leftLine(r)+'</div>'+
    (r.faltou.length?'<button type="button" class="primary wide" id="pGaps">Criar '+many(r.faltou.length,'cartão','cartões')+' do que faltou</button>':'')+'<button type="button" class="'+(r.faltou.length?'soft':'primary')+' wide" id="pAgain">Tentar de novo</button>')
-  if($('#pGaps'))$('#pGaps').onclick=e=>{const made=Pipa.make(r.faltou.map(f=>({question:f.q,answer:f.a,topic:names().find(n=>same(n,topic))||topic.slice(0,36)})));if(!save())return;render(false);e.currentTarget.disabled=true;e.currentTarget.textContent=made.length?many(made.length,'cartão criado','cartões criados'):'Você já tem esses cartões'}
+  if($('#pGaps'))$('#pGaps').onclick=e=>{const b=e.currentTarget;if(Pipa.full())return warn(Pipa.FULL);let made;if(!Pipa.commit(()=>{made=Pipa.make(r.faltou.map(f=>({question:f.q,answer:f.a,topic:names().find(n=>same(n,topic))||topic.slice(0,36)})))}))return;render(false);b.disabled=true;b.textContent=made.length?many(made.length,'cartão criado','cartões criados'):'Você já tem esses cartões'}
   $('#pAgain').onclick=again;if(all>2&&!r.faltou.length&&!r.confuso.length)setTimeout(()=>{if(dlg.open)celebrate(dlg.querySelector('.entryIcon'))},420)
  }
 
@@ -259,8 +269,8 @@ const PipaIA=(()=>{
  const diff=n=>n===0?'igual à anterior':(n>0?'mais ':'menos ')+Math.abs(n)+' que a anterior'
  on('pipaQuiz',v=>{
   let o={};try{o=JSON.parse(v||'{}')}catch{}
-  const e=o.exam&&PipaProva.examBy(o.exam),weak=e?(e.topics||[]).slice().sort((a,b)=>(a.level??1)-(b.level??1)).slice(0,6).map(t=>t.t).join(', '):''
-  ready(()=>setup(o.about||weak||o.topic||'',o.topic||(e?Pipa.subjectOf(e):'')))
+  const e=o.exam&&PipaProva.examBy(o.exam),weak=e?(e.topics||[]).slice().sort((a,b)=>(a.level??1)-(b.level??1)).reduce((a,x)=>(a?a+', '+x.t:x.t).length<=185?(a?a+', '+x.t:x.t):a,''):''
+  ready(()=>setup((o.about||weak||o.topic||'').slice(0,190),o.topic||(e?Pipa.subjectOf(e):'')))
  })
  function setup(about='',topic=''){
   form('Montar simulado','<label>Sobre o quê?<textarea name="name" required maxlength="190" rows="2" placeholder="Ex.: Funções do 2º grau, Era Vargas">'+esc(about)+'</textarea></label>'+Pipa.pick('topic','Matéria',topic)+chips('Questões','count',[[5,'5'],[8,'8'],[10,'10']],5)+levelChips()+chips('Dificuldade','hard',[['fácil','Fácil'],['média','Média'],['difícil','Difícil']],'média'),'Começar',d=>{
@@ -328,20 +338,21 @@ const PipaIA=(()=>{
     (trial?btn('pipaCreate','','Criar com meu material','primary wide'):btn('pipaQuiz',esc(JSON.stringify({topic:d.topic==='Questões guardadas'?'':d.topic})),'Novo simulado','primary wide'))+btn('close',0,'Concluir','link wide'))
    for(const b of dlg.querySelectorAll('[data-miss]'))b.onclick=()=>{
     const x=wrong[+b.dataset.miss],why=+b.dataset.why,was=b.getAttribute('aria-pressed')==='true',text=x.options[x.right]+(x.why?'. '+x.why:'')
-    let c=x.card&&Pipa.byId(x.card)||Pipa.cards().find(c=>plain(c.question)===plain(x.q))
-    if(!c){c=Pipa.make([{question:x.q,answer:text.slice(0,1200),topic:x.topic||(names().find(n=>same(n,d.topic))??'')}])[0];if(!c)return warn('O limite de cartões foi atingido.')}
-    if(was)delete c.why;else c.why=why
+    let c=cardOf(x)
+    if(!c){c=Pipa.make([{question:x.q,answer:text.slice(0,1200),topic:x.topic||(names().find(n=>same(n,d.topic))??'')}])[0];if(!c)return warn(Pipa.FULL)}
+    if(was)delete c.why;else{c.why=why;if(c.next>day())c.next=day()}
     save();render(false);for(const o of b.parentElement.children)o.setAttribute('aria-pressed',String(!was&&o===b))
    }
    if(p===100&&!trial)setTimeout(()=>{if(dlg.open)celebrate(dlg.querySelector('.pRing'))},520)
   }
  }
- const miss=(x,k)=>'<div class="pMiss"><b>'+esc(x.q.length>130?x.q.slice(0,128)+'…':x.q)+'</b><small>'+esc(x.options[x.right])+'</small><div role="group" aria-label="Motivo">'+Pipa.WHY.map((w,i)=>'<button type="button" data-miss="'+k+'" data-why="'+i+'" aria-pressed="false">'+w+'</button>').join('')+'</div></div>'
+ const cardOf=x=>x.card&&Pipa.byId(x.card)||Pipa.cards().find(c=>plain(c.question)===plain(x.q))
+ const miss=(x,k,now=cardOf(x))=>'<div class="pMiss"><b>'+esc(x.q.length>130?x.q.slice(0,128)+'…':x.q)+'</b><small>'+esc(x.options[x.right])+'</small><div role="group" aria-label="Motivo">'+Pipa.WHY.map((w,i)=>'<button type="button" data-miss="'+k+'" data-why="'+i+'" aria-pressed="'+(now?.why===i)+'">'+w+'</button>').join('')+'</div></div>'
  on('quizInfo',v=>{const x=state.quizzes?.[v];if(x)sheet('Simulado','<div class="pScore"><div class="pRing" style="--p:'+pct(x)+'"><b>'+pct(x)+'%</b></div><div><small>'+fmt(x.date,{dateStyle:'medium'})+'</small><strong>'+x.correct+' de '+x.total+'</strong><p>'+esc(x.topic)+'</p></div></div>'+(x.missed?.length?'<h3>Para rever</h3>'+x.missed.map(q=>'<div class="viviPoint pGapTop"><p>'+esc(q)+'</p></div>').join(''):line('Todas as respostas certas.'))+btn('pipaQuiz',esc(JSON.stringify({topic:x.topic})),'Novo simulado','primary wide'))})
 
  // ---------- Redação
  const SKILLS=['Norma-padrão','Tema e repertório','Argumentos','Coesão','Intervenção']
- on('pipaEssay',()=>ready(()=>essay()))
+ on('pipaEssay',()=>ready(()=>{const d=state.essayDraft;essay(d?.theme,d?.text)}))
  function essay(theme='',text=''){
   form('Corrigir redação',field('Tema','name',theme,'text','maxlength="190" required placeholder="A frase-tema da proposta"')+'<button type="button" class="pDrop small" id="pShot">'+icon('camera',28)+'<b>Foto da folha</b></button><label>Ou cole o texto<textarea name="text" rows="9" maxlength="6000" placeholder="Um parágrafo por linha">'+esc(text)+'</textarea></label><p class="pFound" role="status"></p>','Corrigir',d=>{
    const w=d.text.trim().split(/\s+/).filter(Boolean).length;if(w<50)return warn('O texto ainda está curto para avaliar. Escreva pelo menos dois parágrafos.')
@@ -352,10 +363,14 @@ const PipaIA=(()=>{
   $('#pShot').onclick=()=>{const t=$('[name=name]').value.trim();if(!t){$('[name=name]').focus();return warn('Escreva o tema primeiro.')}shotEssay(t)}
  }
  const shotEssay=(theme,shots=[])=>photos({title:'Foto da redação',hint:'A folha inteira, reta e com boa luz. Cubra seu nome.',cta:'Corrigir',max:2,shots,then:s=>judge({topic:theme,images:s},s[0],()=>shotEssay(theme,s))})
- function judge(body,look,again){working('Lendo sua redação',look?'Lendo linha por linha.':'Comparando com as cinco competências.',look,'redacao',body,r=>{
-  const x={id:uid(),date:day(),theme:body.topic,text:(body.text||r.texto||'').slice(0,6000),v:r.five.map(c=>c.v),total:r.zero?0:r.five.reduce((a,c)=>a+c.v,0),five:r.five,plan:r.plan,zero:r.zero,fix:r.trechos,good:r.forte,next:r.proximo,warn:r.aviso}
-  state.essays=[...(state.essays||[]),x].slice(-25);save();render(false);verdict(x,true,leftLine(r))
- },again)}
+ function judge(body,look,again){
+  if(body.text){state.essayDraft={theme:body.topic,text:body.text.slice(0,6000)};save()}
+  const keep=r=>{
+   const x={id:uid(),date:day(),theme:body.topic,text:(body.text||r.texto||'').slice(0,6000),v:r.five.map(c=>c.v),total:r.zero?0:r.five.reduce((a,c)=>a+c.v,0),five:r.five,plan:r.plan,zero:r.zero,fix:r.trechos,good:r.forte,next:r.proximo,warn:r.aviso}
+   state.essays=[...(state.essays||[]),x].slice(-25);delete state.essayDraft;save();render(false);return x
+  }
+  working('Lendo sua redação',look?'Lendo linha por linha.':'Comparando com as cinco competências.',look,'redacao',body,r=>verdict(keep(r),true,leftLine(r)),again,r=>{keep(r);note('Sua redação foi corrigida. Está em Praticar.')})
+ }
  function verdict(x,fresh,extra=''){
   const before=(state.essays||[]).filter(e=>e.id!==x.id&&e.date<=x.date).at(-1),low=x.five.reduce((a,c,i)=>c.v<x.five[a].v?i:a,0)
   sheet('Sua redação',(fresh?'<div class="arriving">':'<div class="pStack2">')+'<div class="pHero pEssay"><small>Estimativa de treino</small><strong>'+x.total+'</strong><p>'+esc(x.theme||'Tema livre')+(before?' · '+diff(x.total-before.total):'')+'</p><div class="pFive">'+x.five.map((c,i)=>'<div class="'+(i===low&&c.v<200?'low':'')+'"><i><u style="height:'+c.v/2+'%"></u></i><b>'+c.v+'</b><small>C'+(i+1)+'</small></div>').join('')+'</div></div>'+
@@ -374,11 +389,11 @@ const PipaIA=(()=>{
  on('essayDrop',id=>Desk.drop(()=>{state.essays=state.essays.filter(x=>x.id!==id)},'Redação excluída'))
 
  // ---------- Edital, grade de aulas e leitura da evolução
- function syllabus(then,back){
+ function syllabus(then,back,before=''){
   ready(()=>{
-   form('Ler edital ou ementa','<button type="button" class="pDrop small" id="pShot">'+icon('camera',28)+'<b>Foto ou print</b></button><label>Ou cole o conteúdo programático<textarea name="text" rows="8" maxlength="30000"></textarea></label>'+line('Cole só a parte do conteúdo que cai. Editais inteiros são longos demais.'),'Ler assuntos',d=>{if(d.text.trim().length<15)return warn('Cole o conteúdo ou envie uma foto.');run({text:d.text},'')})
+   form('Ler edital ou ementa','<button type="button" class="pDrop small" id="pShot">'+icon('camera',28)+'<b>Foto ou print</b></button><label>Ou cole o conteúdo programático<textarea name="text" rows="8" maxlength="30000">'+esc(before)+'</textarea></label>'+line('Cole só a parte do conteúdo que cai. Editais inteiros são longos demais.'),'Ler assuntos',d=>{if(d.text.trim().length<15)return warn('Cole o conteúdo ou envie uma foto.');run({text:d.text},'')})
    $('#pShot').onclick=()=>photos({title:'Foto do conteúdo',hint:'A lista do que cai na prova.',cta:'Ler assuntos',then:s=>run({images:s},s[0])})
-   const run=(body,look)=>working('Lendo','Separando os assuntos.',look,'edital',body,r=>r.assuntos?.length?then(r):nothing('Não achei os assuntos',r.aviso,()=>syllabus(then,back)),()=>syllabus(then,back))
+   const run=(body,look)=>working('Lendo','Separando os assuntos.',look,'edital',body,r=>r.assuntos?.length?then(r):nothing('Não achei os assuntos',r.aviso,()=>syllabus(then,back,body.text)),()=>syllabus(then,back,body.text))
   })
  }
  on('pipaTimetable',()=>ready(()=>timetable()))
@@ -404,14 +419,23 @@ const PipaIA=(()=>{
  on('pipaReading',()=>ready(()=>{const again=()=>Desk.run('pipaReading');working('Lendo seus números','Comparando as matérias.','','leitura',{lines:lines()},r=>sheet('Leitura da Pipa','<div class="arriving"><div class="pHero"><small>'+icon('spark',16)+'O principal</small><p class="pBigText">'+esc(r.resumo)+'</p></div><div class="pNextUp"><small>Comece por aqui</small><b>'+esc(r.passo)+'</b></div>'+r.pontos.map(p=>'<div class="viviPoint"><b>'+esc(p.titulo)+'</b><p>'+esc(p.texto)+'</p></div>').join('')+leftLine(r)+'</div>'+link('studyStart','','Estudar agora','primary wide')),again)}))
 
  // ---------- Conversa: o que a pessoa conta vira registro, sem gastar a IA
- const A=CareAI.ACTIONS,dateIn=s=>{
-  const t=plain(s),m=t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)
-  if(m){let y=m[3]?+m[3].padStart(4,'20'):+day().slice(0,4),d=y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');if(!m[3]&&d<day())d=(y+1)+d.slice(4);return isNaN(Date.parse(d+'T12:00'))||day(d+'T12:00')!==d?'':d}
+ const A=CareAI.ACTIONS,MONTHS=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']
+ const dateIn=s=>{
+  const t=plain(s),real=(y,m,d,fixed)=>{const f=y=>y+'-'+pad(m)+'-'+pad(d),x=!fixed&&f(y)<day()?f(y+1):f(y);return isNaN(Date.parse(x+'T12:00'))||day(x+'T12:00')!==x?'':x},year=+day().slice(0,4)
+  let m=t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);if(m)return real(m[3]?+m[3].padStart(4,'20'):year,+m[2],+m[1],!!m[3])
+  if((m=t.match(new RegExp('\\b(\\d{1,2}) de ('+MONTHS.join('|')+')(?: de (\\d{4}))?\\b'))))return real(m[3]?+m[3]:year,MONTHS.indexOf(m[2])+1,+m[1],!!m[3])
   return /depois de amanha/.test(t)?shift(day(),2):/\bamanha\b/.test(t)?shift(day(),1):relativeDay(s)||''
  }
  const cap=s=>s.trim().replace(/^./,c=>c.toUpperCase())
- const tidy=s=>cap(String(s).replace(/\s+(?:para |pra )?(?:no dia|na|no|dia|hoje|ontem|amanhã|depois|próxim[ao]|nest[ae]|ness[ae]|em|às|as|a)\s*$/i,'').replace(/[.,!?]+$/,''))
- const known=s=>names().find(n=>same(n,s))||tidy(s).slice(0,36)
+ const WHEN=/\s*(?:,\s*)?(?:\bhoje|\bontem|\bagora|\b(?:de|da|à|pela|na|no)\s+(?:manhã|tarde|noite|almoço))(?![a-zà-ú])/ig
+ const tidy=s=>cap(String(s).replace(WHEN,' ').replace(/[.,!]+$/,'').replace(/\s+/g,' ')),known=s=>{const x=tidy(s);return names().find(n=>same(n,x))||x.slice(0,36)}
+ const WORDS={uma:1,um:1,duas:2,dois:2,tres:3,quatro:4,cinco:5},TIME='(?:(?:\\d+(?:[.,]\\d+)?|uma|duas|tr[eê]s|quatro|cinco)\\s*h(?:oras?)?(?:\\s*e\\s*meia|\\s*(?:e\\s*)?\\d{1,2}(?:\\s*min\\w*)?)?|\\d+\\s*min\\w*|meia hora|hora e meia)'
+ function minutesOf(s){
+  const t=plain(s);if(t==='meia hora')return 30;if(t==='hora e meia')return 90
+  let m=t.match(/^(\d+)\s*min/);if(m)return +m[1]
+  m=t.match(/^(\d+(?:[.,]\d+)?|[a-z]+?)\s*h(?:oras?)?(?:\s*e\s*(meia)|\s*(?:e\s*)?(\d{1,2}))?/);return m?Math.round(60*(WORDS[m[1]]??+m[1].replace(',','.'))+(m[2]?30:+(m[3]||0))):0
+ }
+ const DAY='(?:(?:no|na|em|nest[ae]|ness[ae]|para|pra|pro)\\s+)?(?:\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|(?:dia\\s+)?\\d{1,2} de (?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: de \\d{4})?|dia \\d{1,2}|depois de amanh[ãa]|amanh[ãa]|(?:pr[óo]xim[ao]\\s+)?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:[- ]feira)?(?:\\s+que vem)?)(?![a-zà-ú\\d])'
  Object.assign(A,{
   estudo:{say:x=>x.value>=1&&x.value<=720&&'Estudo · '+(x.text?x.text+' · ':'')+time(x.value)+(x.date===shift(day(),-1)?' · ontem':x.date===day()?'':' · '+short(x.date)),do:x=>Pipa.log(x.text,x.value,x.date),open:['area',4,6]},
   cartao:{say:x=>x.q&&x.a&&'Cartão · '+x.q+'\n'+x.a,do:x=>Pipa.make([{question:x.q,answer:x.a,topic:x.topic||''}]),open:['area',4,2]},
@@ -419,25 +443,32 @@ const PipaIA=(()=>{
   falta:{say:x=>x.name&&'Falta em '+x.name,do:x=>{const s=PipaProva.ensure(x.name);s.missed=(s.missed||0)+1},open:['area',4,5]},
   nota:{say:x=>x.name&&x.value>=0&&x.value<=(PipaProva.find(x.name)?.max||10)&&'Nota '+localNum(x.value)+' em '+x.name+(x.what?' · '+x.what:''),do:x=>{(PipaProva.ensure(x.name).grades??=[]).push({id:uid(),n:x.what||'Avaliação',v:x.value,w:1})},open:['area',4,5]}
  })
+ // Só entende frases da própria pessoa sobre estudo. Negação, outra pessoa, pergunta e pedido misturado ficam para os outros ou para a IA.
+ const OTHER=/(?:,|;|\.| e| mas| depois)\s+(?:eu\s+)?(?:gastei|paguei|comprei|recebi|tomei|comi|almocei|jantei|lanchei|bebi|dormi|acordei|treinei|corri|caminhei|nadei|pesei|me lembr\w*|lembr\w+|marca|marque|agenda|agende|coloca|adiciona|tenho consulta|preciso (?:pagar|comprar|ligar|buscar|tomar|marcar))\b/
+ const LIFE=/\b(?:covid|gravidez|glicose|glicemia|esforco|ergometric\w*|sangue|urina|dna|vista|visao|pressao|nutricion\w*|medic\w*|dentista|psic[oó]log\w*|psiquiatr\w*|fisioterap\w*|vestido|roupa|terno|noiva|fantasia|maquiagem|cabelo|som|carro|moto|produto|bolo|credito|debito|banco|nubank)\b/
  function read(text){
-  const t=plain(text).replace(/\s+/g,' '),out=[];let m
-  if(/\?\s*$/.test(text)&&!/^cri/.test(t))return null
-  if(m=text.match(/\b(?:estudei|estudo de|revisei)\s+(?:por\s+)?(?:(\d+)\s*h(?:oras?)?(?:\s*e?\s*(\d{1,2})(?:\s*min\w*)?)?|(\d+)\s*min\w*|(meia hora)|(uma hora(?: e meia)?))\s*(?:(?:de|para|pra|em)\s+(.+?))?\s*$/i)){
-   const n=m[1]?60*m[1]+ +(m[2]||0):m[3]?+m[3]:m[4]?30:/meia/i.test(m[5])?90:60,raw=(m[6]||'').replace(/\b(hoje|ontem)\b/ig,'').trim();out.push({type:'estudo',value:n,text:raw?known(raw):'',date:/\bontem\b/.test(t)?shift(day(),-1):day()})
-  }else if(m=text.match(/^(?:hoje |ontem )?(?:eu )?estudei\s+(.+?)\s+(?:por\s+)?(?:(\d+)\s*h(?:oras?)?(?:\s*e?\s*(\d{1,2}))?|(\d+)\s*min\w*)\s*(?:hoje|ontem)?\s*[.!]?$/i))out.push({type:'estudo',value:m[2]?60*m[2]+ +(m[3]||0):+m[4],text:known(m[1]),date:/\bontem\b/.test(t)?shift(day(),-1):day()})
-  if(m=text.match(/^cri[ae]r?\s+(?:um\s+)?cart[aã]o\s*(?:de\s+([^:?]{2,36}))?[:,]?\s+(.+?\?|.+?(?=\s[-–=:]\s))\s*(?:[-–=:]\s*)?(.+)$/i))out.push({type:'cartao',topic:m[1]?known(m[1]):'',q:cap(m[2]),a:cap(m[3])})
-  if(m=text.match(/\b(?:tenho|vou ter|marca\w*|tem|agenda\w*)\s+(?:uma?\s+)?(?:a\s+)?(?:prova|teste|simulado|p[123]|avalia[cç][aã]o)\s+(?:de|do|da|d[eo] )\s*(.+)$/i)){
-   const date=dateIn(text),name=tidy(m[1].replace(/\s*,?\s*(?:\b(?:no dia|dia|em|na|no|nesta|nessa|para|pra)\s+)?(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|dia \d{1,2}|amanh[ãa]|depois de amanh[ãa]|(?:pr[óo]xim[ao] )?(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?)(?![a-zà-ú]).*$/i,'')),h=t.match(/\b(?:as|a) (\d{1,2})(?:h|:)(\d{2})?/)
-   if(name&&date>day())out.push({type:'prova',name:name.slice(0,48),subject:names().find(n=>same(n,name))||name.slice(0,36),date,time:h&&+h[1]<24?pad(h[1])+':'+(h[2]||'00'):''})
+  const raw=String(text).trim().replace(/\s+/g,' '),t=plain(raw),mine=[4,6].includes(talk)||talk<0,out=[];let m
+  if(raw.length>220||/\?\s*$/.test(raw)&&!/^cri/.test(t)||OTHER.test(t)||LIFE.test(t)||/\bnao\b|\bminh[ao] (?:filh|irm|namorad|espos|mulher|marid|mae|pai|amig|sobrinh|prim|net)|\bmeu (?:filh|irm|namorad|marid|pai|amig|sobrinh|prim|net)/.test(t))return null
+  const ours=n=>names().some(x=>same(x,n)),yesterday=/\bontem\b/.test(t),on=yesterday?shift(day(),-1):day(),START='^(?:(?:oi|ei|pipa|juno)[, ]+)*(?:(?:hoje|ontem)[, ]+)?(?:eu )?(?:j[áa] )?'
+  const body=raw.replace(/[.!]+$/,'')
+  if((m=body.match(new RegExp(START+'(estudei|revisei)\\s+(?:por\\s+)?('+TIME+')(?![a-zà-ú])\\s*(?:(?:de|da|do|para|pra|em)\\s+(.+?))?$','i')))||(m=body.match(new RegExp(START+'(estudei|revisei)\\s+(.+?)\\s+(?:por\\s+)?('+TIME+')(?:\\s+(?:hoje|ontem|agora|de manhã|à tarde|à noite))*$','i')))){
+   const first=new RegExp('^'+TIME+'$','i').test(m[2]),n=minutesOf(first?m[2]:m[3]),s=(first?m[3]:m[2])||'',name=tidy(s)&&!/^(?:manhã|tarde|noite)$/i.test(s)?known(s):''
+   if(n&&(name||mine||!s)&&!/\se\s.+\s(?:de|em)\s/.test(s))out.push({type:'estudo',value:n,text:name,date:on})
   }
-  if(m=text.match(/^(?:hoje )?(?:eu )?faltei\s+(?:n?a aula de|a aula de|à aula de|em|na|no)\s+(.+?)(?:\s+hoje)?\s*[.!]?$/i)){const n=names().find(n=>same(n,m[1]));if(n||/aula de/i.test(text))out.push({type:'falta',name:n||known(m[1])})}
-  if((m=text.match(/\btirei\s+(\d{1,3}(?:[.,]\d{1,2})?)\s+(?:n[ao]\s+)?(?:(prova|p[123]|trabalho|teste|semin[áa]rio)\s+(?:de\s+)?)?(?:em\s+|de\s+)?(.+?)\s*[.!]?$/i))&&!/foto|ferias|folga|dia/.test(t))out.push({type:'nota',value:+m[1].replace(',','.'),what:m[2]?cap(m[2]):'',name:known(m[3])})
+  else if(m=raw.match(/^cri[ae]r?\s+(?:um\s+)?cart[aã]o\s*(?:de\s+([^:?]{2,36}))?[:,]?\s+(.+?\?|.+?(?=\s[-–=:]\s))\s*(?:[-–=:]\s*)?(.+)$/i)){if(mine||m[1]&&ours(m[1]))out.push({type:'cartao',topic:m[1]?known(m[1]):'',q:cap(m[2]),a:cap(m[3])})}
+  else if(m=body.match(new RegExp(START+'((?:tenho|vou ter|vou fazer|terei|tem|marc[ae]r?|agend[ae]r?|anot[ae]r?)\\s+)?(?:uma?\\s+|a\\s+|o\\s+)?(prova|teste|simulado|p[1-4]|avalia[cç][aã]o)(?![a-zà-ú\\d])\\s*(.*)$','i'))){
+   const date=dateIn(body),h=t.match(/\b(?:as|a) (\d{1,2})(?:(?:h|:)(\d{2})?| horas?)?(?!\d|\/)/),rest=(' '+m[3]+' ').replace(new RegExp('\\s*,?\\s+'+DAY,'ig'),' ').replace(/\s+(?:às|as|à|a) \d{1,2}(?:(?:h|:)\d{0,2}h?| horas?)?(?=\s|,|$)/ig,' ').replace(/\s+(?:e|,)\s+(?:preciso|quero|tenho que|vou)\b.*$/i,' ').trim(),s=rest.match(/^(?:de|do|da|em)\s+(.+)$/i)?.[1]
+   const name=s&&tidy(s),sure=/prova|^p\d|simulado/i.test(m[2])
+   if(name&&date>day()&&(mine&&(sure||ours(name))||ours(name)||sure&&m[1]))out.push({type:'prova',name:name.slice(0,48),subject:known(name),date,time:h&&+h[1]<24?pad(h[1])+':'+(h[2]||'00'):''})
+  }
+  else if(m=body.match(new RegExp(START+'faltei\\s+(?:hoje\\s+)?(?:(?:n?a|à) aula de|em|na|no)\\s+(.+)$','i'))){const n=tidy(m[1]);if(ours(n)||mine&&/aula de/i.test(body))out.push({type:'falta',name:known(n)})}
+  else if(m=body.match(new RegExp(START+'tirei\\s+(?:nota\\s+)?(\\d{1,3}(?:[.,]\\d{1,2})?)\\s+(?:(?:n[ao]|em)\\s+(?:(prova|p[1-4]|trabalho|teste|semin[áa]rio|simulado)(?![a-zà-ú\\d])\\s*(?:de|do|da)?\\s*)?)(.+)$','i'))){const n=tidy(m[3]);if(ours(n)||mine&&m[2])out.push({type:'nota',value:+m[1].replace(',','.'),what:m[2]?cap(m[2]):'',name:known(n)})}
   const list=CareAI.bubbles(out.map(x=>({...x,agent:4})));return list.length?list:null
  }
  const context=agent=>allowed()&&[4,6].includes(agent)?lines().map(s=>'Estudos · '+s).slice(0,agent===4?12:4):[]
 
  // A cor da Pipa sai da folha junto com ela.
- dlg.addEventListener('close',()=>{if(!dlg.open)$('#inside').classList.remove('pipaSheet')})
+ dlg.addEventListener('close',()=>{if(!dlg.open){$('#inside').classList.remove('pipaSheet');Pipa.settle()}})
 
  Desk.addTool(4,{label:'Praticar',page:practice,match:/simulados?|\bquiz\b|testar minha memoria|questoes/,describe:()=>{const l=(state.quizzes||[]).at(-1);return l?'Sua última nota foi '+pct(l)+'%. Quer praticar de novo?':'Posso montar um simulado no estilo da sua prova ou com os seus próprios cartões.'}})
  Desk.modules[4].tabs.push('Matérias','Evolução')
