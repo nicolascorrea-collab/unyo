@@ -33,3 +33,12 @@ const bag = P.packing({ nights: 3, kind: 'praia', min: 22, max: 31, rain: true, 
 const ideas = [{ id: 0, tag: 'A', min: 60, cost: 0, out: 1, who: '12' }, { id: 1, tag: 'B', min: 30, cost: 3000, out: 0, who: '3' }, { id: 2, tag: 'B', min: 120, cost: 0, out: 0, who: '123' }]
 assert.deepEqual(P.rank(ideas, { minutes: 60 }).map(x => x.id).sort(), [0, 1]); assert.equal(P.rank(ideas, { wet: true })[0].id !== 0, true); assert.deepEqual(P.rank(ideas, { who: '3', cents: 0 }).map(x => x.id), [2]); assert.equal(P.rank(ideas, { likes: ['B'] })[0].tag, 'B'); assert.equal(P.rank(ideas, { place: 'fora' }).length, 1)
 console.log('OK · contas do Lazer')
+
+{
+  const names = P.partsOf({ amount: 10000, parts: [3333, 6667, 0] }, 4); assert.deepEqual(names, [3333, 6667, 0, 0])
+  const many = P.byItems(Array.from({ length: 14 }, (_, i) => ({ v: 1000 + i * 37, who: [] })), 14000 + 37 * 91, 3); assert.ok(Math.max(...many) - Math.min(...many) <= 1)
+  const ideas = [{ tag: 'a', min: 10, cost: 0, when: 'mt' }, { tag: 'b', min: 10, cost: 0, when: 'n' }]; assert.equal(P.rank(ideas, { hour: 0 })[0].tag, 'b')
+  assert.equal(P.pixKey('joão@x.com', 'email'), null); assert.equal(P.pixKey('021 98765-4321', 'celular').key, '+5521987654321')
+  assert.equal(P.pixKey('12.ABC.345/01DE-35', 'cnpj')?.key, '12ABC34501DE35'); assert.equal(P.pixKey('12.ABC.345/01DE-36', 'cnpj'), null); assert.equal(P.pixKey('11.222.333/0001-81', 'cnpj').key, '11222333000181')
+}
+console.log('OK · achados da revisão')

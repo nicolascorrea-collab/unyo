@@ -90,7 +90,7 @@ function tidy(mode: string, raw: any, n: number) {
   if (mode === "ideias") return { aviso, ideias: arr(raw?.ideias).map((i) => ({ t: flat(i?.titulo, 60), steps: flats(i?.passos, 3, 140), why: flat(i?.porque, 220), min: int(i?.minutos, 10, 720, 60), cost: cents(i?.custo), out: i?.fora === true, tag: TAGS.includes(i?.tipo) ? i.tipo : "Descanso", find: flat(i?.busca, 80) })).filter((i) => i.t && i.steps.length).slice(0, 8) };
   if (mode === "roteiro") return {
     aviso, conferir: flats(raw?.conferir, 5, 200), avisos: flats(raw?.avisos, 4, 240),
-    dias: arr(raw?.dias).map((d) => ({ t: flat(d?.tema, 60), stops: arr(d?.paradas).map((p) => ({ t: flat(p?.nome, 54), h: hour(p?.hora), min: int(p?.minutos, 10, 720, 60), place: flat(p?.lugar, 100), cost: cents(p?.custo), tip: flat(p?.dica, 200) })).filter((p) => p.t && p.h).sort((a, b) => a.h.localeCompare(b.h)).slice(0, 6) })).filter((d) => d.stops.length).slice(0, n),
+    dias: arr(raw?.dias).map((d) => ({ t: flat(d?.tema, 60), stops: arr(d?.paradas).map((p) => ({ t: flat(p?.nome, 54), h: hour(p?.hora), min: int(p?.minutos, 10, 720, 60), place: flat(p?.lugar, 100), cost: cents(p?.custo), tip: flat(p?.dica, 200) })).filter((p) => p.t && p.h).sort((a, b) => a.h.localeCompare(b.h)).slice(0, 6) })).slice(0, n), // dia livre fica no lugar, para a volta não mudar de data
   };
   if (mode === "conta") {
     const items = arr(raw?.itens).map((i) => ({ n: flat(i?.nome, 50), q: real(i?.qtd, 0, 999) || 1, v: cents(i?.valor) })).filter((i) => i.n && i.v > 0).slice(0, 60);
@@ -103,8 +103,8 @@ function tidy(mode: string, raw: any, n: number) {
   if (mode === "mesa") return { cartas: arr(raw?.cartas).map((c) => ({ t: flat(c?.texto, 200), a: flat(c?.resposta, 120) })).filter((c) => c.t).slice(0, 15) };
   return { titulo: flat(raw?.titulo, 70), texto: clip(raw?.texto, 900), destaques: arr(raw?.destaques).map((d) => ({ t: flat(d?.nome, 60), why: flat(d?.motivo, 160) })).filter((d) => d.t).slice(0, 4), proximo: flat(raw?.proximo, 240) };
 }
-const useful = (mode: string, r: any) => !!({ ideias: r.aviso || r.ideias?.length, roteiro: r.aviso || r.dias?.length, conta: r.aviso || r.items?.length, reserva: r.aviso || r.itens?.length, recomendar: r.aviso || r.itens?.length, lista: r.aviso || r.itens?.length, mesa: r.cartas?.length >= 3, retro: r.texto } as Record<string, unknown>)[mode];
-const onlyNotice = (mode: string, r: any) => ({ ideias: !r.ideias?.length, roteiro: !r.dias?.length, conta: !r.items?.length, reserva: !r.itens?.length, recomendar: !r.itens?.length, lista: !r.itens?.length } as Record<string, boolean>)[mode] ?? false;
+const useful = (mode: string, r: any) => !!({ ideias: r.aviso || r.ideias?.length, roteiro: r.aviso || r.dias?.some((d: any) => d.stops.length), conta: r.aviso || r.items?.length, reserva: r.aviso || r.itens?.length, recomendar: r.aviso || r.itens?.length, lista: r.aviso || r.itens?.length, mesa: r.cartas?.length >= 3, retro: r.texto } as Record<string, unknown>)[mode];
+const onlyNotice = (mode: string, r: any) => ({ ideias: !r.ideias?.length, roteiro: !r.dias?.some((d: any) => d.stops.length), conta: !r.items?.length, reserva: !r.itens?.length, recomendar: !r.itens?.length, lista: !r.itens?.length } as Record<string, boolean>)[mode] ?? false;
 
 // ---------- Previsão do tempo: MET Norway (CC BY 4.0), por aqui para identificar o app, guardar por 3 horas e não expor quem pediu.
 const memory = new Map<string, { at: number; body: unknown }>();
@@ -125,6 +125,9 @@ function weather(series: any[], zone: string) {
   }
   return [...days.values()].slice(0, 9).map((x) => ({ date: x.date, min: Math.round(x.min), max: Math.round(x.max), mm: Math.round(x.mm * 10) / 10, parts: Object.fromEntries(Object.entries(x.parts as Record<string, any>).map(([k, p]) => [k, { temp: Math.round(p.temp), wet: p.mm >= 1 || p.storm, storm: p.storm, sun: p.sun * 2 >= p.n }])) }));
 }
+// Freio simples por pessoa em cada instância: evita que um aparelho esgote a previsão de todos ou peça devolução sem fim.
+const taps = new Map<string, number[]>();
+const room4 = (who: string, what: string, max: number, ms: number) => { const k = what + who, now = Date.now(), l = (taps.get(k) ?? []).filter((t) => now - t < ms); if (taps.size > 2000) taps.clear(); if (l.length >= max) { taps.set(k, l); return false; } taps.set(k, [...l, now]); return true; };
 async function lookup(mode: string, body: Record<string, unknown>) {
   if (mode === "cidade") {
     const q = flat(body.topic, 80); if (q.length < 2) return { status: 400, body: { error: "vazio" } };
@@ -173,6 +176,7 @@ Deno.serve(async (req) => {
   if (mode === "tempo" || mode === "cidade") {
     const { data: member } = await admin.from("members").select("user_id").eq("user_id", who.user.id).maybeSingle();
     if (!member) return out(403, { error: "convite" });
+    if (!room4(who.user.id, "busca", 30, 36e5)) return out(429, { error: "limite" });
     const r = await lookup(mode, body); return out(r.status, r.body);
   }
   if (!key) return out(503, { error: "sem_chave" });
@@ -234,7 +238,7 @@ Deno.serve(async (req) => {
     const result = parsed ? tidy(mode, parsed, mode === "roteiro" ? days : count) : null;
     if (!result || !useful(mode, result)) { console.error("gemini", mode, queue[i], "resposta vazia", j?.candidates?.[0]?.finishReason); continue; }
     // Só um aviso (foto ilegível, texto sem conteúdo) não gasta o pedido da pessoa.
-    const empty = onlyNotice(mode, result);
+    const empty = onlyNotice(mode, result) && room4(who.user.id, "aviso", 5, 864e5);
     if (empty) await refund();
     return out(200, { ...result, left: Math.max(0, Number(used.data ?? 0)) + (empty ? 1 : 0) });
   }

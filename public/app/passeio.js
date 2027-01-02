@@ -17,11 +17,13 @@ const Passeio=(()=>{
  // items: [{v:centavos,who:[índices]}]. Item sem ninguém fica com todos.
  function byItems(items,total,n){
   const base=Array(n).fill(0),all=Array.from({length:n},(_,i)=>i)
-  for(const x of items){const who=x.who?.length?x.who:all,p=share(x.v,who.map(()=>1));who.forEach((i,k)=>{base[i]+=p[k]})}
+  // Frações só são arredondadas no fim, para a sobra de cada item não cair sempre na mesma pessoa.
+  for(const x of items){const who=x.who?.length?x.who:all;for(const i of who)base[i]+=x.v/who.length}
   return base.some(v=>v>0)?share(total,base):share(total,all.map(()=>1))
  }
  const partsOf=(x,n)=>{
-  if(x.parts?.length===n)return x.parts
+  // Lista feita antes de alguém entrar: quem chegou depois fica com zero, nunca vira divisão igual.
+  if(x.parts?.length)return Array.from({length:n},(_,i)=>x.parts[i]||0)
   const who=x.participants?.length?x.participants:Array.from({length:n},(_,i)=>i),p=share(x.amount,who.map(()=>1)),out=Array(n).fill(0)
   who.forEach((i,k)=>{out[i]+=p[k]});return out
  }
@@ -52,17 +54,18 @@ const Passeio=(()=>{
  const digits=s=>String(s).replace(/\D/g,'')
  const check=(d,w)=>{const s=w.reduce((a,x,i)=>a+x*+d[i],0)%11;return s<2?0:11-s}
  const cpf=d=>d.length===11&&!/^(\d)\1+$/.test(d)&&check(d,[10,9,8,7,6,5,4,3,2])===+d[9]&&check(d,[11,10,9,8,7,6,5,4,3,2])===+d[10]
- const cnpj=d=>d.length===14&&!/^(\d)\1+$/.test(d)&&check(d,[5,4,3,2,9,8,7,6,5,4,3,2])===+d[12]&&check(d,[6,5,4,3,2,9,8,7,6,5,4,3,2])===+d[13]
+ // O CNPJ novo aceita letras: cada caractere vale o código dele menos 48, e as contas são as mesmas.
+ const cnpj=c=>{if(!/^[0-9A-Z]{12}\d{2}$/.test(c)||/^(.)\1+$/.test(c))return false;const d=[...c].map(x=>x.charCodeAt(0)-48);return check(d,[5,4,3,2,9,8,7,6,5,4,3,2])===d[12]&&check(d,[6,5,4,3,2,9,8,7,6,5,4,3,2])===d[13]}
  // O tipo vem escolhido pela pessoa: 11 números podem ser CPF ou celular, e errar aqui manda o dinheiro para outro.
  const KINDS={cpf:'CPF',celular:'Celular',email:'E-mail',cnpj:'CNPJ',aleatoria:'Chave aleatória'}
  function pixKey(text,kind){
   const s=String(text||'').trim(),d=digits(s),numeric=/^[\d\s().\/+-]+$/.test(s),ok=(k,key)=>({key,kind:KINDS[k],type:k})
   const test={
-   email:()=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)&&s.length<=77?ok('email',s.toLowerCase()):null,
+   email:()=>/^[\x21-\x3f\x41-\x7e]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)&&s.length<=77?ok('email',s.toLowerCase()):null,
    aleatoria:()=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)?ok('aleatoria',s.toLowerCase()):null,
    cpf:()=>numeric&&cpf(d)?ok('cpf',d):null,
-   cnpj:()=>numeric&&cnpj(d)?ok('cnpj',d):null,
-   celular:()=>{if(!numeric||/\d{3}\.\d{3}|\//.test(s))return null;const n=/^55\d{11}$/.test(d)?d.slice(2):d;return /^[1-9]\d9\d{8}$/.test(n)?ok('celular','+55'+n):null}
+   cnpj:()=>{const c=s.toUpperCase().replace(/[\s.\/-]/g,'');return cnpj(c)?ok('cnpj',c):null},
+   celular:()=>{if(!numeric||/\d{3}\.\d{3}|\//.test(s))return null;const n=/^55\d{11}$/.test(d)?d.slice(2):d.replace(/^0(?=\d{11}$)/,'');return /^[1-9]\d9\d{8}$/.test(n)?ok('celular','+55'+n):null}
   }
   if(kind)return test[kind]?.()||null
   const hits=Object.keys(test).map(k=>test[k]()).filter(Boolean);return hits.length===1?hits[0]:null
@@ -134,7 +137,7 @@ const Passeio=(()=>{
  function rank(ideas,ctx={}){
   return ideas.map((x,i)=>{
    if(ctx.minutes&&x.min>ctx.minutes||ctx.cents!=null&&x.cost>ctx.cents||ctx.who&&x.who&&!x.who.includes(ctx.who)||ctx.place==='casa'&&x.out||ctx.place==='fora'&&!x.out)return null
-   const part=ctx.hour==null?'':ctx.hour<12?'m':ctx.hour<18?'t':'n'
+   const part=ctx.hour==null?'':ctx.hour<5?'n':ctx.hour<12?'m':ctx.hour<18?'t':'n'
    if(x.when&&part&&!x.when.includes(part))return null
    let s=(ctx.likes?.includes(x.tag)?3:0)+(ctx.taste?.[x.tag]||0)
    if(ctx.wet&&x.out&&!x.rain)s-=6

@@ -103,7 +103,7 @@ async function flush(){
  }catch(e){
   if(e===403)return askInvite()
   // Limite de 2 MB por conta: dizer a verdade em vez de culpar a internet.
-  if(e===413){writing=false;syncStatus();return warn('Sua conta chegou ao limite de espaço. Apague cartões, questões ou redações antigas para voltar a salvar.')}
+  if(e===413){writing=false;syncStatus();return warn('Sua conta chegou ao limite de espaço. Apague cartões, redações, listas ou memórias antigas para voltar a salvar.')}
   conflict=[401,409].includes(e)
   note(e===401?'Sua sessão expirou. Entre de novo para salvar.':e===409?'Você mexeu na conta em outro aparelho. Toque em “Recarregar” para ver a versão mais nova.':'Sem conexão. Vamos salvar assim que a internet voltar.')
   return

@@ -81,3 +81,5 @@
  }
  draw(!!replies.find(r=>r.mine))
 })()
+// Outro link aberto na mesma aba.
+addEventListener('hashchange',()=>location.reload())

@@ -1,5 +1,5 @@
 -- Convites do Lazer: votação de data ou lugar e roteiro para amigos, sem conta.
--- O servidor guarda só texto cifrado no aparelho. A chave fica depois do "#" do link e nunca chega aqui.
+-- O servidor guarda só texto cifrado no aparelho. A chave não vem junto: fica no link e na conta de quem criou.
 create table if not exists private.convites(
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,

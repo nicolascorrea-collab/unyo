@@ -1,5 +1,5 @@
 /* Estudos · Pipa e Lazer · Sol (a Sol troca só as cores, em sol.css). Uma ideia por cartão, tinta rosa cheia, botão no tom da Pipa. Medidas e curvas em MOVIMENTO.md */
-:root{--pDeep:#af225a;--pFace:#ec3981;--pTone:#af225a;--pTint:#ffdfef;--pWash:#fff1f7;--pText:#8c1c49;--pBtn:#af225a;--pOn:#fff;--pCard:#ffdfef}
+:root{--pDeep:#af225a;--pBand:#c4286a;--pCalLine:#af225a14;--pFace:#ec3981;--pTone:#af225a;--pTint:#ffdfef;--pWash:#fff1f7;--pText:#8c1c49;--pBtn:#af225a;--pOn:#fff;--pCard:#ffdfef}
 .dark{--pIcon:#ff8dbb;--pTint:color-mix(in srgb,#ec3981 20%,var(--surface));--pWash:color-mix(in srgb,#ec3981 9%,var(--surface));--pText:#ffc4dc;--pBtn:#ffdfef;--pOn:#19191e;--pTone:#ffc4dc}
 .workspace:is([data-id="4"],[data-id="5"]) .workGrid{align-items:start}
 .workspace:is([data-id="4"],[data-id="5"]) .workPanel .link{color:var(--pTone);padding-inline:6px}
@@ -36,8 +36,8 @@
 .pClock b,.pRing b{position:relative;font-size:27px;font-weight:680;letter-spacing:-.06em;color:var(--pDeep)}.pRing b{font-size:22px}
 .dark .pClock{background:#ffffff1f}.dark .pClock i{background:radial-gradient(closest-side,var(--pCard) 79%,transparent 80.5%),conic-gradient(var(--pFace) calc(var(--p)*1%),transparent 0)}
 .dark .pRing{background:radial-gradient(closest-side,var(--pCard) 79%,transparent 80.5%),conic-gradient(var(--pFace) calc(var(--p)*1%),#ffffff2b 0)}
-.pCal{display:grid;grid-template-rows:20px 1fr;width:54px;height:58px;border-radius:15px;overflow:hidden;background:#fff;text-align:center;flex:none;box-shadow:0 0 0 1px #00000012}
-.pCal i{background:var(--pDeep);color:#fff;font-size:12px;font-weight:640;font-style:normal;line-height:20px;letter-spacing:0}
+.pCal{display:grid;grid-template-rows:20px 1fr;width:54px;height:58px;border-radius:15px;overflow:hidden;background:#fff;text-align:center;flex:none;box-shadow:0 0 0 1px var(--pCalLine)}
+.pCal i{background:var(--pBand);color:#fff;font-size:12px;font-weight:640;font-style:normal;line-height:20px;letter-spacing:0}
 .pCal b{display:grid;place-items:center;color:#19191e;font-size:23px;font-weight:660;letter-spacing:-.05em}
 .pEmpty .pCal{width:84px;height:90px;grid-template-rows:26px 1fr;margin:6px auto 4px;rotate:-5deg}.pEmpty .pCal b{font-size:36px;color:var(--pDeep)}
 

@@ -16,3 +16,5 @@
   const hide=el('button','Esconder','go soft');hide.type='button';hide.onclick=()=>{gift.className='gift closed';gift.replaceChildren(el('span','Toque para abrir'));say.textContent='Veja em segredo. Este link é só seu.';hide.remove()};box.append(hide)
  }
 })()
+// Outro link aberto na mesma aba.
+addEventListener('hashchange',()=>location.reload())

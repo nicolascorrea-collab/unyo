@@ -40,6 +40,8 @@ const Sol=(()=>{
   const list=stops(p),cost=list.reduce((a,x)=>a+(x.cost||0),0)+(p.books||[]).reduce((a,b)=>a+(b.v||0),0)
   return {cost,remaining:p.limit?p.limit-cost:0,shares:Passeio.share(cost,Array(p.people).fill(1))}
  }
+ // A previsão é da cidade da pessoa: só entra no roteiro quando o passeio é lá.
+ const near=p=>{const c=place()&&plain(place().name);return !!c&&(plain(p.name).includes(c)||stops(p).some(x=>plain(x.place||'').includes(c)))}
  const inDays=d=>{const n=Passeio.days(day(),d);return n<0?'Já foi':n===0?'Hoje':n===1?'Amanhã':'Faltam '+n+' dias'}
  const span=(a,b)=>(a.slice(0,7)===b.slice(0,7)?+a.slice(8):fmt(a,{day:'numeric',month:'short'}))+' a '+fmt(b,{day:'numeric',month:'short'})
  const range=p=>until(p)===p.date?fmt(p.date,{weekday:'short',day:'numeric',month:'short'}):span(p.date,until(p))
@@ -50,7 +52,7 @@ const Sol=(()=>{
  const place=()=>fun().city
  function sky(){try{const w=JSON.parse(localStorage.getItem(SKY)||'null');return w&&place()&&w.key===place().lat+','+place().lon&&Date.now()-w.at<216e5?w:null}catch{return null}}
  const skyOn=d=>sky()?.dias.find(x=>x.date===d)
- const part=(h=new Date().getHours())=>h<12?'m':h<18?'t':'n'
+ const part=(h=new Date().getHours())=>h<5?'n':h<12?'m':h<18?'t':'n'
  const skyText=w=>w?w.min+'° a '+w.max+'°'+(w.mm>=1?', chuva':''):''
  const wetAt=(d,k)=>{const w=skyOn(d);return !!(w&&(k&&w.parts[k]?w.parts[k].wet:w.mm>=2))}
  let asking=false
@@ -106,7 +108,7 @@ const Sol=(()=>{
  const KINDS=Object.keys(art)
  function deckCard(){
   const list=deck(),x=list.length?list[((at%list.length)+list.length)%list.length]:null,w=skyOn(day())
-  const pills=(act,items,now)=>'<div class="sPills" role="group">'+items.map(([v,t])=>'<button type="button" data-act="'+act+'" data-v="'+v+'" aria-pressed="'+(String(v)===String(now))+'">'+t+'</button>').join('')+'</div>'
+  const pills=(act,items,now)=>'<div class="sPills" role="group" aria-label="'+({solTime:'Quanto tempo',solWho:'Com quem'})[act]+'">'+items.map(([v,t])=>'<button type="button" data-act="'+act+'" data-v="'+v+'" aria-pressed="'+(String(v)===String(now))+'">'+t+'</button>').join('')+'</div>'
   return '<section class="workPanel sDeck" id="solDeck"><div class="sTop"><h2>O que cabe agora?</h2>'+(place()?link('solCity','',(w?icon(wetAt(day(),part())?'drop':'sun',16)+(w.parts[part()]?.temp??w.max)+'°':icon('pin',16))+' <span>'+esc(place().name)+'</span>','sSky'):link('solCity','',icon('pin',16)+'Minha cidade','sSky'))+'</div>'+
    (x?'<article class="sIdea'+(x.out?' out':'')+'" data-id="'+x.id+'"><div class="sIdeaTop"><small>'+(x.why?icon('spark',15)+'Feita para você':esc(x.tag))+'</small>'+btn('solStar',x.id,icon('heart',20),'sHeart'+(isKept(x.id)?' on':''),isKept(x.id)?'Tirar das salvas':'Salvar ideia')+'</div><i class="sArt" aria-hidden="true">'+icon(art[x.tag]||'sun',92)+'</i><h3>'+esc(x.t)+'</h3><p>'+esc(why(x))+'</p><div class="sFacts"><span>'+time(x.min)+'</span><span>'+(x.cost?'até '+money(x.cost):'grátis')+'</span><span>'+(x.out?'na rua':'em casa')+'</span></div></article>'+
     '<div class="sGo">'+link('tripIdea',x.id,'Vamos')+'<button type="button" class="soft" data-act="solNext" data-v="">Outra</button></div>'
@@ -117,7 +119,9 @@ const Sol=(()=>{
  function redraw(dir=0){
   const el=$('#solDeck');if(!el)return
   const pos=[...el.querySelectorAll('.sPills')].map(x=>x.scrollLeft),t=document.createElement('template');t.innerHTML=deckCard();const next=t.content.firstElementChild
-  el.replaceChildren(...next.childNodes);[...el.querySelectorAll('.sPills')].forEach((x,i)=>{x.scrollLeft=pos[i]})
+  const f=document.activeElement?.closest?.('#solDeck [data-act]')?.dataset
+  el.replaceChildren(...next.childNodes);if(f)el.querySelector('[data-act="'+f.act+'"]'+(['solTime','solWho'].includes(f.act)?'[data-v="'+f.v+'"]':''))?.focus({preventScroll:true});
+  [...el.querySelectorAll('.sPills')].forEach((x,i)=>{x.scrollLeft=pos[i]})
   const c=el.querySelector('.sIdea');if(c&&dir&&!Motion.reduced())c.animate([{transform:'translateX('+dir*26+'px) rotate('+dir*1.6+'deg)',opacity:.2},{transform:'none',opacity:1}],{duration:340,easing:'cubic-bezier(.2,.8,.2,1)'})
  }
  on('solNext',()=>{at++;redraw(1)})
@@ -171,7 +175,7 @@ const Sol=(()=>{
   if(t?.standalone)return Desk.run('groupOpen',t.id)
   const locked=t&&(t.expenses?.length||t.members)
   form(t?'Editar roteiro':'Novo roteiro',field('Para onde, ou que passeio?','name',t?.name||o.name||'','text','required maxlength="46" placeholder="Ex.: Paraty, aniversário da Bia"')+'<div class="two">'+Desk.dateField('Começa',t?.date||o.date||shift(day(),1))+field('Termina','until',t?until(t):o.until||'','date','min="1900-01-01" max="2200-12-31"')+'</div>'+
-   '<div class="two">'+field('Pessoas','people',t?.people||o.people||2,'number','required min="1" max="100" inputmode="numeric" '+(locked?'readonly':''))+field('Orçamento, em reais','limit',t?.limit?(t.limit/100).toFixed(2).replace('.',','):'','text','data-brl inputmode="decimal" maxlength="14" placeholder="Opcional"')+'</div>'+chips('Como vai ser?','style',STYLE,t?.style||o.style||'cidade')+(locked?line('Para mudar o número de pessoas, use Pessoas em Acertos.'):''),t?'Salvar':'Criar roteiro',d=>{
+   '<div class="two">'+field('Pessoas','people',t?.people||o.people||2,'number','required min="1" max="100" inputmode="numeric" '+(locked?'readonly':''))+field('Orçamento, em reais','limit',t?.limit?(t.limit/100).toFixed(2).replace('.',','):'','text','data-brl inputmode="decimal" maxlength="14" placeholder="Opcional"')+'</div>'+chips('Como vai ser?','style',STYLE,t?.style||o.style||'cidade')+(locked?line('Para mudar o número de pessoas, abra os gastos do grupo e toque em Pessoas.'):''),t?'Salvar':'Criar roteiro',d=>{
    const limit=amountOf(d.limit)||0;if(!limit&&d.limit&&!zeroOk(d.limit))return warn('Confira o orçamento.')
    const end=d.until||d.date;if(end<d.date)return warn('O fim não pode vir antes do começo.')
    if(Passeio.days(d.date,end)>60)return warn('Um roteiro tem até 60 dias. Divida a viagem em partes.')
@@ -188,23 +192,25 @@ const Sol=(()=>{
    state.tasks=state.tasks.filter(x=>x.trip!==p.id);state.outings=plans().filter(x=>x.id!==p.id)
   })
  })
- const BOOK={passagem:['Passagem','arrows'],hospedagem:['Hospedagem','home'],ingresso:['Ingresso','ticket'],restaurante:['Restaurante','food'],carro:['Carro','pin'],outro:['Reserva','file']}
+ const BOOK={passagem:['Passagem','arrows'],hospedagem:['Hospedagem','home'],ingresso:['Ingresso','ticket'],restaurante:['Restaurante','food'],carro:['Carro','pin'],outro:['Outra','file']}
  on('tripOpen',open)
  function open(id){
   const p=byId(id);if(!p)return
   if(p.standalone)return Desk.run('groupOpen',id)
-  const list=stops(p),t=totals(p),days=Passeio.days(p.date,until(p))+1,bag=bagCount(p),books=p.books||[],done=until(p)<day()
-  const dates=days<=14?Array.from({length:days},(_,i)=>shift(p.date,i)):[...new Set([p.date,...list.map(x=>x.date)])]
-  const item=x=>'<div class="sStop'+(x.done?' done':'')+'"><time>'+esc(x.time||'')+'</time><button type="button" data-act="stopOpen" data-v="'+state.tasks.indexOf(x)+'"><b>'+esc(x.name)+'</b><small>'+esc([x.duration?time(x.duration):'',x.place,x.cost?money(x.cost):''].filter(Boolean).join(' · '))+'</small></button>'+(x.place?out(maps(x.place),icon('pin',18),'sPin').replace('<a ','<a aria-label="Abrir '+esc(x.place)+' no mapa" '):'')+'</div>'
+  // Cada parada tem um número próprio: a posição na lista muda quando outro aparelho sincroniza.
+  if(stops(p).some(x=>!x.stop)){for(const x of stops(p))x.stop??=uid();save()}
+  const list=stops(p),home=near(p),t=totals(p),days=Passeio.days(p.date,until(p))+1,bag=bagCount(p),books=p.books||[],done=until(p)<day()
+  const dates=[...new Set([...(days<=14?Array.from({length:days},(_,i)=>shift(p.date,i)):[p.date]),...list.map(x=>x.date)])].sort()
+  const item=x=>'<div class="sStop'+(x.done?' done':'')+'"><time>'+esc(x.time||'')+'</time><button type="button" data-act="stopOpen" data-v="'+esc(x.stop)+'"><b>'+esc(x.name)+'</b><small>'+esc([x.duration?time(x.duration):'',x.place,x.cost?money(x.cost):''].filter(Boolean).join(' · '))+'</small></button>'+(x.place?out(maps(x.place),icon('pin',18),'sPin').replace('<a ','<a aria-label="Abrir '+esc(x.place)+' no mapa" '):'')+'</div>'
   sheet(esc(p.name),hero(range(p),done?'Como foi?':inDays(p.date),[many(p.people,'pessoa','pessoas'),p.limit?(t.remaining>=0?money(t.cost)+' de '+money(p.limit):'passou '+money(-t.remaining)+' do orçamento'):t.cost?money(t.cost)+' previstos':''].filter(Boolean).join(' · '),p.limit?Pipa.meter(100*t.cost/p.limit,'Orçamento usado'):'')+
    (done?link('momentNew',JSON.stringify({trip:id}),'Guardar como memória','primary wide'):'')+
-   dates.map((d,i)=>{const w=skyOn(d),l=list.filter(x=>x.date===d);return '<section class="sDay"><div class="sDayTop"><h3>'+(days>1?'Dia '+(Passeio.days(p.date,d)+1)+' · ':'')+fmt(d,{weekday:'short',day:'numeric',month:'short'})+'</h3>'+(w?'<small>'+icon(w.mm>=1?'drop':'sun',15)+w.min+'° a '+w.max+'°</small>':'')+link('addStop',id+'|'+d,icon('plus',16)+'Parada','link')+'</div>'+(l.map(item).join('')||(p.themes?.[i]?'':'<p class="sEmptyDay">Dia livre</p>'))+'</section>'}).join('')+
+   dates.map((d,i)=>{const w=home&&skyOn(d),l=list.filter(x=>x.date===d);return '<section class="sDay"><div class="sDayTop"><h3>'+(d<p.date||d>until(p)?'Fora das datas · ':days>1?'Dia '+(Passeio.days(p.date,d)+1)+' · ':'')+fmt(d,{weekday:'short',day:'numeric',month:'short'})+'</h3>'+(w?'<small>'+icon(w.mm>=1?'drop':'sun',15)+w.min+'° a '+w.max+'°</small>':'')+link('addStop',id+'|'+d,icon('plus',16)+'Parada','link')+'</div>'+(l.map(item).join('')||(p.themes?.[i]?'':'<p class="sEmptyDay">Dia livre</p>'))+'</section>'}).join('')+
    (list.length?'':'<div class="sHelp"><p>Comece pela primeira parada ou deixe a Sol montar um rascunho para você mudar.</p>'+link('solRoute',id,icon('spark',18)+'Montar com a Sol','primary wide')+'</div>')+
    '<div class="sRows">'+
     row('bagOpen',id,'Mala',bag.all?bag.n+' de '+bag.all+' separados':'Lista pronta para '+many(days,'dia','dias'),bag.all&&bag.n===bag.all?icon('check',18):icon('right',17))+
     row('booksOpen',id,'Reservas e ingressos',books.length?books.slice(0,2).map(b=>b.t).join(', ')+(books.length>2?' e mais '+(books.length-2):''):'Foto ou texto, e eu organizo')+
     row('groupOpen',id,'Gastos do grupo',p.expenses?.length?money(Passeio.settle(p.people,p.expenses).total)+' divididos':'Quem pagou e quem deve')+
-    row('inviteTrip',id,'Mandar para os amigos',p.invite?'Link ativo':'Link com o roteiro e confirmação de presença')+'</div>'+
+    row('inviteTrip',id,'Mandar para os amigos',p.share?'Link ativo':'Link com o roteiro e confirmação de presença')+'</div>'+
    (p.check?.length?'<section><h3>Confira antes de ir</h3>'+p.check.map((c,i)=>'<button type="button" class="pCheck" data-act="tripCheck" data-v="'+id+'|'+i+'" aria-pressed="'+!!c.done+'"><i>'+icon('check',18)+'</i><span>'+esc(c.t)+'</span></button>').join('')+'</section>':'')+
    Desk.buttons(link('trip',id,'Editar','soft'),list.length?link('solRoute',id,icon('spark',17)+'Completar com a Sol','soft'):''),null,'sTrip')
  }
@@ -213,23 +219,23 @@ const Sol=(()=>{
   const [id,d]=/^\d+$/.test(String(v))?[plans()[+v]?.id]:String(v).split('|'),p=byId(id);if(!p)return
   stopForm(p,null,d||(p.date<day()&&until(p)>=day()?day():p.date))
  })
- on('stopOpen',i=>{const t=state.tasks[+i],p=t&&byId(t.trip);if(p)stopForm(p,t)})
+ on('stopOpen',k=>{const t=state.tasks.find(x=>x.stop===k),p=t&&byId(t.trip);p?stopForm(p,t):warn('Essa parada mudou. Abra o roteiro de novo.')})
  function stopForm(p,t,d){
   const last=stops(p).filter(x=>x.date===(t?.date||d)&&x!==t).at(-1),next=last?.time?clock(Math.min(1410,mins(last.time)+(last.duration||60)+30)):'10:00'
   form(t?'Editar parada':'Nova parada',field('O quê?','name',t?.name||'','text','required maxlength="54" placeholder="Ex.: Almoço no cais"')+'<div class="two">'+field('Dia','date',t?.date||d,'date','required min="'+p.date+'" max="'+(p.until||shift(p.date,60))+'"')+field('Hora','time',t?.time??next,'time')+'</div><div class="two">'+field('Duração em minutos','duration',t?.duration||60,'number','required min="5" max="1440" inputmode="numeric"')+field('Custo do grupo, em reais','amount',t?.cost?(t.cost/100).toFixed(2).replace('.',','):'','text','data-brl inputmode="decimal" maxlength="14" placeholder="0,00"')+'</div>'+field('Lugar · opcional','place',t?.place||'','text','maxlength="100" placeholder="Nome ou endereço"')+(t?.forecast?'':check('budget','Prever minha parte em Finanças')),t?'Salvar':'Adicionar',x=>{
    const cost=amountOf(x.amount)||0;if(!cost&&x.amount&&!zeroOk(x.amount))return warn('Confira o custo.')
    if(x.time&&mins(x.time)+ +x.duration>1440)return warn('A parada precisa terminar no mesmo dia.')
-   if(x.time&&Desk.modules[2].busy(x.date,x.time,+x.duration,t))return warn('Você já tem algo nesse horário.')
-   const i=t?state.tasks.indexOf(t):-1
-   if(t&&i<0)return warn('Essa parada mudou. Abra o roteiro de novo.')
+   const old=t&&state.tasks.find(x=>x.stop===t.stop)
+   if(t&&!old)return warn('Essa parada mudou. Abra o roteiro de novo.')
+   if(x.time&&Desk.modules[2].busy(x.date,x.time,+x.duration,old))return warn('Você já tem algo nesse horário.')
    if(!commit(()=>{
-    const data={name:x.name.trim(),date:x.date,time:x.time||'',duration:+x.duration,cost,place:x.place.trim()},now=t?state.tasks[i]:{agent:5,trip:p.id,done:false};Object.assign(now,data,t?{modified:true}:{})
+    const data={name:x.name.trim(),date:x.date,time:x.time||'',duration:+x.duration,cost,place:x.place.trim()},now=old||{agent:5,trip:p.id,done:false,stop:uid()};Object.assign(now,data,t?{modified:true}:{})
     if(!t)state.tasks.push(now);else{Desk.syncLink(now);const bill=now.forecast&&state.bills?.find(b=>b.id===now.forecast);if(bill&&!state.money.some(m=>m.ref?.startsWith(now.forecast+':')))bill.amount=Math.ceil(cost/p.people)||bill.amount}
     if(x.budget&&cost&&!now.forecast)Desk.attachBill(now,Math.ceil(cost/p.people),'Lazer')
    }))return
    render(false);open(p.id)
   },(t?'<button type="button" class="danger" id="stopDrop">Excluir parada</button>':''))
-  if($('#stopDrop'))$('#stopDrop').onclick=()=>{const undo=checkpoint(['tasks','bills']);if(commit(()=>{Desk.unlink(t);state.tasks=state.tasks.filter(x=>x!==t)})){render(false);open(p.id);note('Parada excluída',undo)}}
+  if($('#stopDrop'))$('#stopDrop').onclick=()=>{const undo=checkpoint(['tasks','bills']);const now=state.tasks.find(x=>x.stop===t.stop);if(!now)return warn('Essa parada mudou. Abra o roteiro de novo.');if(commit(()=>{Desk.unlink(now);state.tasks=state.tasks.filter(x=>x!==now)})){render(false);open(p.id);note('Parada excluída',undo)}}
  }
 
  // ---------- Mala: pronta pelo destino, pelos dias e pelo tempo. Marcar não fecha a folha.
@@ -237,9 +243,9 @@ const Sol=(()=>{
  function bagSheet(id){
   const p=byId(id);if(!p)return
   if(!p.bag){
-   const days=Passeio.days(p.date,until(p))+1,w=Array.from({length:days},(_,i)=>skyOn(shift(p.date,i))).filter(Boolean),near=w.length&&!p.style?.startsWith('x')
-   form('Montar a mala',chips('O que combina mais?','kind',STYLE,p.style||'cidade')+check('kids','Vão crianças')+check('abroad','É fora do Brasil')+line(near?'A previsão entra na lista se o passeio for na sua cidade. Para outra cidade, ajuste as roupas.':'Você pode tirar e acrescentar o que quiser.'),'Ver lista',d=>{
-    const here=place()&&plain(p.name).includes(plain(place().name)),q=here&&w.length?{min:Math.min(...w.map(x=>x.min)),max:Math.max(...w.map(x=>x.max)),rain:w.some(x=>x.mm>=1)}:{}
+   const days=Passeio.days(p.date,until(p))+1,w=Array.from({length:days},(_,i)=>skyOn(shift(p.date,i))).filter(Boolean),here=near(p)
+   form('Montar a mala',chips('O que combina mais?','kind',STYLE,p.style||'cidade')+check('kids','Vão crianças')+check('abroad','É fora do Brasil')+line(here&&w.length?'A previsão da sua cidade já entra na lista.':'Você pode tirar e acrescentar o que quiser.'),'Ver lista',d=>{
+    const q=here&&w.length?{min:Math.min(...w.map(x=>x.min)),max:Math.max(...w.map(x=>x.max)),rain:w.some(x=>x.mm>=1)}:{}
     if(commit(()=>{const now=byId(id);now.style=d.kind;now.bag=Passeio.packing({nights:days-1,kind:d.kind,kids:!!d.kids,abroad:!!d.abroad,...q}).map(g=>({n:g.name,items:g.items.map(t=>({t,done:false}))}))})){render(false);bagSheet(id)}
    });return
   }
@@ -270,7 +276,8 @@ const Sol=(()=>{
   const [id,bid]=v.split('|'),p=byId(id),b=p?.books?.find(b=>b.id===bid);if(!p)return
   form(b?'Editar reserva':'Nova reserva',chips('Tipo','kind',Object.entries(BOOK).map(([k,x])=>[k,x[0]]),b?.kind||'ingresso')+field('Nome','name',b?.t||'','text','required maxlength="60" placeholder="Ex.: Pousada do Cais"')+'<div class="two">'+field('Dia','date',b?.date||p.date,'date')+field('Hora','h',b?.h||'','time')+'</div><div class="two">'+field('Até','end',b?.end||'','date')+field('Código','code',b?.code||'','text','maxlength="24" autocapitalize="characters" autocomplete="off"')+'</div>'+field('Lugar','place',b?.place||'','text','maxlength="100"')+field('Valor do grupo, em reais','v',b?.v?(b.v/100).toFixed(2).replace('.',','):'','text','data-brl inputmode="decimal" maxlength="14"')+field('Lembrar','note',b?.note||'','text','maxlength="160" placeholder="Ex.: check-in às 14h"')+(b?'':check('agenda','Colocar na agenda',true)),'Guardar',d=>{
    if(d.end&&d.date&&d.end<d.date)return warn('O fim não pode vir antes do começo.')
-   if(addBooks(id,[{...d,t:d.name.trim(),v:amountOf(d.v)||0,id:b?.id}],!!d.agenda)){render(false);booksSheet(id)}
+   if(d.v&&!amountOf(d.v)&&!zeroOk(d.v))return warn('Confira o valor.')
+   if(addBooks(id,[{...b,...d,endH:b?.endH&&b.end===d.end?b.endH:'',t:d.name.trim(),v:amountOf(d.v)||0,id:b?.id}],!!d.agenda)){render(false);booksSheet(id)}
   },b?'<button type="button" class="danger" id="bookDrop">Excluir reserva</button>':'')
   if($('#bookDrop'))$('#bookDrop').onclick=()=>{const undo=checkpoint(['outings','tasks']);if(commit(()=>{const now=byId(id);now.books=now.books.filter(x=>x.id!==bid);state.tasks=state.tasks.filter(t=>t.book!==bid||t.done)})){render(false);booksSheet(id);note('Reserva excluída',undo)}}
  })
@@ -293,7 +300,7 @@ const Sol=(()=>{
  const RIGHTS=[
   ['Meia-entrada',['Estudante com a carteira CIE, pessoa com deficiência e acompanhante quando precisar, e jovem de 15 a 29 anos de baixa renda com ID Jovem.','Vale para até 40% dos ingressos de cada evento. Não soma com outra promoção.','Quem tem 60 anos ou mais paga no máximo a metade.','Seu estado ou sua cidade pode ter regras a mais.'],LAW+'_ato2011-2014/2013/lei/l12933.htm','Lei 12.933'],
   ['ID Jovem',['Para quem tem de 15 a 29 anos, renda familiar de até 2 salários mínimos e CadÚnico em dia. É de graça e não precisa estudar.','Em ônibus interestadual convencional há 2 vagas grátis e 2 com metade do preço por viagem.'],'https://www.gov.br/pt-br/servicos/obter-a-carteira-de-identidade-jovem','gov.br'],
-  ['Desistir da compra',['Passagem aérea: sem custo em até 24 horas da compra, se faltarem 7 dias ou mais para o voo.','Ingresso comprado pela internet: o Código do Consumidor dá 7 dias para desistir. Perto do evento pode haver discussão, então peça logo e por escrito.','Evento cancelado: você pode pedir o dinheiro de volta.'],LAW+'leis/l8078compilado.htm','Código de Defesa do Consumidor'],
+  ['Desistir da compra',['Passagem aérea: sem custo em até 24 horas do comprovante, se você comprou com 7 dias ou mais de antecedência do voo. É a regra da ANAC (Resolução 400, artigo 11). Passou disso, ainda vale perguntar pelo Código do Consumidor.','Ingresso comprado pela internet: o Código do Consumidor dá 7 dias para desistir. Perto do evento pode haver discussão, então peça logo e por escrito.','Evento cancelado: você pode pedir o dinheiro de volta.'],LAW+'leis/l8078compilado.htm','Código de Defesa do Consumidor'],
   ['Viajar com menor de idade',['No Brasil, menor de 16 anos sozinho ou com quem não é da família próxima precisa de autorização.','Para fora do país, até 17 anos: com só um dos pais, leva a autorização do outro.','Para hotel, o menor precisa estar com responsável ou ter autorização.'],LAW+'leis/l8069.htm','Estatuto da Criança e do Adolescente']
  ]
  on('solRights',()=>sheet('Seus direitos',RIGHTS.map(([t,l,url,src],i)=>'<details class="pSum" '+(i?'':'open')+'><summary><b>'+t+'</b>'+icon('down',16)+'</summary><ul class="sList">'+l.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+out(url,src,'link')+'</details>').join('')+'<p class="pFoot">Conferido em janeiro de 2027. É um resumo, não orientação jurídica. Para uma briga de verdade, procure o Procon.</p>'))

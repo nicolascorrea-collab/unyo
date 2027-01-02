@@ -15,7 +15,7 @@ Feito em 02/01/2027, depois de comparar cerca de 40 apps de viagem, divisão de 
 
 | Arquivo | Papel |
 | --- | --- |
-| `public/app/passeio.js` | Contas puras: divisão, acertos, Pix, feriados e folgas, mala, sorteio, escolha de ideia. `node --test tests/passeio.test.mjs` |
+| `public/app/passeio.js` | Contas puras: divisão, acertos, Pix, feriados e folgas, mala, sorteio, escolha de ideia. `node tests/passeio.test.mjs` |
 | `public/app/ideias.js` | 63 ideias prontas. As 12 primeiras não mudam de lugar, porque as salvas antigas guardam a posição |
 | `public/app/areas/sol.js` | Passeios, roteiros, mala, reservas, tempo, direitos e orçamento |
 | `public/app/sol-grupo.js` | Gastos, acertos, Pix, convites e amigo secreto |
@@ -31,8 +31,8 @@ Teste completo: `python sol_test.py` (e `W=320 python sol_test.py`). Função: `
 
 | Chave | Conteúdo |
 | --- | --- |
-| `outings` | Roteiro: `id, name, date, until, people, limit, members, style, bag, books, check, themes, invite`. Conta avulsa: `standalone`. Gasto: `id, name, date, amount, from`, com `participants` (por igual) ou `parts` (centavos de cada um), e `cur, orig, rate` em outra moeda. Acerto: gasto com `to` |
-| `tasks` | Paradas do roteiro: `trip, cost, place, duration`. Reserva na agenda: `book` |
+| `outings` | Roteiro: `id, name, date, until, people, limit, members, style, bag, books, check, themes`, `invite` (votação de origem) e `share` (link do roteiro). Conta avulsa: `standalone`. Gasto: `id, name, date, amount, from`, com `participants` (por igual) ou `parts` (centavos de cada um), e `cur, orig, rate` em outra moeda. Acerto: gasto com `to` |
+| `tasks` | Paradas do roteiro: `trip, stop` (número da parada), `cost, place, duration`. Reserva na agenda: `book` |
 | `solFavorites`, `solKept`, `solIdeas`, `solDone` | Ideias salvas (posição), salvas da IA, últimas da IA e as 15 mais recentes já marcadas |
 | `shelf` | Listas: `id, t, kind, st` (`quero`, `indo`, `feito`), `r` (nota de 1 a 5), `at` (onde parou), `y, by, min, note`. Até 1.500 |
 | `moments` | Memórias: `id, t, date, r, best, who, tag, trip, photo`. Até 2.000 |
@@ -50,7 +50,7 @@ Só no aparelho: chave Pix (`unyo.pix`), previsão (`unyo.weather`) e fotos das 
 
 ## Convites
 
-O texto e as respostas são cifrados no aparelho (AES-GCM de 256 bits). A chave viaja depois do `#`, que o navegador não envia. O servidor guarda só o conteúdo cifrado, as datas e um número por resposta. Limites: 20 convites por conta, 60 respostas por convite, 90 dias. Quem tem o link lê tudo, e isso está escrito na tela. O amigo secreto não passa pelo servidor.
+O texto e as respostas são cifrados no aparelho (AES-GCM de 256 bits). A chave viaja depois do `#`, que o navegador não envia ao abrir o link. Ela também fica em `state.invites`, para quem criou ler em outro aparelho, então a conta guardada no servidor tem a chave. A cifra protege contra quem só vê a tabela de convites, não contra quem tem acesso ao banco inteiro. O servidor guarda ainda as datas e um número por resposta. Limites: 20 convites por conta, 60 respostas por convite, 90 dias. Quem tem o link lê tudo, e isso está escrito na tela. O amigo secreto não passa pelo servidor.
 
 ## Fontes de dados
 

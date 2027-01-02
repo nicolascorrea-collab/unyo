@@ -6,6 +6,8 @@ const SolGrupo=(()=>{
  const names=p=>Array.from({length:p.people},(_,j)=>p.members?.[j]||(j?'Pessoa '+(j+1):'Você'))
  const who=(p,j)=>j===0?'Você':names(p)[j]
  const split=p=>Passeio.settle(p.people,p.expenses)
+ // Texto que sai do app mostra o valor mesmo com "ocultar valores" ligado: quem recebe precisa ler.
+ const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
  const wa=text=>'https://wa.me/?text='+encodeURIComponent(text)
  const withGroup=()=>plans().filter(p=>p.standalone||p.expenses?.length||p.people>1&&p.members)
  const CUR=['BRL','USD','EUR','ARS','GBP','CLP','UYU','PYG','PEN','COP','MXN','JPY','AED']
@@ -35,7 +37,7 @@ const SolGrupo=(()=>{
    (rec.length?Desk.buttons(out(wa(report(p,f)),'Mandar resumo','soft'),'<button type="button" class="soft" id="solCsv">Exportar</button>'):'')+(p.standalone?link('removeTrip',id,'Excluir conta','danger'):link('tripOpen',id,'Abrir roteiro','link wide')))
   if($('#solCsv'))$('#solCsv').onclick=()=>{const q=s=>'"'+String(s).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"',csv='\uFEFF'+[['Data','Descrição','Quem pagou','Valor',...names(p)],...(p.expenses||[]).map(x=>[x.date,x.to==null?x.name:'Acerto para '+names(p)[x.to],names(p)[x.from],(x.amount/100).toFixed(2).replace('.',','),...(x.to==null?Passeio.partsOf(x,p.people).map(v=>(v/100).toFixed(2).replace('.',',')):names(p).map(()=>''))])].map(r=>r.map(q).join(';')).join('\r\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='acertos-unyo.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);note('Arquivo criado')}
  }
- const report=(p,f)=>[p.name+', '+money(f.total)+' no total',...(f.moves.length?f.moves.map(m=>names(p)[m.from]+' manda '+money(m.amount)+' para '+names(p)[m.to]):['Tudo acertado!'])].join('\n')
+ const report=(p,f)=>[p.name+', '+brl(f.total)+' no total',...(f.moves.length?f.moves.map(m=>names(p)[m.from]+' manda '+brl(m.amount)+' para '+names(p)[m.to]):['Tudo acertado!'])].join('\n')
 
  // ---------- Dividir
  on('splitQuick',()=>{
@@ -50,15 +52,22 @@ const SolGrupo=(()=>{
  })
  const friends=()=>{const c=new Map();for(const p of plans())for(const n of (p.members||[]).slice(1))if(!/^Pessoa \d/.test(n))c.set(n,(c.get(n)||0)+1);return [...c].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,10)}
  const recent=()=>{const l=friends();return l.length?'<div class="pPick">'+l.map(n=>'<button type="button" class="chip" data-friend="'+esc(n)+'" aria-pressed="false">'+esc(n)+'</button>').join('')+'</div>':''}
+ // Só sai do grupo quem não pagou, não recebeu e não divide nada.
+ const free=(p,j)=>(p.expenses||[]).every(x=>x.from!==j&&x.to!==j&&(x.to!=null||!Passeio.partsOf(x,p.people)[j]))
  on('members',id=>{
   const p=byId(id);if(!p)return
-  form('Quem está no grupo?',names(p).map((n,j)=>field(j?'Pessoa '+(j+1):'Você','m'+j,j||p.members?n:state.name||n,'text','required maxlength="22"')).join('')+field('Acrescentar · opcional','more','','text','maxlength="200" placeholder="Duda, Léo"')+(p.expenses?.length?line('Quem entrar agora não divide os gastos antigos.'):''),'Salvar',d=>{
-   const a=names(p).map((_,j)=>d['m'+j].trim()),more=d.more.split(/[,;]+/).map(s=>s.trim()).filter(Boolean),all=[...a,...more]
+  form('Quem está no grupo?',names(p).map((n,j)=>field(j?'Pessoa '+(j+1):'Você','m'+j,j||p.members?n:state.name||n,'text',(j&&free(p,j)?'':'required ')+'maxlength="22"')).join('')+field('Acrescentar · opcional','more','','text','maxlength="200" placeholder="Duda, Léo"')+line((p.expenses?.length?'Quem entrar agora não divide os gastos antigos. ':'')+(p.people>1?'Para tirar alguém sem gasto, apague o nome.':'')),'Salvar',d=>{
+   const a=names(p).map((_,j)=>d['m'+j].trim()),gone=a.map((s,j)=>!s&&j>0&&free(byId(id),j)),stay=a.filter((_,j)=>!gone[j]),more=d.more.split(/[,;]+/).map(s=>s.trim()).filter(Boolean),all=[...stay,...more]
+   if(a.length!==byId(id)?.people)return warn('O grupo mudou. Abra as pessoas de novo.')
    if(all.some(s=>!s||s.length>22)||all.length>100||new Set(all.map(plain)).size!==all.length)return warn('Use nomes diferentes, de até 22 letras cada.')
    if(commit(()=>{
     const now=byId(id),n=now.people
     // Gasto antigo de "todos" passa a guardar quem eram todos naquele dia.
-    if(more.length)for(const x of now.expenses||[]){if(x.to!=null)continue;if(x.parts)x.parts=[...x.parts,...more.map(()=>0)];else if(!x.participants?.length)x.participants=Array.from({length:n},(_,i)=>i)}
+    if(more.length)for(const x of now.expenses||[]){if(x.to!=null)continue;if(x.parts){x.parts=Passeio.partsOf(x,n).concat(more.map(()=>0));if(x.weights)x.weights=Array.from({length:n},(_,i)=>x.weights[i]||0).concat(more.map(()=>0))}else if(!x.participants?.length)x.participants=Array.from({length:n},(_,i)=>i)}
+    if(gone.some(Boolean)){
+     const to=[];let k=0;gone.forEach((g,j)=>{to[j]=g?-1:k++});const keep=l=>l.filter((_,j)=>!gone[j]),map=l=>l.map(j=>to[j]).filter(j=>j>=0)
+     for(const x of now.expenses||[]){if(x.participants?.length)x.participants=map(x.participants);if(x.parts)x.parts=[...keep(x.parts.slice(0,n)),...x.parts.slice(n)];if(x.weights)x.weights=[...keep(x.weights.slice(0,n)),...x.weights.slice(n)];for(const i of x.items||[])if(i.w)i.w=map(i.w);x.from=to[x.from];if(x.to!=null)x.to=to[x.to]}
+    }
     now.members=all;now.people=all.length
    })){render(false);open(id)}
   })
@@ -71,11 +80,11 @@ const SolGrupo=(()=>{
   expense(p,x)
  })
  const find=(p,k)=>k?.[0]==='#'?p?.expenses?.[+k.slice(1)]:p?.expenses?.find(x=>x.id===k)
- on('costDrop',v=>{const [id,k]=v.split('|'),undo=checkpoint(['outings']);if(commit(()=>{const p=byId(id),x=find(p,k);p.expenses=p.expenses.filter(y=>y!==x)})){render(false);open(id);note('Excluído',undo)}})
+ on('costDrop',v=>{const [id,k]=v.split('|'),undo=checkpoint(['outings','money']);if(commit(()=>{const p=byId(id),x=find(p,k);p.expenses=p.expenses.filter(y=>y!==x);if(x?.id)state.money=state.money.filter(m=>m.split!==x.id)})){render(false);open(id);note('Excluído',undo)}})
  // O gasto inteiro em uma folha: valor, quem pagou e como divide. A soma aparece enquanto a pessoa digita.
  function expense(p,x,fresh=false){
   const n=p.people,g=names(p),editing=!!x.id||x.from!=null&&x.amount&&!fresh,parts=x.parts||null
-  let mode=x.mode||(parts?'valor':'igual'),on=new Set(x.participants?.length?x.participants:parts?parts.map((v,i)=>v?i:-1).filter(i=>i>=0):Array.from({length:n},(_,i)=>i)),weights=x.weights||g.map(()=>1),values=parts?parts.slice():g.map(()=>0)
+  let mode=x.mode||(parts?'valor':'igual'),on=new Set(x.participants?.length?x.participants:parts?parts.map((v,i)=>v?i:-1).filter(i=>i>=0):Array.from({length:n},(_,i)=>i)),weights=x.weights?g.map((_,i)=>x.weights[i]||0):g.map(()=>1),values=parts?Passeio.partsOf(x,n).slice():g.map(()=>0)
   const cur=x.cur||'BRL',show=c=>c?(c/100).toFixed(2).replace('.',','):''
   sheet(editing?'Editar gasto':fresh?'Como dividir?':'Novo gasto','<form id="solCost">'+(fresh?'':field('O que foi?','name',x.name||'','text','required maxlength="52" placeholder="Ex.: Mercado"'))+
    '<div class="sMoneyLine"><label>Valor<input name="amount" required data-brl inputmode="decimal" maxlength="14" placeholder="0,00" value="'+show(x.orig||x.amount)+'"></label><label>Moeda<select name="cur">'+CUR.map(c=>'<option '+(c===cur?'selected':'')+'>'+c+'</option>').join('')+'</select></label></div><div id="solRate" '+(cur==='BRL'?'hidden':'')+'><label>1 <span class="curName">'+esc(cur)+'</span> em reais<input name="rate" inputmode="decimal" maxlength="12" value="'+(x.rate?String(x.rate).replace('.',','):'')+'" placeholder="Ex.: 5,40"></label><p class="pFound" id="solRateSay"></p></div>'+
@@ -98,7 +107,7 @@ const SolGrupo=(()=>{
   f.elements.amount.addEventListener('input',say);f.elements.rate.addEventListener('input',say)
   f.addEventListener('change',e=>{
    if(e.target.name==='mode'){if(e.target.value==='valor'&&mode!=='valor')values=shares();mode=e.target.value;draw()}
-   if(e.target.name==='cur'){const c=e.target.value,r=$('#solRate');r.hidden=c==='BRL';r.querySelector('.curName').textContent=c;say();if(c!=='BRL')rate(c,f,say)}
+   if(e.target.name==='cur'){const c=e.target.value,r=$('#solRate');r.hidden=c==='BRL';r.querySelector('.curName').textContent=c;f.elements.rate.value='';$('#solRateSay').textContent='';say();if(c!=='BRL')rate(c,f,say)}
   })
   draw()
   f.onsubmit=e=>{
@@ -111,14 +120,18 @@ const SolGrupo=(()=>{
     let now=byId(p.id);if(!now){now={...p};(state.outings??=[]).push(now)}
     now.expenses??=[];now.members??=g
     const k=old?now.expenses.findIndex(y=>y.id===old):at
-    if(k>=0)now.expenses[k]={id:now.expenses[k].id||uid(),...data};else now.expenses.push({id:uid(),...data})
-    if(d.mine&&s[0])state.money.push({name:data.name,date:data.date,amount:-s[0],category:'Lazer'})
+    const eid=k>=0&&now.expenses[k].id||uid(),paid=state.money.find(m=>m.split===eid)
+    if(k>=0)now.expenses[k]={id:eid,...data};else now.expenses.push({id:eid,...data})
+    // A parte lançada em Finanças acompanha o gasto.
+    if(paid){if(s[0])Object.assign(paid,{name:data.name,date:data.date,amount:-s[0]});else state.money=state.money.filter(m=>m!==paid)}
+    else if(d.mine&&s[0])state.money.push({name:data.name,date:data.date,amount:-s[0],category:'Lazer',split:eid})
    }))return
    render(false);if(fresh&&Desk.index===5&&Desk.tab!==2)Desk.select(2);open(p.id);note(d.mine&&s[0]?'Gasto dividido e sua parte lançada':'Gasto dividido')
   }
  }
  async function rate(c,f,say){
   const s=$('#solRateSay');if(f.elements.rate.value)return
+  if(!['USD','EUR','GBP','MXN','JPY'].includes(c))return s.textContent='Digite a cotação que você usou no cartão ou na casa de câmbio.'
   s.textContent='Buscando a cotação…'
   try{const r=await fetch('https://api.frankfurter.dev/v1/latest?base='+c+'&symbols=BRL',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)}),j=await r.json(),v=j.rates?.BRL;if(!v)throw 0;if(!s.isConnected||f.elements.cur.value!==c||f.elements.rate.value)return;f.elements.rate.value=v.toFixed(4).replace('.',',');s.textContent='Cotação de referência de '+fmt(j.date,{day:'numeric',month:'short'})+' (Frankfurter). O cartão cobra um pouco mais.';say()}catch{if(s.isConnected)s.textContent='Não achei a cotação. Digite a que você usou.'}
  }
@@ -147,7 +160,7 @@ const SolGrupo=(()=>{
  on('solCharge',v=>{
   const [id,j]=v.split('|'),p=byId(id),m=p&&split(p).moves.find(m=>m.from===+j&&m.to===0);if(!m)return warn('Esse acerto mudou. Abra o grupo de novo.')
   const k=pixData(),code=k&&Passeio.pix({...k,cents:m.amount,text:p.name}),n=names(p)[m.from],first=n.split(' ')[0]
-  const text=(tone)=>({leve:'Oi, '+first+'! Fechei a conta de '+p.name+' e sua parte deu '+money(m.amount)+'. Quando der, me manda?',direto:first+', sua parte em '+p.name+': '+money(m.amount)+'.',humor:first+', o extrato do nosso rolê chegou: '+money(m.amount)+'. '+p.name+' agradece a preferência.'})[tone]+(code?'\n\nPix copia e cola:\n'+code:'')
+  const text=(tone)=>({leve:'Oi, '+first+'! Fechei a conta de '+p.name+' e sua parte deu '+brl(m.amount)+'. Quando der, me manda?',direto:first+', sua parte em '+p.name+': '+brl(m.amount)+'.',humor:first+', o extrato do nosso rolê chegou: '+brl(m.amount)+'. '+p.name+' agradece a preferência.'})[tone]+(code?'\n\nPix copia e cola:\n'+code:'')
   let tone='leve'
   sheet('Cobrar '+esc(first),hero(p.name,money(m.amount),n+' para você')+chips('Jeito de pedir','tone',[['leve','Leve'],['direto','Direto'],['humor','Com humor']],tone)+'<p class="sSay"></p>'+(code?'<div class="linkQr" id="pixQr" role="img" aria-label="Código Pix de '+money(m.amount)+'"></div><p class="pHint" style="text-align:center">'+Passeio.KINDS[k.kind]+' de '+esc(k.name)+'. Confira antes de mandar.</p>':'<div class="sHelp"><p>Com a sua chave, o valor já vai preenchido.</p>'+link('solPix',v,'Pôr minha chave Pix','soft')+'</div>')+
    '<a class="primary wide sLink" id="waGo" target="_blank" rel="noopener noreferrer">Mandar no WhatsApp</a>'+(code?Desk.buttons('<button type="button" class="soft" id="pixCopy">Copiar Pix</button>',link('solPix',v,'Trocar chave','soft')):'')+link('settle',id+'|'+m.from+'|0',esc(first)+' já pagou','link wide'))
@@ -158,7 +171,7 @@ const SolGrupo=(()=>{
  })
  async function qr(box,text){try{await ViviMais.script('vendor/qrcode.js',()=>typeof qrcode==='function');const q=qrcode(0,'M');q.addData(text);q.make();if(box?.isConnected)box.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{box?.remove()}}
 
- // ---------- Convites: cifrados aqui. O servidor guarda só o embaralhado, e a chave viaja depois do "#".
+ // ---------- Convites: cifrados aqui. A chave viaja depois do "#" e fica na conta de quem criou, para abrir em outro aparelho.
  const b64=a=>{let s='';for(const x of new Uint8Array(a))s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
  const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))
  const newKey=async()=>b64(await crypto.subtle.exportKey('raw',await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt'])))
@@ -188,10 +201,11 @@ const SolGrupo=(()=>{
   const b=dlg.querySelector('form .primary')||dlg.querySelector('#invGo'),label=b?.textContent,anchor=b;if(b){b.disabled=true;b.textContent='Criando…'}
   try{
    const key=await newKey(),id=await rpc('create',{p_cipher:await seal(key,data),p_days:days}),x={id,key,title:data.title,kind:data.kind,at:day(),until:shift(day(),days),...(trip?{trip}:{})}
-   if(!commit(()=>{state.invites=[x,...invites().filter(i=>i.until>=day())].slice(0,20);if(trip){const p=byId(trip);if(p)p.invite=id}})){rpc('delete',{p_id:id}).catch(()=>{});return}
+   if(!commit(()=>{state.invites=[x,...invites().filter(i=>i.until>=day())].slice(0,20);if(trip){const p=byId(trip);if(p)p.share=id}})){rpc('delete',{p_id:id}).catch(()=>{});return}
    render(false);if(anchor?.isConnected&&dlg.open)inviteSheet(x,data,[])
   }catch(e){if(b?.isConnected){b.disabled=false;b.textContent=label}fail(e)}
  }
+ const unhook=id=>{for(const p of plans())for(const k of ['invite','share'])if(p[k]===id)delete p[k]}
  const shareText=(x,d)=>(d?.kind==='roteiro'?'Nosso roteiro: '+d.title:'Bora combinar: '+x.title)+'\n'+urlOf(x)
  on('inviteOpen',async id=>{
   const x=invites().find(i=>i.id===id);if(!x)return
@@ -200,7 +214,7 @@ const SolGrupo=(()=>{
   const a=dlg.querySelector('.viviWait')
   try{
    const r=(await rpc('read',{p_id:id}))[0];if(!a.isConnected)return
-   if(!r){commit(()=>{state.invites=invites().filter(i=>i.id!==id);for(const p of plans())if(p.invite===id)delete p.invite});render(false);return sheet('Convite encerrado','<p>Esse link já venceu ou foi apagado.</p>'+link('inviteNew','','Criar outro','primary wide'))}
+   if(!r){commit(()=>{state.invites=invites().filter(i=>i.id!==id);unhook(id)});render(false);return sheet('Convite encerrado','<p>Esse link já venceu ou foi apagado.</p>'+link('inviteNew','','Criar outro','primary wide'))}
    const data=await unseal(x.key,r.cipher),l=[];for(const q of r.replies||[])try{l.push(cleanReply(await unseal(x.key,q.c),data))}catch{}
    if(a.isConnected)inviteSheet(x,data,l,r.closed)
   }catch(e){if(a.isConnected){dlg.close();fail(e)}}
@@ -209,31 +223,37 @@ const SolGrupo=(()=>{
  function cleanReply(r,data){const s=(v,n)=>String(v??'').slice(0,n);return {n:s(r?.n,24)||'Alguém',go:r?.go===0?0:1,picks:(data.options||[]).map((_,i)=>[0,1,2].includes(r?.picks?.[i])?r.picks[i]:0),bring:(Array.isArray(r?.bring)?r.bring:[]).filter(i=>Number.isInteger(i)&&data.bring?.[i]!=null),say:s(r?.say,140)}}
  const tally=(data,l)=>(data.options||[]).map((o,i)=>({o,i,yes:l.filter(r=>r.picks[i]===2).length,may:l.filter(r=>r.picks[i]===1).length})).sort((a,b)=>b.yes-a.yes||b.may-a.may||a.i-b.i)
  function inviteSheet(x,data,l,closed){
-  const t=tally(data,l),going=l.filter(r=>r.go).length,best=t[0],taken=new Set(l.flatMap(r=>r.bring)),fresh=!l.length
-  sheet(esc(data.title),'<div class="'+(fresh?'arriving':'pStack2')+'">'+hero(closed?'Votação encerrada':fresh?'Link no ar':many(l.length,'resposta','respostas'),fresh?'Agora é só mandar':data.options?.length&&best.yes?optText(best.o):many(going,'pessoa vai','pessoas vão'),fresh?'Seus amigos votam sem criar conta. Abra aqui para ver quem respondeu.':data.options?.length&&best.yes?many(best.yes,'pessoa pode','pessoas podem')+(best.may?', '+best.may+' talvez':''):'')+
+  const t=tally(data,l),made=plans().find(p=>p.invite===x.id),going=l.filter(r=>r.go).length,best=t[0],taken=new Set(l.flatMap(r=>r.bring)),fresh=!l.length
+  sheet(esc(data.title),'<div class="'+(fresh?'arriving':'pStack2')+'">'+hero(closed?'Votação encerrada':fresh?'Link no ar':many(l.length,'resposta','respostas'),fresh?'Agora é só mandar':data.options?.length&&best.yes?optText(best.o):many(going,'pessoa vai','pessoas vão'),fresh?(data.kind==='roteiro'?'Seus amigos veem os dias e confirmam se vão, sem criar conta.':'Seus amigos respondem sem criar conta.')+' Abra aqui para ver quem respondeu.':data.options?.length&&best.yes?many(best.yes,'pessoa pode','pessoas podem')+(best.may?', '+best.may+' talvez':''):'')+
    (data.options?.length&&!fresh?'<section>'+t.map(({o,yes,may},k)=>'<div class="sVote'+(k?'':' top')+'"><span>'+esc(optText(o))+'</span><i><u style="width:'+100*yes/l.length+'%"></u><u class="may" style="width:'+100*may/l.length+'%"></u></i><b>'+yes+'</b></div>').join('')+'</section>':'')+
    (l.length?'<section><h3>Quem respondeu</h3>'+l.map(r=>'<div class="sPerson"><b>'+esc(r.n)+'</b><small>'+esc([r.go?'vai':'não vai',r.bring.map(i=>data.bring[i]).join(', '),r.say].filter(Boolean).join(' · '))+'</small></div>').join('')+'</section>':'')+
    (data.bring?.length?'<section><h3>O que levar</h3><p class="pHint">'+data.bring.map((b,i)=>esc(b)+(taken.has(i)?' ✓':'')).join(' · ')+'</p></section>':'')+'</div>'+
    (closed?'':'<button type="button" class="'+(l.length&&data.kind==='voto'?'soft':'primary')+' wide" id="invSend">'+icon('send',18)+'Mandar o link</button>')+
-   (l.length&&data.kind==='voto'?'<button type="button" class="primary wide" id="invPlan">'+(data.options?.length?'Fechar nesta opção':'Criar o passeio')+'</button>':'')+'<button type="button" class="danger" id="invDrop">Apagar convite</button><p class="pFoot">Vale até '+fmt(x.until,{day:'numeric',month:'long'})+'. Quem tiver o link vê o convite e quem respondeu.</p>')
+   (made?link('tripOpen',made.id,'Abrir o passeio','primary wide'):!closed&&l.length&&data.kind==='voto'?'<button type="button" class="primary wide" id="invPlan">'+(data.options?.length?'Fechar nesta opção':'Criar o passeio')+'</button>':'')+'<button type="button" class="danger" id="invDrop">Apagar convite</button><p class="pFoot">Vale até '+fmt(x.until,{day:'numeric',month:'long'})+'. Quem tiver o link vê o convite e quem respondeu.</p>')
   if($('#invSend'))$('#invSend').onclick=()=>navigator.share?navigator.share({text:shareText(x,data)}).catch(e=>{if(e.name!=='AbortError')copy(shareText(x,data),'Link copiado')}):copy(shareText(x,data),'Link copiado')
-  $('#invDrop').onclick=()=>Gestos.ask('Apagar convite?','O link para de abrir e as respostas somem.','Apagar',async()=>{try{await rpc('delete',{p_id:x.id});commit(()=>{state.invites=invites().filter(i=>i.id!==x.id);for(const p of plans())if(p.invite===x.id)delete p.invite});render(false);note('Convite apagado')}catch(e){fail(e)}})
+  $('#invDrop').onclick=()=>Gestos.ask('Apagar convite?','O link para de abrir e as respostas somem.','Apagar',async()=>{try{await rpc('delete',{p_id:x.id});commit(()=>{state.invites=invites().filter(i=>i.id!==x.id);unhook(x.id)});render(false);note('Convite apagado')}catch(e){fail(e)}})
   if($('#invPlan'))$('#invPlan').onclick=async()=>{
-   const o=best?.o||data.when||{},date=o.d||data.when?.d||day(),people=l.filter((r,k)=>r.go&&(!data.options?.length||r.picks[best.i]>0)).map(r=>r.n),me=state.name||'Você',members=[me];for(const n of people)if(!members.some(m=>plain(m)===plain(n)))members.push(n.slice(0,22))
+   const o=best?.o||data.when||{},date=o.d||data.when?.d||day(),people=l.filter((r,k)=>r.go&&(!data.options?.length||r.picks[best.i]>0)).map(r=>r.n),me=state.name||'Você',members=[me];for(const q of people){let n=q.slice(0,22),k=2;while(members.some(m=>plain(m)===plain(n)))n=q.slice(0,19)+' '+k++;members.push(n)}
    const id=crypto.randomUUID(),undo=checkpoint(['outings','tasks','invites'])
    if(!commit(()=>{(state.outings??=[]).push({id,name:data.title.slice(0,46),date,people:members.length,limit:0,members,invite:x.id});state.tasks.push({name:(o.t||data.title).slice(0,54),date,time:o.h||data.when?.h||'',duration:120,place:data.place||'',cost:0,agent:5,trip:id,done:false})}))return
    rpc('update',{p_id:x.id,p_cipher:await seal(x.key,{...data,decided:o.d||o.t?o:null}).catch(()=>null),p_closed:true}).catch(()=>{})
-   render(false);Sol.open(id);note('Combinado! Está na agenda',undo)
+   // Desfazer aqui também reabre a votação para os amigos.
+   render(false);Sol.open(id);note('Combinado! Está na agenda',async()=>{if(undo()===false||byId(id))return;try{await rpc('update',{p_id:x.id,p_cipher:await seal(x.key,data),p_closed:false})}catch{warn('Desfiz aqui, mas a votação continua encerrada para os amigos.')}})
   }
  }
  // Roteiro por link: dias, horários e lugares. Valores, códigos de reserva e dívidas não vão.
- on('inviteTrip',id=>{
+ const LONG='Este roteiro é longo demais para um link. Divida em duas viagens.'
+ const routeData=(p,l,places=true)=>{const by={};for(const x of l)(by[x.date]??=[]).push({h:x.time||'',t:x.name,...(places&&x.place?{p:x.place}:{})});return {v:1,kind:'roteiro',title:p.name,from:state.name||'',text:'',place:'',options:[],bring:[],days:Object.keys(by).sort().map(d=>({d,l:by[d]}))}}
+ const routeCipher=async(key,p,l)=>{for(const places of [true,false]){const c=await seal(key,routeData(p,l,places));if(c.length<=23900)return c}return ''}
+ on('inviteTrip',async id=>{
   const p=byId(id);if(!p)return
-  const x=p.invite&&invites().find(i=>i.id===p.invite);if(x)return Desk.run('inviteOpen',x.id)
   if(needLogin())return
   const l=Sol.stops(p);if(!l.length)return note('Coloque pelo menos uma parada antes de mandar.')
+  const x=p.share&&invites().find(i=>i.id===p.share&&i.until>=day())
+  // O link é o mesmo, com o roteiro de agora.
+  if(x){const b=dlg.querySelector('[data-act=inviteTrip]');if(b)b.disabled=true;try{const c=await routeCipher(x.key,p,l);if(!c)return warn(LONG);await rpc('update',{p_id:x.id,p_cipher:c,p_closed:false})}catch(e){if(b?.isConnected)b.disabled=false;return fail(e)}return Desk.run('inviteOpen',x.id)}
   sheet('Mandar o roteiro',hero(p.name,many(l.length,'parada','paradas'),Sol.range(p))+'<p class="pHint">Quem abrir vê os dias, os horários e os lugares, e confirma se vai. Valores, códigos de reserva e acertos ficam só com você.</p><button type="button" class="primary wide" id="invGo">Criar link</button>')
-  $('#invGo').onclick=()=>publish({v:1,kind:'roteiro',title:p.name,from:state.name||'',text:'',place:'',options:[],bring:[],days:Object.values(Object.groupBy?Object.groupBy(l,x=>x.date):l.reduce((a,x)=>{(a[x.date]??=[]).push(x);return a},{})).map(a=>({d:a[0].date,l:a.map(x=>({h:x.time||'',t:x.name,p:x.place||''}))}))},Math.min(90,Math.max(7,Passeio.days(day(),Sol.until(p))+3)),id)
+  $('#invGo').onclick=async()=>{const now=byId(id);if(!now)return;let data=routeData(now,Sol.stops(now));if((await seal(await newKey(),data)).length>23900)data=routeData(now,Sol.stops(now),false);if((await seal(await newKey(),data)).length>23900)return warn(LONG);publish(data,Math.min(90,Math.max(7,Passeio.days(day(),Sol.until(now))+3)),id)}
  })
  const invitePanel=()=>{const l=invites().filter(x=>x.until>=day());return l.length?panel('Convites no ar',l.slice(0,5).map(x=>row('inviteOpen',x.id,x.title,'Ver respostas · até '+short(x.until))).join('')):''}
 
@@ -244,7 +264,7 @@ const SolGrupo=(()=>{
   form('Amigo secreto',field('Nome do grupo','name','','text','required maxlength="40" placeholder="Ex.: Família, trabalho"')+'<label>Quem participa? Um nome por linha<textarea name="list" rows="5" required maxlength="1500" placeholder="'+esc(state.name||'Você')+'&#10;Ana&#10;Bia&#10;Caio"></textarea></label><div class="two">'+field('Dia da troca','date','','date','min="'+day()+'"')+field('Valor sugerido, em reais','v','','text','data-brl inputmode="decimal" maxlength="10"')+'</div><label>Quem não pode tirar quem? · opcional<textarea name="no" rows="2" maxlength="400" placeholder="Ana e Caio"></textarea></label>'+line('Um par por linha, como casais. Vale para os dois lados.'),'Sortear',d=>{
    const l=d.list.split('\n').map(s=>s.trim().slice(0,30)).filter(Boolean);if(l.length<3)return warn('São pelo menos 3 pessoas.')
    if(l.length>60||new Set(l.map(plain)).size!==l.length)return warn('Use nomes diferentes, até 60 pessoas.')
-   const no=[];for(const s of d.no.split('\n').filter(x=>x.trim())){const ps=s.split(/\s+e\s+|\s*[,x+]\s*/i).map(x=>l.findIndex(n=>plain(n)===plain(x)));if(ps.length!==2||ps.includes(-1))return warn('Não reconheci “'+s.trim()+'”. Use os nomes da lista, como Ana e Caio.');no.push(ps)}
+   const no=[];for(const s of d.no.split('\n').filter(x=>x.trim())){const ps=s.trim().split(/\s+(?:e|x)\s+|\s*[,+]\s*/i).map(x=>l.findIndex(n=>plain(n)===plain(x)));if(ps.length!==2||ps.includes(-1))return warn('Não reconheci “'+s.trim()+'”. Use os nomes da lista, como Ana e Caio.');no.push(ps)}
    const to=Passeio.draw(l,no);if(!to)return warn('Com essas restrições não dá para sortear. Tire um dos pares.')
    const base={g:d.name.trim(),d:d.date||'',v:amountOf(d.v)||0}
    if(commit(()=>{state.secret={...base,at:day(),people:l.map((n,i)=>({n,k:b64(new TextEncoder().encode(JSON.stringify({...base,me:n,to:l[to[i]]})))}))}}))secretSheet()

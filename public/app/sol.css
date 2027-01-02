@@ -1,10 +1,11 @@
 /* Lazer · Sol. As peças vêm de pipa.css; aqui ficam a cor da Sol e o que só existe no lazer. Medidas e curvas em MOVIMENTO.md */
-.workspace[data-id="5"],#inside.solSheet{--pFace:#ffa916;--pTone:#875100;--pTint:#fff0cb;--pWash:#fff8e6;--pText:#7a4a00;--pBtn:#875100;--pOn:#fff;--pDeep:#875100;--pCard:#fff0cb}
+.workspace[data-id="5"],#inside.solSheet{--pFace:#ffa916;--pTone:#875100;--pTint:#fff0cb;--pWash:#fff8e6;--pText:#7a4a00;--pBtn:#875100;--pOn:#fff;--pDeep:#875100;--pBand:#875100;--pCalLine:#00000012;--pCard:#fff0cb}
 .dark .workspace[data-id="5"],.dark #inside.solSheet{--pIcon:#ffc35c;--pTint:color-mix(in srgb,#ffa916 20%,var(--surface));--pWash:color-mix(in srgb,#ffa916 9%,var(--surface));--pText:#ffdf9d;--pBtn:#ffe6ad;--pOn:#19191e;--pTone:#ffdf9d}
 .workspace[data-id="5"] .subnav button{flex:0 0 77px;min-width:0}
 #inside.solSheet [hidden],.workspace[data-id="5"] [hidden]{display:none!important}
 .solSheet .link,.workspace[data-id="5"] .link{min-width:44px;min-height:44px}
 #inside.solSheet :is(h2,h3,p,li,b){overflow-wrap:anywhere}
+.solSheet .pFoot a{color:inherit}
 .solSheet .sLink{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:50px;border-radius:30px;font-weight:600;margin-top:10px}
 .solSheet a.soft,.solSheet a.link{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none}
 .solSheet .mapLink{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0 0 12px;padding:0 16px;border-radius:24px;background:var(--pWash);color:var(--pText);font-weight:580;text-decoration:none}
@@ -93,7 +94,7 @@ label.sOff{opacity:.38;pointer-events:none}
 .solSheet .pPick{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 14px}.solSheet .pPick .chip{min-height:44px;padding:0 15px;border-radius:24px;background:var(--pWash);color:var(--pText);font-weight:560}.solSheet .pPick [aria-pressed=true]{background:var(--pBtn);color:var(--pOn)}
 
 /* Conta por item */
-.sWho{position:sticky;top:58px;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -20px 10px;padding:8px 16px;background:var(--surface);overscroll-behavior-x:contain}
+.sWho{position:sticky;top:0;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -20px 10px;padding:8px 16px;background:var(--surface);overscroll-behavior-x:contain}
 .sWho::-webkit-scrollbar{display:none}.sWho button{flex:none;display:grid;justify-items:center;gap:2px;width:84px;padding:8px 4px;border-radius:20px;transition:background-color .2s}.sWho i,.sWhoOf i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--pTint);color:var(--pText);font-style:normal;font-weight:680;font-size:18px}.sWho b{font-size:14.5px;max-width:78px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sWho small{font-size:13.5px;color:var(--sub);font-variant-numeric:tabular-nums}.sWho [aria-pressed=true]{background:var(--pTint)}.sWho [aria-pressed=true] i{background:var(--pBtn);color:var(--pOn)}
 .sItem{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-radius:18px;margin-bottom:6px;background:var(--pWash);border:2px solid transparent;transition:border-color .18s,background-color .18s}.sItem.mine{border-color:var(--pFace);background:var(--pTint)}
 .sTake{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;text-align:left;min-height:56px;padding:9px 4px 9px 14px}.sTake b{font-weight:580;overflow-wrap:anywhere}.sTake>small{grid-row:2;font-size:13.5px;color:var(--sub)}.sTake>small:empty{display:none}.sWhoOf{display:flex;grid-row:1/3;grid-column:2}.sWhoOf i{width:26px;height:26px;font-size:13px;margin-left:-6px;background:var(--pBtn);color:var(--pOn);box-shadow:0 0 0 2px var(--pTint)}.sWhoOf em{font-style:normal;font-size:13.5px;color:var(--sub)}
@@ -134,6 +135,8 @@ label.sOff{opacity:.38;pointer-events:none}
 .sDeckUp{position:relative;height:300px;margin:12px 10px 6px}.sDeckUp>*{position:absolute;inset:0;border-radius:28px}.sDeckUp>i{background:var(--pTint);rotate:-4deg}.sDeckUp>i+i{rotate:3deg;background:color-mix(in srgb,var(--pFace) 46%,var(--pTint))}.sDeckUp article{display:grid;place-content:center;justify-items:center;gap:18px;padding:26px;text-align:center;background:var(--pFace);color:#2b1a00}
 #inside .sDeckUp p{margin:0;font-size:clamp(23px,6.8vw,29px);line-height:1.16;letter-spacing:-.05em;font-weight:660;color:inherit;overflow-wrap:anywhere;text-wrap:balance}.sDeckUp strong{font-size:20px}.sDeckUp .soft{min-height:46px;background:#ffffff80;color:#2b1a00}#inside .sCount2{text-align:center;font-size:14.5px;color:var(--sub);margin:12px 0;font-variant-numeric:tabular-nums}
 
-@media(max-width:350px){.sPills{margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}.sWho{margin-inline:-16px;padding-inline:12px}.sSky span{display:none}.sWall{grid-template-columns:minmax(0,1fr)}.sSeg button{font-size:14px}.sSeg small{display:none}.sRate button{width:44px}.sMoneyLine{grid-template-columns:minmax(0,1fr) 92px}.sBook{grid-template-columns:minmax(0,1fr)}.sCode{justify-self:start;max-width:none}.sGo>.soft{padding-inline:18px!important}}
+#inside .sTicket{background:var(--pTint)}
+#inside .pEmpty{display:grid;justify-items:center;text-align:center;gap:8px;padding:12px 8px 4px}#inside .pEmpty h2{margin:12px 0 0;font-size:25px;letter-spacing:-.05em}
+@media(max-width:350px){.sBreakRow:has(.soft){display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px 13px}.sBreakRow .soft{grid-column:2;justify-self:start}.sPills{margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}.sWho{margin-inline:-16px;padding-inline:12px}.sSky span{display:none}.sWall{grid-template-columns:minmax(0,1fr)}.sSeg button{font-size:14px}.sSeg small{display:none}.sRate button{width:44px}.sMoneyLine{grid-template-columns:minmax(0,1fr) 92px}.sBook{grid-template-columns:minmax(0,1fr)}.sCode{justify-self:start;max-width:none}.sGo>.soft{padding-inline:18px!important}}
 @media(prefers-reduced-motion:reduce){.sHunt i,.sHeart.justKept .ic{animation:none}.sVote u{transition:none}}
 .quiet .sHunt i,.quiet .sHeart.justKept .ic{animation:none}
