@@ -12,7 +12,7 @@ As sete áreas têm 31 abas. Na tela inicial, abra **Meu resumo → Balanço da 
 | Vivi | Treinos · `/app/#saude/4` | Defina uma meta em minutos, planeje três caminhadas e marque uma sessão como feita. |
 | Nico | Cartões · `/app/#financas/4` | Cadastre um apelido fictício, fechamento e vencimento. Divida uma compra entre faturas. |
 | Lume | Projetos · `/app/#produtividade/3` | Crie um projeto, adicione etapas e acompanhe o tempo que falta. |
-| Pipa | Simulado · `/app/#estudos/4` | Teste três perguntas de literatura ou use cartões da sua matéria. |
+| Pipa | Praticar · `/app/#estudos/4` | Responda as três questões de exemplo ou monte um simulado. |
 | Sol | Acertos · `/app/#lazer/3` | Informe quem pagou o almoço e registre um acerto parcial entre amigos. |
 | Zuri | Caixa · `/app/#negocios/3` | Confirme o recebimento de uma venda ganha e lance uma saída da empresa. |
 
@@ -66,11 +66,15 @@ Comparei as páginas dos produtos, suas descrições na App Store brasileira e c
 
 ### Pipa · Estudos
 
-1. Abra **Biblioteca → Meus arquivos** e guarde um PDF, TXT, MD, DOCX, PPTX, JPG ou PNG de até 12 MB. A busca usa nome e, quando possível, texto das primeiras 100 páginas de um PDF digital ou 400 mil caracteres, o que vier primeiro. TXT e MD têm o mesmo limite de caracteres. Não há OCR. Selecione um trecho e toque em criar cartão para usar a seleção como resposta. Confira a transcrição.
-2. Em **Pesquisar**, informe um tema. A consulta explícita envia o tema ao Crossref. O app mostra metadados, DOI e links. Confira autoria, data, metodologia e eventuais correções no texto original. Guardar a fonte não baixa o artigo nem garante acesso ao texto completo. Alternativas externas são Google Acadêmico e SciELO.
-3. Em **Cartões**, tente responder antes de revelar a resposta. Um erro retorna amanhã, difícil recua um nível e acerto avança. Escala própria de 1, 3, 7, 14, 30 e 60 dias.
-4. Em **Provas**, a data gera uma prévia de revisões a 7, 3 e 1 dia da prova, omitindo datas passadas. Reserve tempo com Lume.
-5. Em **Simulado**, use cartões com perguntas e respostas distintas. Escolha a matéria e até 30 questões. A Pipa sorteia alternativas dos cartões disponíveis e calcula a nota. A correção compara a alternativa com a resposta do cartão. Não há verificação semântica. Opcionalmente, a próxima revisão dos erros é antecipada para amanhã se estiver marcada para depois. Encerrar antes do fim não registra a nota. As três questões de demonstração não alteram o histórico.
+Regras, dados e decisões em [ESTUDOS.md](ESTUDOS.md).
+
+1. **Hoje** mostra uma coisa só para fazer, com o motivo. Troque entre 10, 25 e 50 minutos e veja a sugestão mudar.
+2. **Materiais**: crie cartões e questões de foto, PDF, texto ou tema. Nada entra sem você escolher. Em Perguntar ao material, a resposta usa só o arquivo e mostra a página.
+3. **Cartões**: toque para virar e diga como foi. Errado volta na mesma sessão. Desfazer volta um cartão. Dá para trazer do Anki ou do Quizlet e levar tudo em arquivo.
+4. **Provas**: diga o dia e o que cai. Atrase dois dias e use Refazer o plano.
+5. **Praticar**: simulado novo, com seus cartões ou com as questões guardadas. Feche no meio e continue depois. Redação dá estimativa por competência.
+6. **Matérias**: notas com peso, faltas e horários. **Evolução**: tempo, memória, acertos e caderno de erros.
+7. Na conversa, diga “estudei 40 min de história” ou “tenho prova de química dia 20”.
 
 Arquivos e índices ficam no IndexedDB, separados por perfil neste navegador. Limpar os dados do site, remover o PWA ou perder o aparelho pode apagar os materiais. Não use a biblioteca como única cópia. Cartões, texto selecionado salvo em cartão e fontes guardadas seguem o perfil. Ao usar uma conta são enviados ao servidor de testes.
 

@@ -1,5 +1,5 @@
 // Contas da área Estudos, sem tela: memória dos cartões, plano até a prova, média e faltas, busca no material e importação.
-// A memória usa o FSRS-6, o mesmo método do Anki. Fórmulas e pesos adaptados de ts-fsrs (licença MIT, Copyright (c) 2025 Open Spaced Repetition).
+// A memória usa o FSRS-6, o mesmo método do Anki. Fórmulas e pesos adaptados de ts-fsrs (licença MIT em vendor/ts-fsrs-LICENSE.txt, Copyright (c) 2026 Open Spaced Repetition).
 const Estudo=(()=>{
  const W=[.212,1.2931,2.3065,8.2956,6.4133,.8334,3.0194,.001,1.8722,.1666,.796,1.4835,.0614,.2629,1.6483,.6014,1.8729,.5425,.0912,.0658,.1542]
  const DECAY=-W[20],FACTOR=Math.pow(.9,1/DECAY)-1,KEEP=.9

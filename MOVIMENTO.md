@@ -54,6 +54,8 @@ Reduzido (`.quiet` ou sistema): tudo troca na hora, salvo nota.
 
 Saúde, parte 2: o ponto da injeção cresce com o selo (470) e o texto sobe 5 px; a contração em curso respira em 3200; o anel de descanso fica sempre montado, para marcar a série não empurrar os botões.
 
+Estudos (`pipa.css`): o cartão da revisão vira em 460 (.3,.7,.2,1), com as notas surgindo em 220 no espaço já reservado; o próximo entra de 22 px em 300. Resposta do simulado: só as duas alternativas mudam de cor, com selo de 470 na certa. Passo da dúvida sobe 9 px. Barras crescem da base em 500, 34 entre elas. Na espera, as linhas da folha piscam em sequência (1900) e o rosto espia na borda.
+
 No site: personagens sobem em 800, 64 entre eles; mensagens 440, +280 cada.
 
 ## 3. Reusar
