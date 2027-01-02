@@ -7,7 +7,7 @@ const CareAI=(()=>{
  const num=s=>+String(s).replace(',','.')
  const hhmm=s=>{const m=String(s||'').match(/^(\d{1,2})(?:h|:)?(\d{2})?/);return m&&+m[1]<24&&+(m[2]||0)<60?pad(m[1])+':'+(m[2]||'00'):''}
  const when=x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')?x.date:x.yesterday?shift(day(),-1):day()
- const label=d=>d===day()?'':d===shift(day(),-1)?' · ontem':' · '+fmt(d,{day:'numeric',month:'short'})
+ const label=d=>d===day()?'':d===shift(day(),-1)?' · ontem':' · '+fmt(d,{day:'numeric',month:'short',...(d.slice(0,4)===day().slice(0,4)?{}:{year:'numeric'})})
  const MEASURE={peso:'weight',pressao:'pressure',glicose:'glucose',temperatura:'temp',batimentos:'pulse'}
  const findMed=name=>{
   const p=Desk.plain(name||''),list=Care.meds().filter(m=>!m.paused)
@@ -34,16 +34,32 @@ const CareAI=(()=>{
  }
  const kc=n=>n&&Food.numbers()?' · cerca de '+localNum(Math.round(n))+' kcal':''
 
+ const grams=x=>{const a=Food.numbers()?Food.MACROS.filter(([k])=>x[k]>0).map(([k,n])=>n.toLowerCase()+' '+Math.round(x[k])+' g'):[];return a.length?', '+a.join(', '):''}
+ // Tratamento com prazo termina sozinho. “De 8 em 8 horas” vira horários a partir da primeira dose.
+ const lasts=x=>x.days>=1&&x.days<=365?Math.round(x.days):0
+ const gap=x=>[4,6,8,12,24].includes(+x.every)?+x.every:0
+ const skips=x=>x.everyDays>1&&x.everyDays<=90?Math.round(x.everyDays):0
+ // Frequência que o cartão não sabe guardar com segurança vai para o formulário, nunca vira “todo dia”.
+ const unsure=x=>!skips(x)&&/seman|quinzen|\bmes(es)?\b|mensal|dia sim|dias? alternad|\b(?:36|48|72) ?h|a cada \d+ dias/.test(Desk.plain([x.dose,x.how].join(' ')))
+ const onDemand=x=>!gap(x)&&/\bse\b|quando|dor|febre|necess|crise|sos\b/.test(Desk.plain(x.how||''))
+ const courseEnd=(x,start,wrap)=>lasts(x)?shift(start,lasts(x)-1+(wrap?1:0)):''
+ function newMed(x){
+  const list=times(x),first=gap(x)&&hhmm(x.first)||'',start=first&&first<=Care.clock()?shift(day(),1):day(),wrap=!!first&&list.some(t=>t<first)
+  return {id:Care.uid(),name:x.name,dose:x.dose||'',times:list,start,...(first?{first}:{}),...(x.how?{how:x.how}:{}),...(skips(x)?{every:skips(x)}:{}),...(lasts(x)?{end:courseEnd(x,start,wrap),...(wrap?{wrap}:{})}:{}),...(x.value>0?{stock:x.value}:{})}
+ }
+ const spread=(first,every)=>Array.from({length:24/every},(_,i)=>{const t=(Care.minutes(first)+i*every*60)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}).sort()
+
  // Cada tipo sabe se descrever e se aplicar. Sem descrição válida, o cartão não aparece.
  const ACTIONS={
-  refeicao:{say:x=>x.text&&Food.TYPES[x.meal??Food.guess()]+' · '+x.text+kc(x.kcal)+label(when(x)),do:x=>Food.add(when(x),{type:x.meal??Food.guess(),text:x.text,kcal:x.kcal,place:x.place,time:hhmm(x.time)||undefined}),
-   edit:x=>{Care.mealDraft={type:x.meal,text:x.text,kcal:x.kcal};Desk.run('meal','')}},
+  refeicao:{say:x=>x.text&&Food.TYPES[x.meal??Food.guess()]+' · '+x.text+kc(x.kcal)+grams(x)+label(when(x)),do:x=>Food.add(when(x),{type:x.meal??Food.guess(),text:x.text,kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,place:x.place,time:hhmm(x.time)||undefined}),
+   edit:x=>{Care.mealDraft={type:x.meal,text:x.text,kcal:x.kcal,protein:x.protein,carbs:x.carbs,fat:x.fat,date:when(x),expanded:!!x.kcal};Desk.run('meal','')}},
   cardapio:{say:x=>x.items?.length&&'Cardápio de hoje\n'+x.items.map(i=>Food.TYPES[i.meal]+': '+i.text+kc(i.kcal)).join('\n'),do:x=>{state.menu={date:day(),items:x.items.map(i=>({type:i.meal,text:i.text,...(i.kcal?{kcal:Math.round(i.kcal)}:{})}))}},ok:'Usar este',open:['foodSheet',0]},
   humor:{say:x=>x.value>=1&&x.value<=5&&'Humor · '+Care.moods[Math.round(x.value)-1]+(x.text?' · '+x.text:'')+label(when(x)),do:x=>{const e=Care.write(when(x));e.mood=Math.round(x.value)-1;if(x.text)e.note=[e.note,x.text].filter(Boolean).join('\n')}},
   sintoma:{say:x=>x.text&&'Sintoma · '+x.text+' · '+['leve','média','forte'][level(x)]+label(when(x)),do:x=>{(Care.write(when(x)).symptoms??=[]).push({name:x.text,level:level(x),time:hhmm(x.time)||Care.clock()})}},
   anotacao:{say:x=>x.text&&'Anotação · '+x.text,do:x=>{const e=Care.write(when(x));e.note=[e.note,x.text].filter(Boolean).join('\n')}},
-  remedio_novo:{say:x=>x.name&&'Remédio · '+[x.name,x.dose,times(x).join(', ')||'quando precisar'].filter(Boolean).join(' · ')+(x.value?' · tenho '+x.value:'')+allergy(x.name),
-   do:x=>{(state.meds??=[]).push({id:Care.uid(),name:x.name,dose:x.dose||'',times:times(x),start:day(),...(x.value>0?{stock:x.value}:{})})},open:['section',1]},
+  remedio_novo:{say:x=>x.name&&'Remédio · '+[x.name,x.dose,times(x).join(', ')||(gap(x)?'a cada '+gap(x)+' h':'quando precisar'),skips(x)?'a cada '+skips(x)+' dias':'',x.how].filter(Boolean).join(' · ')+(lasts(x)?', por '+lasts(x)+(lasts(x)===1?' dia':' dias'):'')+(x.value?' · tenho '+x.value:'')+allergy(x.name),
+   do:x=>{(state.meds??=[]).push(newMed(x))},edit:x=>{const {id,...draft}=newMed(x);Care.medDraft=draft;Desk.run('med','')},
+   stop:x=>gap(x)&&!times(x).length?'Diga a hora da próxima dose antes de confirmar.':unsure(x)?'Esse remédio não é de todo dia. Toque em Editar e confira os dias com a receita.':findMed(x.name)&&!x.again?(x.again=true,'Você já tem '+x.name+' na lista. Toque de novo só se for outro remédio.'):'',open:['section',1]},
   reviewDose:{say:()=> 'Confira o remédio e o horário antes de registrar. Nenhuma dose foi marcada.',ok:'Conferir doses',go:x=>['reviewDose',x.date]},
   remedio_tomado:{say:x=>{
    const dose=lockDose(x)
@@ -89,10 +105,12 @@ const CareAI=(()=>{
 
  // ---- Perguntas que mudam o registro: uma por vez, com resposta de um toque, e sempre dá para pular.
  // A IA manda as dela (tamanho e acompanhamentos da comida). As de horário, local e intensidade saem daqui.
+ const nextHours=()=>{const h=+Care.clock().slice(0,2),later=[1,2].map(n=>h+n).filter(n=>n<24).map(n=>pad(n)+':00');return [...new Set([...later,'08:00'])].map(t=>t<=Care.clock()?t+' de amanhã':t)}
  const ASK={
   consulta:x=>!hhmm(x.time)&&{key:'time',text:'Que horas é?',free:'time',options:[]}||
    !x.place&&{key:'place',text:'Onde vai ser?',free:'place',options:[...new Set(state.tasks.filter(t=>t.visit&&t.place).map(t=>t.place).reverse())].slice(0,2).map(p=>({text:p}))},
-  remedio_novo:x=>!times(x).length&&{key:'times',text:'Que horas você toma?',free:'times',options:[['De manhã, 8h',['08:00']],['À noite, 20h',['20:00']],['8h e 20h',['08:00','20:00']],['Só quando precisar',[]]].map(([text,times])=>({text,times}))}||
+  remedio_novo:x=>!times(x).length&&gap(x)&&{key:'first',text:'É a cada '+gap(x)+' h. Que horas é a próxima dose?',free:'first',options:nextHours().map(text=>({text}))}||
+   !times(x).length&&!onDemand(x)&&!unsure(x)&&{key:'times',text:'Que horas você toma?',free:'times',options:[['De manhã, 8h',['08:00']],['À noite, 20h',['20:00']],['8h e 20h',['08:00','20:00']],['Só quando precisar',[]]].map(([text,times])=>({text,times}))}||
    !x.dose&&{key:'dose',text:'Quanto você toma por vez?',free:'dose',options:['1 comprimido','2 comprimidos','10 gotas'].map(text=>({text}))},
   comeu:x=>{const p=Desk.plain(x.place),usual=Object.keys(state.diary||{}).sort().slice(-60).flatMap(d=>Food.meals(d)).filter(m=>m.place&&Desk.plain(m.place)===p&&m.text).at(-1)
    return {key:'ate',text:usual?'Foi o de sempre?':'O que teve?',free:'meal',options:usual?[{text:usual.text,kcal:usual.kcal}]:[]}},
@@ -118,6 +136,7 @@ const CareAI=(()=>{
   x.asked=[...(x.asked||[]),q.key]
   if(!o){if(q.key==='ate')x.gone=true;return}
   if(q.key==='time')x.time=hhmm(o.text)
+  else if(q.key==='first'){const t=hhmm(o.text);if(t){x.first=t;x.times=spread(t,gap(x))}}
   else if(q.key==='place')x.place=o.text.slice(0,80)
   else if(q.key==='times')x.times=o.times
   else if(q.key==='dose')x.dose=o.text.slice(0,60)
@@ -140,7 +159,7 @@ const CareAI=(()=>{
   else if(match.length===1)answer(m.cact,q,match[0])
   else{
    const h=clocks(t).map(x=>/noite|tarde/.test(t)&&+x.slice(0,2)<12?pad(+x.slice(0,2)+12)+x.slice(2):x)
-   if(q.free==='time'&&h.length&&words<=4)answer(m.cact,q,{text:h[0]})
+   if((q.free==='time'||q.free==='first')&&h.length&&words<=4)answer(m.cact,q,{text:h[0]})
    else if(q.free==='times'&&h.length&&words<=6)answer(m.cact,q,{times:h})
    else if((q.free==='place'||q.free==='dose')&&words<=6&&!/,/.test(text))answer(m.cact,q,{text})
    else if(user)return 'ai'
@@ -207,7 +226,7 @@ const CareAI=(()=>{
 
  // ---- Autorização: saúde só vai para a IA depois de um sim, dado uma vez e que pode ser desligado.
  const topic=/(?:^|[^a-zà-ú])(?:(?:comi|comer|comendo|dor|dores|peso|pesei|triste|febre|vacina)(?![a-zà-ú])|almoc[eo]|almoç|jantei|jantar|lanchei|calori|dieta|card[aá]pio|emagre|engord|rem[eé]dio|press[aã]o alta|minha press|glicose|diabet|sintoma|menstru|gr[aá]vid|consulta m|m[eé]dico|ansios|ansiedade)/i
- const consentText='Para responder sobre saúde, sua mensagem e seus registros de saúde de hoje vão para a IA do Google (Gemini). No plano atual, o Google pode usar esse conteúdo para melhorar os produtos dele. Você pode desligar em Memória da equipe.'
+ const consentText='Para responder sobre saúde, sua mensagem, as fotos que você enviar e seus registros de saúde dos últimos 30 dias vão para a IA do Google (Gemini). No plano atual, o Google pode usar esse conteúdo para melhorar os produtos dele, inclusive com revisão por pessoas. Você pode desligar em Memória da equipe.'
  function gate(text,log){
   if(state.memory?.healthChat||talk!==0&&!topic.test(text))return true
   log.push({agent:-1,text,ts:Date.now(),private:true},{agent:0,local:true,private:true,consent:text,text:consentText,ts:Date.now()+1})
@@ -217,7 +236,9 @@ const CareAI=(()=>{
   modal('Usar a IA com saúde?','<p>'+consentText+'</p>'+btn('careConsent',1,'Permitir','primary wide')+btn('close',0,'Agora não','link wide'))
   Desk.on('careConsent',()=>{allow();save();dlg.close();setTimeout(then,60)})
  }
- function allow(){(state.memory??={notes:[],share:false}).healthChat=day()}
+ function allow(){const m=state.memory??={notes:[],share:false};m.healthChat=day();m.healthScope=2}
+ // Quem permitiu antes das fotos e do histórico só envia o dia de hoje até permitir de novo.
+ const wide=()=>!!state.memory?.healthChat&&state.memory.healthScope>=2
  // Só o necessário para a Vivi ajudar bem, e só com a autorização acima.
  function context(agent){
   if(!state.memory?.healthChat||![0,6].includes(agent))return []
@@ -230,10 +251,24 @@ const CareAI=(()=>{
   if(h.card?.conditions)out.push('Condições: '+h.card.conditions)
   if(h.weight&&!f.care&&!f.hide)out.push('Peso: '+h.weight+' kg'+(h.weightGoal?', quer chegar a '+h.weightGoal+' kg':''))
   const meds=Care.meds().filter(m=>!m.paused)
-  if(meds.length)out.push('Remédios: '+meds.map(m=>m.name+(m.times?.length?' '+m.times.join('/'):'')).join('; '))
+  if(meds.length)out.push('Remédios: '+meds.map(m=>m.name+' '+Care.often(m)).join('; '))
   const left=Care.dosesOn(d).filter(x=>!x.status);if(left.length)out.push('Doses de hoje sem marcar: '+left.map(x=>x.m.name+' '+x.time).join(', '))
   const p=Care.measures('pressure').at(-1);if(p)out.push('Última pressão: '+p.v+' por '+p.v2+' em '+p.date)
-  return out.map(s=>s.slice(0,200)).slice(0,9)
+  if(wide())out.push(...month())
+  return out.map(s=>s.slice(0,200)).slice(0,15)
+ }
+
+ // Um mês em poucas linhas, para responder “por que ando cansado?” com números de verdade.
+ function month(){
+  const days=Array.from({length:30},(_,i)=>shift(day(),-i)),vals=f=>days.map(f).filter(n=>n!=null),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,out=[]
+  const sleep=vals(d=>Care.entry(d)?.sleep),mood=vals(d=>Care.entry(d)?.mood),move=vals(Care.movement),water=vals(d=>Care.entry(d)?.water)
+  if(sleep.length)out.push('Últimos 30 dias · sono: média de '+Tracker.dur(avg(sleep))+' em '+sleep.length+' noites, '+sleep.filter(n=>n<7).length+' com menos de 7 h')
+  if(mood.length)out.push('Últimos 30 dias · humor: média '+localNum(+(avg(mood)+1).toFixed(1))+' de 5 em '+mood.length+' dias')
+  if(move.length||water.length)out.push('Últimos 30 dias · '+[move.length?'movimento: '+move.reduce((a,b)=>a+b,0)+' min em '+move.filter(n=>n>0).length+' dias':'',water.length?'água: média de '+Setup.liters(avg(water))+' em '+water.length+' dias':''].filter(Boolean).join('; '))
+  const s=Care.symptoms(30);if(s.length)out.push('Últimos 30 dias · sintomas: '+s.slice(0,5).map(x=>x.name+' '+x.n+(x.n===1?' dia':' dias')).join(', '))
+  const a=Care.adherence(days);if(a.due)out.push('Últimos 30 dias · doses marcadas: '+a.taken+' de '+a.due)
+  const found=Care.discoveries().list[0];if(found)out.push('Padrão que o app calculou em até 120 dias: '+found.text)
+  return out
  }
 
  // ---- Passagem de bastão: quem cuida do próximo passo entra na conversa, só quando há algo a fazer.
@@ -285,6 +320,7 @@ const CareAI=(()=>{
  // ---- Cartões na conversa
  function apply(m){
   const a=ACTIONS[m.cact.type];if(!describe(m.cact))return warn(m.cact.type==='remedio_tomado'?'A dose mudou ou já foi marcada. Confira em Remédios.':'Confira o pedido e tente de novo.')
+  const stop=a.stop?.(m.cact);if(stop)return warn(stop)
   const before=snap();a.do(m.cact);undos.set(m,{before,after:snap()})
   m.done=m.cact;delete m.cact;m.text='Salvo · '+m.text.replace(/ · hoje$/,'')
  }
@@ -325,6 +361,6 @@ const CareAI=(()=>{
    save();render(false);messages()
   })
  }
- return {read,typed,question,cardLines,openCards,replaced,invite,bubbles,handoff,gate,askConsent,context,mount,describe,ACTIONS}
+ return {read,typed,question,cardLines,openCards,replaced,invite,bubbles,handoff,gate,askConsent,wide,context,mount,describe,ACTIONS}
 })()
 CareAI.mount()

@@ -6,6 +6,10 @@ const Food=(()=>{
  const meals=d=>state.diary?.[d]?.meals||[]
  const numbers=()=>!settings().hide&&!settings().care&&!(settings().age&&settings().age<18)
  const kcal=d=>{const a=meals(d).filter(m=>m.kcal>0);return a.length?a.reduce((n,m)=>n+Number(m.kcal),0):null}
+ // Proteína, carboidrato e gordura, só das refeições que têm o número.
+ const MACROS=[['protein','Proteína'],['carbs','Carboidrato'],['fat','Gordura']]
+ const macros=d=>{const a=meals(d).filter(m=>MACROS.some(([k])=>m[k]>0));return a.length?MACROS.map(([k,name])=>({name,g:a.reduce((n,m)=>n+(+m[k]||0),0)})):null}
+ const macroText=d=>{const m=macros(d);return m?m.map(x=>x.name+' '+localNum(x.g)+' g').join(', ')+(meals(d).some(x=>!MACROS.some(([k])=>x[k]>0))?' (só das refeições com esse dado)':''):''}
  const guess=(t=Care.clock())=>t<'10:30'?0:t<'15:00'?1:t<'18:30'?2:3
  // Faixas de triagem para adultos de 20 a 59 anos. Classificar antes de arredondar.
  function bmi(f=settings(),kg=Care.health().weight){
@@ -40,9 +44,9 @@ const Food=(()=>{
  }
  // Peso menor que o saudável para a altura não vira meta.
  const lowest=height=>Math.ceil(18.5*(height/100)**2)
- function add(d,m){(Care.write(d).meals??=[]).push({type:m.type??guess(),text:m.text||'',time:m.time||Care.clock(),...(m.kcal>0?{kcal:Math.round(m.kcal)}:{}),...(m.feel!=null?{feel:m.feel}:{}),...(m.place?{place:m.place}:{})})}
+ function add(d,m){(Care.write(d).meals??=[]).push({type:m.type??guess(),text:m.text||'',time:m.time||Care.clock(),...(m.kcal>0?{kcal:Math.round(m.kcal)}:{}),...Object.fromEntries(MACROS.filter(([k])=>m[k]>0).map(([k])=>[k,Math.round(m[k])])),...(m.feel!=null?{feel:m.feel}:{}),...(m.place?{place:m.place}:{})})}
  const fromName=s=>{const p=Desk.plain(s||'');return /cafe|manha|desjejum/.test(p)?0:/almoco/.test(p)?1:/jantar|janta|ceia/.test(p)?3:/lanche/.test(p)?2:guess()}
- return {bmi,reading,TYPES,settings,meals,numbers,kcal,guess,target,lowest,add,fromName}
+ return {bmi,reading,MACROS,macros,macroText,TYPES,settings,meals,numbers,kcal,guess,target,lowest,add,fromName}
 })()
 
 ;(()=>{
@@ -51,10 +55,10 @@ const Food=(()=>{
  on('foodSheet',()=>{
   const list=F.meals(day()),sum=F.kcal(day()),goal=F.target(),menu=state.menu?.date===day()?state.menu.items:[]
   const top=F.numbers()&&sum?'<b>'+localNum(sum)+' kcal</b><span>'+(goal?'Sua referência é de cerca de '+localNum(goal):'Valor aproximado de hoje')+'</span>':'<b>'+(list.length?list.length+(list.length===1?' refeição hoje':' refeições hoje'):'O que você comeu hoje?')+'</b><span>'+(list.length?'Toque em uma para corrigir':'Conte para a Vivi ou registre aqui')+'</span>'
-  modal('Alimentação','<div class="careBig">'+top+'</div>'+(F.numbers()&&sum&&goal?Desk.meter(sum*100/goal):'')+
+  modal('Alimentação','<div class="careBig">'+top+'</div>'+(F.numbers()&&sum&&goal?Desk.meter(sum*100/goal):'')+(F.numbers()&&F.macroText(day())?line(F.macroText(day())):'')+
    list.map((m,i)=>Desk.row('meal',i,F.TYPES[m.type],[m.time,m.text].filter(Boolean).join(' · '),F.numbers()&&m.kcal?'<b>'+localNum(m.kcal)+'</b>':icon('right',17))).join('')+
    (menu.length?'<h3 class="careSub">Sugestão de hoje</h3>'+menu.map((m,i)=>'<div class="careDose'+(m.done?' taken':'')+'">'+btn('menuEat',i,icon('check',17),'careCheck','Comi: '+m.text)+'<span class="careName"><span>'+esc(F.TYPES[m.type])+'<small>'+esc(m.text)+(F.numbers()&&m.kcal?' · '+localNum(m.kcal)+' kcal':'')+'</small></span></span></div>').join(''):'')+
-   btn('foodChat','Hoje eu comi ',icon('chat',18)+'Contar para a Vivi','primary wide')+btn('meal','',icon('plus',17)+'Registrar à mão','soft wide')+
+   btn('carePhoto','comida',icon('camera',18)+'Tirar foto do prato','primary wide')+btn('foodChat','Hoje eu comi ',icon('chat',18)+'Contar para a Vivi','soft wide')+btn('meal','',icon('plus',17)+'Registrar à mão','soft wide')+
    '<div class="workBtns">'+btn('foodChat','Monte um cardápio simples para hoje','Pedir cardápio','link')+btn('foodGoal',0,'Peso e IMC','link')+'</div>')
  })
  // Abre a conversa já com o começo da frase, sem enviar.
@@ -98,8 +102,8 @@ const Food=(()=>{
   const title=items.length?items.length+(items.length===1?' refeição':' refeições'):'O que você comeu?'
   const days=week.filter(x=>x<=day()&&F.meals(x).length),total=days.reduce((n,x)=>n+F.meals(x).length,0)
   return '<section class="workPanel vMeals">'+head+strip+(d===day()?'':link('foodDay',day(),'Voltar para hoje','link wide'))+
-   '<h2>'+title+'</h2>'+(sum?line('Cerca de '+localNum(sum)+' kcal registradas'+(items.some(m=>!m.kcal)?' · total parcial':'')):'')+
-   buttons(link('meal',d+'|',icon('plus',17)+'Registrar refeição'))+logged+'</section>'+
+   '<h2>'+title+'</h2>'+(sum?line('Cerca de '+localNum(sum)+' kcal registradas'+(items.some(m=>!m.kcal)?' · total parcial':'')):'')+(F.numbers()&&F.macroText(d)?line(F.macroText(d)):'')+
+   buttons(link('meal',d+'|',icon('plus',17)+'Registrar refeição'),link('carePhoto','comida|'+d,icon('camera',17)+'Foto','soft'))+logged+'</section>'+
    (recent.length?Desk.panel('Repetir um prato',line('Confira a porção e o horário antes de salvar.')+recent.map(({m,i,date})=>Desk.row('foodRepeat',date+'|'+i,m.text,show(date),icon('plus',18))).join('')):'')+
    (d===day()?Desk.panel('Cardápio de hoje',menu.map((m,i)=>Desk.row('menuEat',i,m.text,F.TYPES[m.type],icon(m.done?'check':'plus',18))).join('')+buttons(link('foodChat','Monte um cardápio simples para hoje',icon('chat',16)+'Planejar com a Vivi','soft'))):'')+
    (total?Desk.panel('Nesta semana',line(total+(total===1?' refeição anotada em ':' refeições anotadas em ')+days.length+(days.length===1?' dia.':' dias.'))+link('foodGoal',0,'Peso e objetivos','link wide')):'')
@@ -121,7 +125,7 @@ const Food=(()=>{
  }))
  on('foodRepeat',v=>{
   const [d,i]=v.split('|'),m=F.meals(d)[i]
-  if(m)meal(chosen()+'|',{type:m.type,text:m.text,kcal:m.kcal})
+  if(m)meal(chosen()+'|',{type:m.type,text:m.text,kcal:m.kcal,protein:m.protein,carbs:m.carbs,fat:m.fat})
  })
  on('meal',v=>{const draft=Care.mealDraft;Care.mealDraft=null;meal(v,draft)})
  // Quatro desenhos pequenos, legíveis sem depender de cor ou de emoji.
@@ -143,16 +147,16 @@ const Food=(()=>{
   form(saved?'Corrigir refeição':'Refeição',field('O que você comeu?','text',x.text||'','text','maxlength="200" required placeholder="Ex. Arroz, feijão e frango"')+shortcuts+
    mealTypes(x.type??F.guess(time))+
    '<div class="two">'+field('Data','date',draft?.date||date,'date','required min="1900-01-01" max="'+day()+'"')+field('Horário','time',time,'time','required')+'</div>'+
-   '<details class="foldy mealExtra"'+(x.feel!=null||F.numbers()&&x.kcal||draft?.expanded?' open':'')+'><summary><span>Mais detalhes<small>'+(F.numbers()?'Calorias e como caiu':'Como caiu')+'</small></span>'+icon('right',16)+'</summary>'+
-   (F.numbers()?field('Calorias aproximadas (opcional)','kcal',x.kcal||'','number','min="1" max="6000" step="1"')+(user?btn('mealGuess',0,icon('spark',17)+'Estimar com a IA','soft wide'):''):'')+
+   '<details class="foldy mealExtra"'+(x.feel!=null||F.numbers()&&x.kcal||draft?.expanded?' open':'')+'><summary><span>Mais detalhes<small>'+(F.numbers()?'Calorias, nutrientes e como caiu':'Como caiu')+'</small></span>'+icon('right',16)+'</summary>'+
+   (F.numbers()?field('Calorias aproximadas (opcional)','kcal',x.kcal||'','number','min="1" max="6000" step="1"')+(user?btn('mealGuess',0,icon('spark',17)+'Estimar com a IA','soft wide'):'')+'<div class="three">'+F.MACROS.map(([k,n])=>field(n+' (g)',k,x[k]||'','number','min="0" max="500" step="any" inputmode="decimal"')).join('')+'</div>':'')+
    chips(['feel','Como você se sentiu?'],feelings,x.feel??-1)+'</details>',saved?'Salvar alterações':'Registrar refeição',d=>{
     if(!d.text.trim())return warn('Escreva o que você comeu.')
     if(!valid(d.date)||d.date===day()&&d.time>Care.clock())return warn('Escolha um horário que já passou.')
     if(saved&&F.meals(date)[index]!==saved)return warn('O registro mudou. Abra a refeição novamente.')
     const undo=checkpoint(['diary'])
     if(change(()=>{
-     const m={...saved,type:+d.type,text:d.text.trim(),time:d.time,kcal:F.numbers()?+d.kcal||0:saved?.kcal,...(d.feel!==undefined?{feel:+d.feel}:{})}
-     if(saved&&date===d.date)Care.write(date).meals[index]=m
+     const m={...saved,type:+d.type,text:d.text.trim(),time:d.time,kcal:F.numbers()?+d.kcal||0:saved?.kcal,...Object.fromEntries(F.MACROS.map(([k])=>[k,F.numbers()?+d[k]||0:saved?.[k]])),...(d.feel!==undefined?{feel:+d.feel}:{})}
+     if(saved&&date===d.date){for(const [k] of F.MACROS)if(!m[k])delete m[k];Care.write(date).meals[index]=m}
      else{
       if(saved)removeMeal(date,index)
       F.add(d.date,m)
@@ -195,9 +199,9 @@ const Food=(()=>{
   if(!state.memory?.healthChat){const data=Object.fromEntries(new FormData(f));return CareAI.askConsent(()=>f.resumeMeal(data))}
   b.disabled=true;b.textContent='Calculando…'
   try{
-   const r=await askAI(0,'Registre esta refeição com as calorias aproximadas, sem plano: '+text,[],[],[]),n=(r.care||[]).filter(x=>x.type==='refeicao').reduce((s,x)=>s+(x.kcal||0),0)
+   const r=await askAI(0,'Registre esta refeição com as calorias aproximadas, sem plano: '+text,[],[],[]),found=(r.care||[]).filter(x=>x.type==='refeicao'),n=found.reduce((s,x)=>s+(x.kcal||0),0)
    if(f.isConnected&&f.elements.text.value.trim()!==text)warn('A descrição mudou. Tente estimar novamente.')
-   else if(f.isConnected&&n)f.elements.kcal.value=n;else if(f.isConnected)warn('Não consegui estimar. Descreva um pouco mais.')
+   else if(f.isConnected&&n){f.elements.kcal.value=n;for(const [k] of F.MACROS){const g=found.reduce((s,x)=>s+(x[k]||0),0);if(g)f.elements[k].value=Math.round(g)}}else if(f.isConnected)warn('Não consegui estimar. Descreva um pouco mais.')
   }catch{warn('A IA não respondeu agora. Você pode salvar sem o número.')}
   if(b.isConnected){b.disabled=false;b.textContent='Estimar de novo'}
  })
@@ -228,7 +232,7 @@ const Food=(()=>{
     '<details class="foldy"><summary>Estimativa de calorias (opcional)'+icon('right',15)+'</summary>'+
     chips(['sex','Sexo usado na estimativa'],['Feminino','Masculino','Não calcular'],draft.sex??2)+
     chips(['activity','Atividade física'],['Pouca','Moderada','Intensa'],draft.activity??0)+'</details>'):
-    line(draft.hide?'O histórico das pesagens continua em Métricas.':'Defina objetivos de peso com orientação profissional.')+
+    line(draft.hide?'O histórico das pesagens continua em Medidas.':'Defina objetivos de peso com orientação profissional.')+
     (h.weightGoal?line('Ao salvar, a meta anterior ficará pausada. As pesagens serão mantidas.'):'')
    form('Revisar medidas',step(2)+line(localNum(weight)+' kg · '+localNum(height)+' cm · '+age+' anos')+
     F.reading(draft,weight)+nutrition+'<button id="editBodyData" type="button" class="soft wide">Voltar às medidas</button>','Salvar',d=>{

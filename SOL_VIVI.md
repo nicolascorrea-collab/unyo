@@ -16,7 +16,7 @@ As rotas existentes continuam de 0 a 4. Ciclo, Métricas, Exames e Alimentação
 
 A estimativa de início usa a mediana dos seis intervalos mais recentes. Um registro isolado usa uma estimativa inicial de 28 dias. A aplicação suspende a previsão diante de intervalos muito variáveis ou registros possivelmente incompletos. Esses critérios de apresentação não são parâmetros clínicos. O recurso não prevê fertilidade e não deve orientar contracepção.
 
-A leitura de laudos usa PDF.js no dispositivo. A comparação avulsa aceita dois laudos. Para manter o histórico, a pessoa pode escolher vários PDFs com texto, revisar arquivos de Saúde da conta ou digitar os indicadores. O leitor reconhece um conjunto limitado de nomes, unidades e formatos brasileiros. Não há OCR nem envio dos resultados para modelos externos. Confira a identidade, os métodos, as amostras, as datas, os valores e as referências originais. A alteração de um valor não equivale a uma conclusão clínica.
+A leitura de laudos usa PDF.js no dispositivo. A comparação avulsa aceita dois laudos. Para manter o histórico, a pessoa pode escolher vários PDFs com texto, revisar arquivos de Saúde da conta ou digitar os indicadores. O leitor reconhece um conjunto limitado de nomes, unidades e formatos brasileiros. A leitura de PDF continua local. Em 02/01/2027 entrou a foto do laudo, opcional: a imagem vai ao Gemini depois da permissão e de a pessoa poder cobrir os dados pessoais. Os resultados conferidos seguem só no IndexedDB. Confira a identidade, os métodos, as amostras, as datas, os valores e as referências originais. A alteração de um valor não equivale a uma conclusão clínica.
 
 O histórico de exames fica no IndexedDB do navegador, separado por perfil. Visitantes no mesmo navegador compartilham o perfil de visitante. Os resultados não entram no diário, no chat ou no texto para compartilhar com o médico. A opção **Criar cópia protegida** inclui os resultados conferidos, sem os PDFs. **Restaurar cópia** exige a senha, mostra os registros para conferência e mantém o histórico existente. Uma cópia perdida ou esquecida não pode ser recuperada pelo servidor. Não há sincronização automática de exames entre aparelhos.
 
@@ -25,3 +25,17 @@ O arquivo `.unyo` tem limite de 5 MB. A versão 1 usa o cabeçalho ASCII `UNYO-L
 ## Verificação
 
 Com `public/` em localhost na porta 3010, rode `python care_test.py`, `python tests/health_copy.py` e `python tests/health_pdf.py`. Os dois primeiros aceitam `WEBKIT=1`. Os testes locais de domínio são `node tests/sol_vivi.mjs` e `node tests/vivi_weight.mjs`. Use dados fictícios nos testes. A validação em iPhone físico deve incluir o app instalado, a barra do teclado, cópia e restauração pelo app Arquivos e lembretes com o app fechado.
+
+## Saúde com IA (02/01/2027)
+
+`public/app/vivi-ia.js` reúne o que a Vivi faz com IA fora da conversa. O servidor é a função `supabase/functions/saude` (modos `foto`, `leitura`, `consulta`, `exame`), com o mesmo limite diário das conversas.
+
+- **Foto:** prato, caixa de remédio, receita, laudo, visor de aparelho, vacina ou pedido. A imagem é reduzida no aparelho, pode ser pintada com o dedo e não é guardada. O resultado vira cartão para confirmar na conversa. Laudo passa pela mesma conferência dos PDFs.
+- **Permissão:** `state.memory.healthScope = 2` cobre fotos e 30 dias. Quem permitiu antes (`healthChat` sem escopo) só envia o dia de hoje até permitir de novo.
+- **Leitura do mês:** usa o resumo da consulta sem o nome. Fica em `state.healthRead`. Pede 5 dias com registro.
+- **Teste de 14 dias:** `state.trial` e `state.trials`. Compara a medida nos dias feitos com os 14 anteriores, com no mínimo 4 registros de cada lado. Não aceita mudança em remédio, dose ou jejum.
+- **Remédios:** `every` (a cada N dias, contado de `start`), `how` (como tomar) e `archived` (excluído, com histórico preservado).
+- **Alimentação:** `protein`, `carbs` e `fat` em gramas, sempre estimativas e sempre editáveis.
+- **Interação entre remédios:** de propósito, o app não confere. A lista para o farmacêutico existe para isso.
+
+Teste local: `python vivi_ia_test.py` (IA simulada).

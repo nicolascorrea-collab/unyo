@@ -59,7 +59,8 @@ const ViviHistory=(()=>{
    '<strong>'+esc(label(x))+'</strong><small>'+esc(position+' · '+before)+'</small></summary>'+
    (diff?line(diff.note+(diff.changed?' As faixas mudaram entre as coletas.':'')):'')+guidance(items)+
    items.map(t=>'<div class="labRow"><b>'+esc(when(t.date)+' · '+label(t))+'</b><small>'+esc(range(t))+'</small>'+
-    '<button type="button" class="link" data-local-remove="'+all.indexOf(t)+'">Remover resultado</button></div>').join('')+'</details>'
+    '<button type="button" class="link" data-local-remove="'+all.indexOf(t)+'">Remover resultado</button></div>').join('')+
+   (user?'<button type="button" class="soft wide" data-local-explain="'+all.indexOf(x)+'">'+icon('spark',17)+'Entender este resultado</button>':'')+'</details>'
  }
  function paint(el,items,account){
   if(!el?.isConnected||owner()!==account)return
@@ -69,6 +70,12 @@ const ViviHistory=(()=>{
    link('labCopy','write',icon('shield',17)+'Criar cópia protegida','soft wide')+link('doctor',0,'Ver junto com minhas medidas','soft wide')+link('visit',0,'Planejar consulta','link wide')+'<button class="link wide" type="button" data-local-remove="all">Apagar histórico local</button>':
    line('A primeira coleta será seu ponto de partida. A partir da segunda, veja o que subiu, caiu ou voltou à faixa do laboratório.')
   el.onclick=e=>{
+   const ask=e.target.closest('[data-local-explain]')
+   if(ask&&account===owner()){
+    const x=items[ask.dataset.localExplain],before=x&&items.filter(t=>key(t)===key(x)&&t.date<x.date).sort((a,b)=>b.date.localeCompare(a.date))[0]
+    if(x)ViviAI.explain([['Exame',x.name],['Resultado',label(x)],['Faixa do laudo',x.low==null?'':num(x.low)+' a '+num(x.high)],['Material',x.sample],['Coleta',when(x.date)],['Resultado anterior',before?label(before)+' em '+when(before.date):'']].filter(a=>a[1]).map(a=>a.join(': ')),x.name)
+    return
+   }
    const b=e.target.closest('[data-local-remove]')
    if(!b||account!==owner())return
    const item=items[b.dataset.localRemove]
@@ -148,14 +155,13 @@ const ViviHistory=(()=>{
    if(!el)return
    try{paint(el,await saveLocal(account),account)}catch{el.textContent='Histórico local indisponível neste navegador.'}
   })
-  return panel('Meus exames',line('Adicione resultados de várias datas. Confira os valores antes de salvar. O histórico fica neste navegador. Faça uma cópia protegida antes de limpar os dados ou trocar de aparelho.')+
-   link('historyAdd','','Adicionar resultados','action wide')+
-   (user?link('historyAttached','','Revisar PDFs dos meus arquivos','soft wide'):'')+
-   (user?line('Anexar guarda o arquivo. Para incluir novos laudos no histórico, revise os PDFs novamente.'):'')+
-   link('labCopy','read','Restaurar cópia','link wide')+
-   '<div id="localLabs" aria-live="polite">Abrindo histórico…</div>')+
-   panel('Comparação avulsa',line('Compare duas datas sem guardar os valores.')+
-   Desk.buttons(user?link('labCompare','','Dois PDFs','soft'):'',link('labManual','','Digitar valores','soft')))
+  const other=(act,v,title,hint)=>Desk.row(act,v,title,hint)
+  return panel('Meus exames',Desk.buttons(link('carePhoto','exame',icon('camera',17)+'Foto do laudo'),link('historyAdd','','PDF','soft'))+
+   line('Os resultados ficam só neste aparelho. Faça uma cópia protegida antes de trocar de celular.'))+
+   '<section class="workPanel"><div id="localLabs" aria-live="polite">Abrindo histórico…</div></section>'+
+   '<section class="workPanel"><details class="foldy"><summary>Mais opções'+icon('right',15)+'</summary>'+
+   other('historyManual','','Digitar um resultado','Um indicador por vez')+(user?other('historyAttached','','PDFs dos meus arquivos','Ler laudos que você já anexou'):'')+
+   (user?other('labCompare','','Comparar dois PDFs','Sem guardar os valores'):'')+other('labManual','','Comparar dois valores','Sem guardar os valores')+other('labCopy','read','Restaurar cópia','Trazer exames de outro aparelho')+'</details></section>'
  }
  async function review(account,candidates,missed,anchor){
   const current=await saveLocal(account)
@@ -173,8 +179,8 @@ const ViviHistory=(()=>{
   const summary=(missed.length?line('Confira manualmente · '+missed.join(', ')):'')+
    (duplicates?line('Resultados repetidos ignorados · '+duplicates):'')+
    (conflicts.size?line('Valores diferentes para a mesma coleta · '+conflicts.size+'. Eles não serão incluídos. Confira o original e corrija manualmente.'):'')
-  if(!rows.length)return modal('Nenhum resultado novo',summary+line('Para fotos, PDFs escaneados ou resultados que não apareceram, digite os valores do laudo.')+link('historyManual','','Digitar resultado','action wide'),null,0)
-  modal('Conferir resultados','<form id="labReview">'+summary+line('Marque apenas os seus resultados. Confira data, indicador, unidade, valor e referência com o original. O leitor pode omitir itens e não identifica o paciente, material ou método automaticamente.')+
+  if(!rows.length)return modal('Nenhum resultado novo',summary+line('Se o PDF for uma imagem, tire uma foto do laudo. Você também pode digitar os valores.')+link('historyManual','','Digitar resultado','action wide'),null,0)
+  modal('Conferir resultados','<form id="labReview">'+summary+line('Marque apenas os seus resultados. Confira data, indicador, unidade, valor e referência com o original. O leitor pode errar ou omitir itens e não confere de quem é o laudo.')+
    rows.map((x,i)=>'<div class="labReview"><label><input type="checkbox" name="ok'+i+'"><span>'+esc(x.name+' · '+label(x))+'<small>'+esc(when(x.date)+' · '+range(x))+'</small><small>'+esc([x.origin,x.sample,x.method].filter(Boolean).join(' · '))+'</small></span></label></div>').join('')+
    line('Somente os marcados serão guardados neste navegador.'+(account==='guest'?' Outros visitantes neste aparelho poderão vê-los.':''))+submit('Salvar neste aparelho')+'</form>',async d=>{
     const selected=rows.filter((_,i)=>d['ok'+i]).map(({origin,...x})=>x)
@@ -190,6 +196,7 @@ const ViviHistory=(()=>{
      if(owner()!==account||!form?.isConnected)return
      dlg.close()
      paint(document.getElementById('localLabs'),updated,account)
+     if(!document.getElementById('localLabs'))Desk.open(0,'pushState',day(),7)
      note(count===selected.length?'Histórico atualizado':'O histórico mudou. Confira os resultados salvos.')
     }catch{failed()}
    },0)
@@ -220,7 +227,7 @@ const ViviHistory=(()=>{
  on('historyAdd',()=>{
   modal('Adicionar resultados',line('Escolha um ou mais PDFs com texto e data de coleta, até 10 MB cada. A leitura é local. Você decide o que guardar.')+
    '<input hidden id="pickLabs" type="file" multiple accept="application/pdf,.pdf"><button type="button" class="action wide" id="pickLabButton">Escolher PDFs</button>'+
-   line('Para fotos, exames em papel ou valores que faltaram, digite um indicador por vez.')+link('historyManual','','Digitar resultado','soft wide'),null,0)
+   btn('carePhoto','exame',icon('camera',17)+'Tirar foto do papel','soft wide')+line('Se faltar algum valor, digite um indicador por vez.')+link('historyManual','','Digitar resultado','soft wide'),null,0)
   const input=document.getElementById('pickLabs')
   document.getElementById('pickLabButton').onclick=()=>input.click()
   input.onchange=()=>{if(input.files.length)collect(false,[...input.files])}
@@ -252,5 +259,7 @@ const ViviHistory=(()=>{
      guidance(g)+'</div>'
    }).join('')
  }
- return {page,visit}
+ // Foto lida pela IA: mesma conferência dos PDFs, e só os marcados ficam no aparelho.
+ const fromPhoto=(rows,anchor,said='')=>review(owner(),rows,said?[said]:[],anchor).catch(failed)
+ return {page,visit,fromPhoto}
 })()

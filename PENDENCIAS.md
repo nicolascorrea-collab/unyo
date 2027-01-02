@@ -74,3 +74,7 @@ O Claude tirou a versão dele. A ideia é o ChatGPT construir do jeito dele, no 
 **Depois de fechar:** o Início mostra um cartão "Prioridades da semana" com as 3 para marcar como feitas. Quando as 3 estiverem feitas, uma comemoração leve.
 
 **Cuidados:** o cartão do convite precisa de espaço (texto em cima, botão inteiro embaixo, nada espremido) e não pode deixar widget sozinho na grade.
+
+## Saúde: próximas rodadas (pesquisa de concorrentes de 02/01/2027)
+
+Em ordem: adiar a dose pelo aviso (botões no Android, folha no iPhone); perfis de quem eu cuido (Mãe, Filho), com permissão de ver ou registrar; treino guiado com gráfico de carga; código de barras com Open Food Facts e cache próprio; medidas criadas pela pessoa e rodízio do local da injeção; link temporário do resumo para o médico; modo gravidez. Relógio e Apple Health dependem do app nativo. Não fazer: interação entre remédios por IA, cálculo de dose, janela fértil, plano de jejum, nota única de saúde.

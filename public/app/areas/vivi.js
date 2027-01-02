@@ -32,11 +32,20 @@ const Care=(()=>{
  }
 
  // ---- Remédios. O app guarda o que está na receita: nunca sugere dose nem horário.
- const meds=()=>state.meds||[]
+ // Remédio excluído sai das listas, mas o nome continua nas doses já registradas.
+ const allMeds=()=>state.meds||[]
+ const meds=()=>allMeds().filter(m=>!m.archived)
  const slot=(m,time)=>m.id+' '+time
  const doseOf=(d,m,time)=>state.doses?.[d]?.[slot(m,time)]
- const active=(m,d)=>!m.paused&&(!m.start||m.start<=d)&&(!m.end||m.end>=d)&&(!m.days?.length||m.days.includes(new Date(d+'T12:00').getDay()))
- const dosesOn=d=>meds().filter(m=>active(m,d)).flatMap(m=>(m.times||[]).map(time=>({m,time,status:doseOf(d,m,time)}))).sort((a,b)=>a.time.localeCompare(b.time))
+ // “Dia sim, dia não” e parecidos contam a partir do primeiro dia.
+ const onCycle=(m,d)=>!(m.every>1)||!m.start||Math.round((new Date(d+'T12:00')-new Date(m.start+'T12:00'))/864e5)%m.every===0
+ // Tratamento que começa no meio do dia: nada antes da primeira dose, e o último dia completa a conta.
+ const inCourse=(m,d,time)=>!m.first||!(d===m.start&&time<m.first)&&!(m.wrap&&d===m.end&&time>=m.first)
+ const WEEK=['dom','seg','ter','qua','qui','sex','sáb']
+ // Um texto só de frequência para a tela, o médico, o farmacêutico e a IA.
+ const often=m=>(m.times?.length?m.times.join(', '):'quando precisar')+(m.every>1?', a cada '+m.every+' dias':m.days?.length&&m.days.length<7?', '+m.days.map(d=>WEEK[d]).join(', '):'')
+ const active=(m,d)=>!m.paused&&(!m.start||m.start<=d)&&(!m.end||m.end>=d)&&(!m.days?.length||m.days.includes(new Date(d+'T12:00').getDay()))&&onCycle(m,d)
+ const dosesOn=d=>meds().filter(m=>active(m,d)).flatMap(m=>(m.times||[]).filter(time=>inCourse(m,d,time)).map(time=>({m,time,status:doseOf(d,m,time)}))).sort((a,b)=>a.time.localeCompare(b.time))
  function mark(d,id,time,status){
   const m=meds().find(x=>x.id===id);if(!m)return
   state.doses??={}
@@ -61,15 +70,17 @@ const Care=(()=>{
  // Estimativa pela média semanal, sem prometer uma data de término.
  function daysLeft(m){
   if(m.stock==null||!m.times?.length)return null
-  const perWeek=m.times.length*(m.per||1)*(m.days?.length||7)
+  const perWeek=m.times.length*(m.per||1)*(m.days?.length||7)/(m.every>1?m.every:1)
   return Math.floor(m.stock/(perWeek/7))
  }
- function adherence(days){
+ function adherence(days,only){
   let due=0,taken=0
   const t=day(),now=clock()
-  for(const d of days)for(const x of dosesOn(d)){
-   if(d>t||d===t&&x.time>now&&!x.status)continue
-   due++;if(x.status==='taken')taken++
+  for(const d of days)if(d<=t)for(const m of meds()){
+   if(only&&m!==only||!m.times?.length)continue
+   const plan=dosesOn(d).filter(x=>x.m===m&&(d<t||x.time<=now||x.status)),log=Object.entries(state.doses?.[d]||{}).filter(([k])=>k.startsWith(m.id+' '))
+   // Quem mudou o horário não perde o que já marcou no horário antigo.
+   due+=Math.max(plan.length,log.length);taken+=log.filter(([,s])=>s==='taken').length
   }
   return {due,taken}
  }
@@ -80,7 +91,9 @@ const Care=(()=>{
   pressure:{name:'Pressão',unit:'mmHg',min:40,max:300,pair:true},
   glucose:{name:'Glicose',unit:'mg/dL',min:20,max:800},
   temp:{name:'Temperatura',unit:'°C',min:30,max:45},
-  pulse:{name:'Batimentos',unit:'bpm',min:20,max:250}
+  pulse:{name:'Batimentos',unit:'bpm',min:20,max:250},
+  oxygen:{name:'Oxigenação',unit:'%',min:50,max:100},
+  waist:{name:'Cintura',unit:'cm',min:30,max:250}
  }
  const measures=kind=>(state.measures||[]).filter(x=>x.kind===kind).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
  const measureText=x=>(KINDS[x.kind].pair?x.v+' por '+x.v2:localNum(x.v))+' '+KINDS[x.kind].unit
@@ -101,7 +114,8 @@ const Care=(()=>{
  // ---- Descobertas: só com dados suficientes, e sempre dizendo quantos dias entraram na conta.
  function discoveries(){
   const days=Object.keys(state.diary||{}).filter(d=>d<=day()&&d>shift(day(),-120)&&state.diary[d].mood!=null&&!state.diary[d].sample)
-  if(days.length<14)return {need:14-days.length,list:[]}
+  const body=symptomLinks()
+  if(days.length<14)return {need:14-days.length,list:body}
   const avg=a=>a.reduce((s,d)=>s+state.diary[d].mood,0)/a.length
   const list=[]
   function compare(yes,no,text){
@@ -114,7 +128,40 @@ const Care=(()=>{
   compare(days.filter(d=>movement(d)>0),days.filter(d=>movement(d)===0),up=>'Nos dias em que você se mexe, seu humor costuma ser '+(up?'melhor':'pior')+'.')
   const tags=[...new Set(days.flatMap(d=>state.diary[d].tags||[]))]
   for(const t of tags)compare(days.filter(d=>state.diary[d].tags?.includes(t)),days.filter(d=>!state.diary[d].tags?.includes(t)),up=>'Dias com “'+t+'” costumam ter humor '+(up?'melhor':'pior')+'.')
-  return {need:0,list:list.sort((a,b)=>b.strength-a.strength)}
+  return {need:0,list:list.concat(body).sort((a,b)=>b.strength-a.strength)}
+ }
+
+ // ---- Sintomas: quantos dias, quão forte e quando foi a última vez.
+ function symptoms(span=30){
+  const map=new Map()
+  for(let i=0;i<span;i++){
+   const d=shift(day(),-i)
+   for(const s of entry(d)?.symptoms||[]){
+    const k=String(s.name).trim().toLowerCase(),x=map.get(k)||{name:s.name,days:new Set(),levels:[],last:d}
+    x.days.add(d);x.levels.push(s.level);map.set(k,x)
+   }
+  }
+  return [...map.values()].map(x=>({name:x.name,n:x.days.size,last:x.last,strong:x.levels.filter(l=>l===2).length})).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last))
+ }
+ // Compara dias com e sem o sintoma. Só dias em que a pessoa registrou alguma coisa entram na conta.
+ function symptomLinks(){
+  const days=Object.keys(state.diary||{}).filter(d=>d<=day()&&d>shift(day(),-120)&&!state.diary[d].sample),out=[]
+  const has=(d,name)=>state.diary[d].symptoms?.some(s=>String(s.name).trim().toLowerCase()===name.toLowerCase())
+  for(const s of symptoms(120).slice(0,5)){
+   if(s.n<4)continue
+   const test=(yes,no,text)=>{
+    if(yes.length<5||no.length<5)return
+    const a=yes.filter(d=>has(d,s.name)).length/yes.length,b=no.filter(d=>has(d,s.name)).length/no.length
+    if(a-b>=.25)out.push({text:text(Math.round(a*100),Math.round(b*100)),strength:(a-b)*2,days:yes.length+no.length})
+   }
+   const slept=days.filter(d=>state.diary[d].sleep!=null)
+   test(slept.filter(d=>state.diary[d].sleep<7),slept.filter(d=>state.diary[d].sleep>=7),(a,b)=>s.name+' apareceu em '+a+'% dos dias com menos de 7 h de sono e em '+b+'% dos outros.')
+   const goal=health().goal,drank=goal?days.filter(d=>state.diary[d].water!=null):[]
+   test(drank.filter(d=>state.diary[d].water<goal*.7),drank.filter(d=>state.diary[d].water>=goal*.7),(a,b)=>s.name+' apareceu em '+a+'% dos dias com pouca água e em '+b+'% dos outros.')
+   const tagged=days.filter(d=>state.diary[d].mood!=null)
+   for(const t of [...new Set(tagged.flatMap(d=>state.diary[d].tags||[]))])test(tagged.filter(d=>state.diary[d].tags?.includes(t)),tagged.filter(d=>!state.diary[d].tags?.includes(t)),(a,b)=>s.name+' apareceu em '+a+'% dos dias com “'+t+'” e em '+b+'% dos outros.')
+  }
+  return out.sort((a,b)=>b.strength-a.strength).slice(0,3)
  }
 
  // ---- Resumo para a consulta: texto simples, que a pessoa lê antes de enviar.
@@ -126,7 +173,7 @@ const Care=(()=>{
   if(card.conditions)out.push('Condições: '+card.conditions)
   const list=meds().filter(m=>!m.paused&&(!m.end||m.end>=day()))
   if(list.length){
-   out.push('','REMÉDIOS');for(const m of list)out.push('- '+[m.name,m.dose].filter(Boolean).join(' · ')+(m.times?.length?' · '+m.times.join(', '):' · quando precisa'))
+   out.push('','REMÉDIOS');for(const m of list)out.push('- '+[m.name,m.dose,often(m),m.how].filter(Boolean).join(' · '))
    const a=adherence(days);if(a.due)out.push('Doses marcadas: '+a.taken+' de '+a.due)
   }
   const sleep=vals('sleep'),mood=vals('mood'),move=vals('move'),water=vals('water')
@@ -146,7 +193,7 @@ const Care=(()=>{
   out.push('','Registros feitos pela própria pessoa no app Unyo.')
   return out.join('\n')
  }
- return {moods,moodColors,moodFace,entry,health,own,write,uid,clock,minutes,sleepGoal,sleepText,movement,meds,active,dosesOn,doseOf,mark,daysLeft,adherence,KINDS,measures,measureText,cycle,discoveries,report}
+ return {moods,moodColors,moodFace,entry,health,own,write,uid,clock,minutes,sleepGoal,sleepText,movement,meds,allMeds,often,active,dosesOn,doseOf,mark,daysLeft,adherence,KINDS,measures,measureText,cycle,discoveries,symptoms,report}
 })()
 
 ;(()=>{
@@ -219,11 +266,11 @@ const Care=(()=>{
   const scheduled=new Set(C.dosesOn(d).map(x=>x.m.id+' '+x.time))
   return Object.entries(state.doses?.[d]||{}).filter(([key])=>!scheduled.has(key)).map(([key,status])=>{
    const [id,time]=key.split(' ')
-   return {m:C.meds().find(m=>m.id===id),time,status}
+   return {m:C.allMeds().find(m=>m.id===id),time,status}
   }).filter(x=>x.m)
  }
  const doseRow=(x,d=day())=>'<div class="careDose'+(x.status?' '+x.status:'')+'">'+btn('dose',x.m.id+'|'+x.time+'|'+(x.status==='taken'?'':'taken')+'|'+d,icon('check',17),'careCheck',(x.status==='taken'?'Desmarcar ':'Marcar como tomado: ')+x.m.name)+
-  link('doseMenu',x.m.id+'|'+x.time+'|'+d,'<span>'+esc(x.m.name)+'<small>'+esc([x.time,x.m.dose,x.status==='skip'?'pulado':''].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>'
+  link('doseMenu',x.m.id+'|'+x.time+'|'+d,'<span>'+esc(x.m.name)+'<small>'+esc([x.time,x.m.dose,x.m.how,x.status==='skip'?'pulado':''].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>'
  // A meta é uma referência pessoal. Dias sem dados não contam como zero.
  function targets(){
   const h=C.health(),days=Array.from({length:7},(_,i)=>shift(day(),i-6)),week=Desk.week(day())
@@ -293,19 +340,19 @@ const Care=(()=>{
    '<div class="vTodayTitle"><h2>Hoje</h2>'+link('vGoals',0,icon('chart',16)+'Minhas metas','link')+'</div>'+tiles()+
    (doses.length?'<section class="workPanel">'+fold('Remédios <small>'+doses.filter(x=>x.status==='taken').length+' de '+doses.length+'</small>',doses.map(x=>doseRow(x)).join(''))+'</section>':'')+
    (c?.next?'<section class="workPanel careSoon">'+row('section',5,'Ciclo · dia '+c.dayOf,c.next<day()?'Previsão já passou':'Próxima por volta de '+short(c.next))+'</section>':'')+
-   habitCard(day())
+   (typeof ViviAI!=='undefined'?ViviAI.todayTrial():'')+habitCard(day())
  }
  on('careArea',v=>{dlg.close();Desk.select(+v)})
  on('careAreas',()=>modal('Áreas da saúde',[
   [1,'Remédios','Doses, horários e estoque'],[3,'Consultas','Agenda, vacinas e resumo para o médico'],
-  [6,'Medidas','Peso e IMC, pressão, glicose e mais'],[7,'Exames','Adicionar e comparar resultados'],
+  [6,'Medidas','Peso, pressão, glicose, oxigenação e mais'],[7,'Exames','Adicionar e comparar resultados'],
   [8,'Alimentação','Refeições e metas'],[4,'Treinos','Planejamento e minutos por semana'],
   [5,'Ciclo','Menstruação, sintomas e previsão'],[2,'Evolução','Histórico e diário']
  ].map(([id,name,hint])=>row('careArea',id,name,hint)).join('')+row('emergency',0,'Ficha de emergência','Alergias e contato de confiança')))
  on('careCycle',()=>{dlg.close();Desk.select(5)})
  on('careMore',()=>{
   const item=(act,v,ic,label)=>btn(act,v,'<i>'+icon(ic,21)+'</i>'+label,'careItem')
-  modal('O que você quer registrar?','<div class="careItems">'+
+  modal('O que você quer registrar?',btn('carePhoto','',icon('camera',19)+'Foto para a Vivi ler','primary wide')+'<div class="careItems">'+
    item('sip',0,'water','Água')+item('meal','','food','Refeição')+item('logSleep',0,'moon','Sono')+
    item('moodSheet',day(),'heart','Humor')+item('quickWorkout','','activity','Treino')+item('symptom',0,'shield','Sintoma')+
    item('measureMenu',0,'pulse','Medidas')+item('historyAdd','','folder','Exame')+item('careCycle',5,'drop','Ciclo')+
@@ -378,14 +425,36 @@ const Care=(()=>{
  // ---------- Sintomas
  const SYMPTOMS=['Dor de cabeça','Enxaqueca','Febre','Tosse','Garganta','Enjoo','Dor de barriga','Dor nas costas','Cansaço','Tontura','Alergia','Ansiedade']
  const urgent=/dor (?:no|forte no) peito|falta de ar|desmai|convuls|paralis|rosto torto|fala enrolada|sangramento intenso/
- on('symptom',()=>form('O que você sentiu hoje?',set('Escolha um',chips('pick',SYMPTOMS,()=>false,'radio'))+field('Ou escreva','other','','text','maxlength="60"')+
-  set('Intensidade',chips('level',['Leve','Média','Forte'],(_,i)=>i===1,'radio')),'Salvar',d=>{
-   const name=d.other.trim()||SYMPTOMS[d.pick];if(!name)return warn('Escolha ou escreva um sintoma.')
+ const LEVELS=['Leve','Média','Forte']
+ on('symptom',v=>{
+  const [from,index]=String(v||'').includes('|')?v.split('|'):['',''],saved=from?C.entry(from)?.symptoms?.[index]:null
+  if(from&&!saved)return warn('O registro mudou. Abra de novo.')
+  // Os que a pessoa mais registra vêm primeiro.
+  const usual=C.symptoms(90).map(s=>s.name).slice(0,4),names=[...new Set([...usual,...SYMPTOMS])].slice(0,14),known=saved?names.indexOf(saved.name):-1
+  form(saved?'Corrigir sintoma':'O que você sentiu?',set('Escolha um',chips('pick',names,(_,i)=>i===known,'radio'))+field('Ou escreva','other',saved&&known<0?saved.name:'','text','maxlength="60"')+
+  set('Intensidade',chips('level',LEVELS,(_,i)=>i===(saved?.level??1),'radio'))+
+  fold('Outro dia ou horário','<div class="two">'+field('Dia','date',from||day(),'date','required max="'+day()+'"')+field('Hora','time',saved?.time||C.clock(),'time','required')+'</div>'),'Salvar',d=>{
+   const name=d.other.trim()||names[d.pick];if(!name)return warn('Escolha ou escreva um sintoma.')
+   if(d.date>day()||d.date===day()&&d.time>C.clock())return warn('Escolha um horário que já passou.')
    const undo=checkpoint(['diary'])
-   if(!change(()=>{const e=C.write(day());(e.symptoms??=[]).push({name,level:+d.level,time:C.clock()})}))return
+   if(!change(()=>{
+    if(saved)dropSymptom(from,index)
+    const e=C.write(d.date);(e.symptoms??=[]).push({name,level:+d.level,time:d.time})
+   }))return
    if(urgent.test(Desk.plain(name)))modal('Isso pode ser urgente','<p>'+esc(name)+' pode precisar de atendimento agora. A Unyo não faz diagnóstico.</p><a class="primary wide careCall" href="tel:192">Ligar para o SAMU 192</a>')
    else note('Sintoma salvo',undo)
-  }))
+  },saved?link('symptomDrop',v,'Excluir sintoma','danger wide'):'')
+ })
+ function dropSymptom(d,i){const e=C.write(d);e.symptoms.splice(+i,1);if(!e.symptoms.length)delete e.symptoms}
+ on('symptomDrop',v=>{const [d,i]=v.split('|');if(!C.entry(d)?.symptoms?.[i])return;const undo=checkpoint(['diary']);if(change(()=>{dropSymptom(d,i);if(!Object.keys(C.entry(d)).length)delete state.diary[d]}))note('Sintoma excluído',undo)})
+ on('symptomList',name=>{
+  const rows=Object.keys(state.diary||{}).filter(d=>d<=day()).sort().reverse().flatMap(d=>(state.diary[d].symptoms||[]).map((s,i)=>({d,s,i}))).filter(x=>!name||String(x.s.name).trim().toLowerCase()===name.trim().toLowerCase()).slice(0,60)
+  modal(name?esc(name):'Sintomas',rows.map(({d,s,i})=>row('symptom',d+'|'+i,name?fmt(d,{weekday:'short',day:'numeric',month:'short'}):s.name,[name?'':short(d),s.time,LEVELS[s.level]?.toLowerCase()].filter(Boolean).join(' · '),icon('edit',16))).join('')||line('Nenhum sintoma anotado.'))
+ })
+ function symptomPanel(){
+  const list=C.symptoms(30)
+  return panel('Sintomas',list.length?line('Dias em que cada um apareceu nos últimos 30.')+list.slice(0,6).map(s=>row('symptomList',s.name,s.name,s.n+(s.n===1?' dia':' dias')+(s.strong?', '+s.strong+(s.strong===1?' vez forte':' vezes forte'):'')+', último em '+short(s.last))).join(''):line('Anote o que sentir, mesmo que pareça pequeno. Com alguns dias, dá para ver o que costuma vir junto.'),link('symptom',0,'Anotar','soft'))
+ }
 
  // ---------- Respirar: um minuto
  on('breathe',()=>{
@@ -447,7 +516,7 @@ const Care=(()=>{
  // ---------- Remédios
  function medicines(){
   const list=C.meds()
-  if(!list.length)return '<section class="workPanel careEmpty">'+icon('pill',34)+'<h2>Qual remédio você toma?</h2><p>Informe o nome e os horários da receita para acompanhar as doses.</p>'+link('med','',icon('plus',17)+'Adicionar remédio','action')+'</section>'
+  if(!list.length)return '<section class="workPanel careEmpty">'+icon('pill',34)+'<h2>Qual remédio você toma?</h2><p>Informe o nome e os horários da receita para acompanhar as doses.</p>'+buttons(link('med','',icon('plus',17)+'Adicionar remédio','action'),btn('carePhoto','receita',icon('camera',17)+'Foto da receita','soft'))+'</section>'
   const doses=C.dosesOn(day()),free=list.filter(m=>C.active(m,day())&&!m.times?.length)
   const low=list.filter(m=>!m.paused&&(!m.end||m.end>=day())&&C.daysLeft(m)!=null&&C.daysLeft(m)<=5&&!state.tasks.some(t=>t.med===m.id&&!t.done))
   const logged=recordedExtras(day())
@@ -456,44 +525,64 @@ const Care=(()=>{
    panel('Doses de hoje',([...doses,...logged].sort((a,b)=>a.time.localeCompare(b.time)).map(x=>doseRow(x)).join('')||line(free.length?'Nenhum horário fixo hoje.':'Nenhum remédio hoje.'))+
     free.map(m=>'<div class="careDose">'+btn('medNow',m.id,icon('plus',17),'careCheck','Registrar dose de '+m.name)+link('med',m.id,'<span>'+esc(m.name)+'<small>'+esc([m.dose,'quando precisar'].filter(Boolean).join(' · '))+'</small></span>','careName')+'</div>').join('')+
     (week.due>=3?line('Últimos 7 dias: '+week.taken+' de '+week.due+' doses.'):''))+
-   panel('Remédios cadastrados',list.map(m=>row('med',m.id,m.name,[m.paused?'Pausado':m.end&&m.end<day()?'Terminou':m.times?.length?m.times.join(' · '):'Quando precisar',C.daysLeft(m)!=null?'estoque: '+localNum(m.stock):''].filter(Boolean).join(' · '))).join(''),link('med','','Novo','soft'))+
+   panel('Remédios cadastrados',list.map(m=>row('med',m.id,m.name,[m.paused?'Pausado':m.end&&m.end<day()?'Terminou':C.often(m).replace(/^q/,'Q'),C.daysLeft(m)!=null?'estoque: '+localNum(m.stock):''].filter(Boolean).join(' · '))).join(''),link('med','','Novo','soft'))+
+   '<section class="workPanel">'+row('medHistory',0,'Histórico das doses','Quanto de cada remédio foi marcado em 30 dias')+(list.filter(m=>!m.paused).length>1?row('pharmacist',0,'Lista para o farmacêutico','Mostre antes de somar um remédio novo'):'')+(typeof CareBuddy!=='undefined'?CareBuddy.row():'')+'</section>'+
    '<p class="careFoot">Os avisos ajudam, mas podem atrasar ou falhar. Siga sempre a sua receita.</p>'
  }
  const TIMES={0:[],1:['08:00'],2:['08:00','20:00'],3:['08:00','14:00','20:00'],4:['08:00','12:00','16:00','20:00']}
  on('med',id=>{
-  const m=C.meds().find(x=>x.id===id),count=m?m.times?.length||0:1,slots=Array.from({length:Math.max(6,count)},(_,i)=>i),week=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
-  form(m?'Editar remédio':'Novo remédio','<fieldset data-stage="Remédio" data-entry="0">'+field('Qual é o remédio?','name',m?.name||'','text','required maxlength="60" placeholder="Como está na caixa"')+field('Dose da receita · opcional','dose',m?.dose||'','text','maxlength="60" placeholder="Ex.: 1 comprimido de 50 mg"')+
+  const saved=C.meds().find(x=>x.id===id),draft=saved?null:C.medDraft;C.medDraft=null
+  const m=saved||draft,count=m?m.times?.length||0:1,slots=Array.from({length:Math.max(6,count)},(_,i)=>i),week=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
+  form(saved?'Editar remédio':'Novo remédio','<fieldset data-stage="Remédio" data-entry="0">'+field('Qual é o remédio?','name',m?.name||'','text','required maxlength="60" placeholder="Como está na caixa"')+field('Dose da receita · opcional','dose',m?.dose||'','text','maxlength="60" placeholder="Ex.: 1 comprimido de 50 mg"')+
+   field('Como tomar · opcional','how',m?.how||'','text','maxlength="60" list="howTake" placeholder="Ex.: em jejum"')+'<datalist id="howTake"><option value="em jejum"><option value="com comida"><option value="depois de comer"><option value="antes de dormir"></datalist>'+
+   (m?'':btn('carePhoto','receita',icon('camera',17)+'Ler da caixa ou da receita','soft wide'))+
    '</fieldset><fieldset data-stage="Rotina"><p class="medReview"></p>'+
    set('Horários por dia',[...slots.map(i=>i+1),0].map(n=>'<label><input type="radio" name="count" value="'+n+'" '+(n===count?'checked':'')+'><span>'+(n||'Quando precisar')+'</span></label>').join(''))+
+   set('Ou de quanto em quanto tempo <small>a partir da 1ª dose</small>',[4,6,8,12].map(h=>'<label><input type="radio" name="gap" value="'+h+'"><span>'+h+' em '+h+' h</span></label>').join(''))+
    say('Confira os horários com a receita antes de salvar.')+'<div class="medTimes">'+slots.map(i=>'<div'+(i<count?'':' hidden')+'>'+field((i+1)+'ª dose','time'+i,m?.times?.[i]||'','time','required')+'</div>').join('')+'</div>'+
-   fold('Dias, estoque e duração',set('Só em alguns dias',chips('d',week,(_,i)=>m?.days?.includes(i)))+'<div class="two">'+field('Quantos você tem','stock',m?.stock??'','number','min="0" max="9999" step="any" inputmode="decimal"')+field('Usa por dose','per',m?.per||1,'number','min="0.25" max="20" step="any" inputmode="decimal"')+'</div>'+field('Tomar até · opcional','end',m?.end||'','date')+(m?Desk.check('paused','Pausar este remédio',!!m.paused):''))+'</fieldset>',m?'Salvar alterações':'Adicionar remédio',d=>{
+   fold('Dias, estoque e duração',set('Só em alguns dias',chips('d',week,(_,i)=>m?.days?.includes(i)))+field('Ou a cada quantos dias · opcional','every',m?.every||'','number','min="2" max="90" step="1" placeholder="Ex.: 2 para dia sim, dia não"')+field('Primeiro dia','start',m?.start||day(),'date','required')+'<div class="two">'+field('Quantos você tem','stock',m?.stock??'','number','min="0" max="9999" step="any" inputmode="decimal"')+field('Usa por dose','per',m?.per||1,'number','min="0.25" max="20" step="any" inputmode="decimal"')+'</div>'+field('Tomar até · opcional','end',m?.end||'','date')+(saved?Desk.check('paused','Pausar este remédio',!!m.paused):''))+'</fieldset>',saved?'Salvar alterações':'Adicionar remédio',d=>{
     if(!d.name.trim())return warn('Informe o nome do remédio.')
     const n=+d.count,times=slots.slice(0,n).map(i=>d['time'+i]).filter(Boolean).sort()
     if(new Set(times).size<n)return warn('Escolha horários diferentes.')
     const days=week.map((_,i)=>i).filter(i=>d['d'+i]!=null)
-    const next={...m,id:m?.id||C.uid(),name:d.name.trim(),dose:d.dose.trim(),times,start:m?.start||day()}
+    const next={...m,id:m?.id||C.uid(),name:d.name.trim(),dose:d.dose.trim(),times,start:d.start||m?.start||day()}
+    if(d.how?.trim())next.how=d.how.trim();else delete next.how
+    if(+d.every>1&&days.length&&days.length<7)return warn('Escolha os dias da semana ou a cada quantos dias, não os dois.')
+    if(+d.every>1)next.every=Math.round(+d.every);else delete next.every
+    if(d.end&&d.end<next.start)return warn('A data final precisa vir depois do primeiro dia.')
     if(days.length&&days.length<7)next.days=days;else delete next.days
     if(d.stock!=='')next.stock=+d.stock;else delete next.stock
     if(+d.per&&+d.per!==1)next.per=+d.per;else delete next.per
     if(d.end)next.end=d.end;else delete next.end
     if(d.paused)next.paused=true;else delete next.paused
-    if(change(()=>{state.meds??=[];if(m)state.meds[state.meds.indexOf(m)]=next;else state.meds.push(next)},'Remédio salvo')&&!allergyAlert(next)&&!m&&times.length)remindNudge()
-   },m?link('medDrop',m.id,'Excluir remédio','danger'):'')
+    if(saved&&(saved.start!==next.start||saved.end!==next.end||saved.times.join()!==times.join())){delete next.first;delete next.wrap}
+    const upcoming=times.length&&Array.from({length:91},(_,i)=>shift(day(),i)).find(x=>C.active(next,x))
+    if(change(()=>{state.meds??=[];if(saved)state.meds[state.meds.indexOf(saved)]=next;else state.meds.push(next)},upcoming&&upcoming>day()?'Salvo. Próxima dose em '+short(upcoming):'Remédio salvo')&&!allergyAlert(next)&&!saved&&times.length)remindNudge()
+   },saved?link('medDrop',m.id,'Excluir remédio','danger'):'')
   const f=dlg.querySelector('form')
   const review=()=>{f.querySelector('.medReview').textContent=[f.elements.namedItem('name').value.trim(),f.elements.dose.value.trim()].filter(Boolean).join(' · ')}
   f.addEventListener('input',review);review()
   const touched=new Set()
   f.addEventListener('change',e=>{
-   if(e.target.name?.startsWith('time'))touched.add(e.target.name)
+   if(e.target.name==='gap'||e.target.name==='time0'&&f.elements.gap?.value){
+    const gap=+f.elements.gap.value,n=24/gap,first=C.minutes(f.elements.time0.value||'08:00')
+    const pick=f.querySelector('[name=count][value="'+n+'"]');if(pick){pick.checked=true;showTimes(n)}
+    for(let i=0;i<n;i++){const t=(first+i*gap*60)%1440,input=f.elements['time'+i];input.value=pad(Math.floor(t/60))+':'+pad(t%60);input.dispatchEvent(new Event('input',{bubbles:true}));touched.add(input.name)}
+    return
+   }
+   if(e.target.name?.startsWith('time')){touched.add(e.target.name);return f.querySelectorAll('[name=gap]').forEach(x=>{x.checked=false})}
    if(e.target.name!=='count')return
-   const n=+e.target.value
+   f.querySelectorAll('[name=gap]').forEach(x=>{x.checked=false})
+   showTimes(+e.target.value)
+  })
+  function showTimes(n){
    dlg.querySelectorAll('.medTimes>div').forEach((box,i)=>{
     box.hidden=i>=n
     const input=box.querySelector('input');input.disabled=i>=n
     if(i<n&&!m&&!touched.has(input.name)){input.value=TIMES[n]?.[i]||'';input.dispatchEvent(new Event('input',{bubbles:true}))}
    })
-  })
-  dlg.querySelectorAll('.medTimes>div').forEach((box,i)=>{box.querySelector('input').disabled=i>=count;if(!m&&i<count)box.querySelector('input').value=TIMES[count][i]})
+  }
+  dlg.querySelectorAll('.medTimes>div').forEach((box,i)=>{box.querySelector('input').disabled=i>=count;if(!m&&i<count){const input=box.querySelector('input');input.value=TIMES[count][i];input.dispatchEvent(new Event('input',{bubbles:true}))}})
  })
  // Compara só o nome com as alergias da ficha. Não é checagem de interação.
  function allergyAlert(m){
@@ -508,9 +597,20 @@ const Care=(()=>{
   setTimeout(()=>{if(!dlg.open)modal('Quer ser avisado na hora?','<p>Ligue os lembretes para a Vivi avisar mesmo com o app fechado.</p>'+(user?btn('careRemind',0,'Ligar lembretes','primary wide'):btn('access','login','Entrar na conta','primary wide'))+btn('close',0,'Agora não','link wide'))},420)
  }
  on('careRemind',()=>reminders())
- on('medDrop',id=>Desk.remove('Excluir remédio?','O histórico de doses dele também sai.',()=>{
-  state.meds=state.meds.filter(m=>m.id!==id)
-  for(const [d,list] of Object.entries(state.doses||{})){for(const k in list)if(k.startsWith(id+' '))delete list[k];if(!Object.keys(list).length)delete state.doses[d]}
+ on('medHistory',()=>{
+  const days=Array.from({length:30},(_,i)=>shift(day(),-i)),list=C.meds().filter(m=>m.times?.length).map(m=>({m,a:C.adherence(days,m)})).filter(x=>x.a.due)
+  modal('Histórico das doses',line('Últimos 30 dias. Doses sem marcação contam como não marcadas, mesmo que você tenha tomado.')+(list.map(({m,a})=>'<div class="vTarget"><b>'+esc(m.name)+'</b><small>'+a.taken+' de '+a.due+' doses marcadas como tomadas</small>'+Desk.meter(a.taken*100/a.due)+'</div>').join('')||line('Ainda não há doses para mostrar.'))+btn('section',2,'Ver dia a dia no calendário','soft wide'),null,0)
+ })
+ // Checar interação exige um profissional: o app só monta a lista completa.
+ on('pharmacist',()=>{
+  const c=C.health().card||{},list=C.meds().filter(m=>!m.paused&&(!m.end||m.end>=day()))
+  const text=['Remédios que eu uso','',...list.map(m=>'- '+[m.name,m.dose,C.often(m),m.how].filter(Boolean).join(' · ')),...(c.allergies?['','Alergias: '+c.allergies]:[]),...(c.conditions?['Condições: '+c.conditions]:[]),'','Algum deles não combina com outro, com comida ou com álcool?'].join('\n')
+  modal('Lista para o farmacêutico','<pre class="careReport">'+esc(text)+'</pre>'+say('A Unyo não confere interações entre remédios. Mostre esta lista na farmácia ou na consulta.')+buttons(navigator.share?btn('doctorShare',0,'Compartilhar','action'):'',btn('doctorCopy',0,'Copiar texto','soft')),null,0)
+ })
+ on('medDrop',id=>Desk.remove('Excluir remédio?','Ele sai da lista e os avisos param. As doses que você já marcou continuam no histórico.',()=>{
+  const used=Object.values(state.doses||{}).some(list=>Object.keys(list).some(k=>k.startsWith(id+' ')))
+  if(used)Object.assign(state.meds.find(m=>m.id===id)||{},{archived:true,paused:true})
+  else state.meds=state.meds.filter(m=>m.id!==id)
  }))
  on('dose',v=>{
   const [id,time,status,d=day()]=v.split('|'),undo=checkpoint(['meds','doses'])
@@ -526,7 +626,7 @@ const Care=(()=>{
   if(C.doseOf(day(),m,time))return note('Já marcado neste minuto.')
   if(change(()=>C.mark(day(),id,time,'taken')))note(m.name+' às '+time,undo)
  })
- on('restock',id=>{const m=C.meds().find(x=>x.id===id);if(m)form('Comprei '+m.name,field('Quantos vieram','n','','number','required min="1" max="9999" inputmode="decimal"'),'Somar ao estoque',d=>change(()=>{m.stock=(m.stock||0)+ +d.n},'Estoque atualizado'))})
+ on('restock',id=>{const m=C.meds().find(x=>x.id===id);if(m)form('Comprei '+esc(m.name),field('Quantos vieram','n','','number','required min="1" max="9999" inputmode="decimal"'),'Somar ao estoque',d=>change(()=>{m.stock=(m.stock||0)+ +d.n},'Estoque atualizado'))})
  // Remédio acabando vira tarefa do Lume e, se a pessoa quiser, previsão de gasto do Nico.
  on('refill',id=>{
   const m=C.meds().find(x=>x.id===id);if(!m)return
@@ -543,7 +643,7 @@ const Care=(()=>{
 
  // ---------- Evolução: uma medida por vez, com uma frase
  const METRICS={
-  sleep:{name:'Sono',color:'#7655e0',get:d=>C.entry(d)?.sleep,say:v=>Tracker.dur(v)+' por noite',diff:v=>Tracker.dur(Math.abs(v)),min:.25},
+  sleep:{name:'Sono',color:'#7655e0',get:d=>C.entry(d)?.sleep,say:v=>Tracker.dur(v)+' por noite',diff:v=>Tracker.dur(Math.abs(v)).replace(/^0 h (?=\d)/,''),min:.25},
   mood:{name:'Humor',color:'#ef9a2c',get:d=>C.entry(d)?.mood==null?null:C.entry(d).mood+1,say:v=>localNum(+v.toFixed(1))+' de 5 em média',diff:v=>localNum(+Math.abs(v).toFixed(1))+' ponto',min:.3,max:5},
   water:{name:'Água',color:'#2184e8',get:d=>C.entry(d)?.water,say:v=>Setup.liters(v)+' por dia',diff:v=>Setup.liters(Math.abs(v)),min:100},
   move:{name:'Movimento',color:'#00a680',get:C.movement,say:v=>Math.round(v)+' min nos dias marcados',diff:v=>Math.round(Math.abs(v))+' min',min:3},
@@ -601,6 +701,13 @@ const Care=(()=>{
   return '<section class="workPanel"><div class="careMonth">'+btn('careMonth',-1,icon('left',18),'round','Mês anterior')+'<h2>'+fmt(month+'-15',{month:'long',year:'numeric'})+'</h2>'+'<button type="button" class="round" data-act="careMonth" data-v="1" aria-label="Próximo mês"'+(month>=day().slice(0,7)?' disabled':'')+'>'+icon('right',18)+'</button></div>'+
    '<div class="careCal"><small>D</small><small>S</small><small>T</small><small>Q</small><small>Q</small><small>S</small><small>S</small>'+'<span></span>'.repeat(lead)+cells+'</div>'+line('A cor é o seu humor. Toque em um dia para ver ou corrigir.')+'</section>'
  }
+ // Quanto faltou para a meta nos últimos 7 dias, só nas noites anotadas.
+ function sleepGap(){
+  const goal=C.sleepGoal(),nights=nums(Array.from({length:7},(_,i)=>C.entry(shift(day(),-i))?.sleep))
+  if(nights.length<3)return ''
+  const miss=nights.reduce((n,h)=>n+Math.max(0,goal-h),0)
+  return line(miss<.5?'Nas '+nights.length+' noites anotadas desta semana, você ficou perto da sua meta.':'Nas '+nights.length+' noites anotadas desta semana faltaram '+Tracker.dur(miss).replace(/^0 h (?=\d)/,'')+' para a sua meta de '+Tracker.dur(goal)+'. Deitar um pouco mais cedo por alguns dias ajuda mais do que compensar em um só.')
+ }
  function evolution(){
   const tabs=[...Object.entries(METRICS).filter(([k])=>k!=='food'||Food.numbers()&&Object.values(state.diary||{}).some(e=>e.meals?.some(m=>m.kcal))).map(([k,m])=>[k,m.name])]
   const recorded=tabs.filter(([key])=>Object.keys(state.diary||{}).some(d=>METRICS[key].get(d)!=null)||key==='move'&&state.tasks.some(t=>t.workout&&t.done))
@@ -613,12 +720,12 @@ const Care=(()=>{
   if(METRICS[metric]){
    const m=METRICS[metric],now=nums(Array.from({length:span},(_,i)=>m.get(shift(day(),-i)))),before=nums(Array.from({length:span},(_,i)=>m.get(shift(day(),-i-span))))
    const enough=now.length>=3&&before.length>=3,delta=enough?mean(now)-mean(before):0
-   body=now.length?'<div class="careBig"><b>'+m.say(mean(now))+'</b><span>'+(enough?(Math.abs(delta)<m.min?'Quase igual ao período anterior':m.diff(delta)+' '+(delta>0?'a mais':'a menos')+' que no período anterior'):now.length+(now.length===1?' registro':' registros')+' até agora')+'</span></div>'+bars(m):line('Sem registros de '+m.name.toLowerCase()+' neste período.')+buttons(link(...actions[metric]))
+   body=now.length?'<div class="careBig"><b>'+m.say(mean(now))+'</b><span>'+(enough?(Math.abs(delta)<m.min?'Quase igual ao período anterior':m.diff(delta)+' '+(delta>0?'a mais':'a menos')+' que no período anterior'):now.length+(now.length===1?' registro':' registros')+' até agora')+'</span></div>'+bars(m)+(metric==='sleep'?sleepGap():''):line('Sem registros de '+m.name.toLowerCase()+' neste período.')+buttons(link(...actions[metric]))
   }
   const found=C.discoveries()
   const insight=found.list.length?'<section class="workPanel careFound"><small>'+icon('spark',16)+'A Vivi percebeu</small><h2>'+esc(found.list[0].text)+'</h2><p>'+found.list[0].days+' dias comparados. Pode haver outros motivos.</p>'+(found.list[1]?fold('Ver mais',found.list.slice(1,4).map(x=>line(x.text)).join('')):'')+'</section>':
    found.need?'<p class="careFoot">Com mais '+found.need+(found.need===1?' dia':' dias')+' de humor marcado, a Vivi começa a mostrar o que faz bem a você.</p>':''
-  return '<section class="workPanel careMain">'+pick+line('Últimos '+span+' dias · '+short(shift(day(),1-span))+' a hoje')+body+(recorded.some(([key])=>key===metric)?time:'')+'</section>'+insight+panel('Minhas metas',targets()+link('vGoalEdit',0,'Ajustar metas','soft wide'))+calendar()
+  return '<section class="workPanel careMain">'+pick+line('Últimos '+span+' dias · '+short(shift(day(),1-span))+' a hoje')+body+(recorded.some(([key])=>key===metric)?time:'')+'</section>'+insight+(typeof ViviAI!=='undefined'?ViviAI.evolution():'')+symptomPanel()+panel('Minhas metas',targets()+link('vGoalEdit',0,'Ajustar metas','soft wide'))+calendar()
  }
  on('careMetric',k=>{metric=k;metricChosen=true;Desk.refreshPeriod(0);const box=main.querySelector('.carePick'),on=box?.querySelector('.on');if(on)box.scrollTo({left:on.offsetLeft-box.offsetLeft-30,behavior:Motion.reduced()?'instant':'smooth'})})
  on('careSpan',n=>{span=+n;Desk.refreshPeriod(0)})
@@ -670,8 +777,8 @@ const Care=(()=>{
   const x=state.tasks[i];if(!x)return
   const b=state.bills?.find(b=>b.id===x.visit),paid=state.money.find(t=>t.ref?.startsWith(x.visit+':')),after=x.done||x.date<=day()
   form(esc(x.name),'<p class="careWhen">'+icon('date',17)+esc([fmt(x.date,{weekday:'long',day:'numeric',month:'long'}),x.time].filter(Boolean).join(' · '))+(paid?' · pago '+money(-paid.amount):b?' · previsto '+money(b.amount):'')+'</p>'+
-   field('Médico ou local','place',x.place||'','text','maxlength="80"')+area('O que perguntar','ask',x.ask||'','Anote aqui para não esquecer na hora')+
-   (after?area('O que foi dito','said',x.said||'','Orientações, exames pedidos')+field('Data do retorno · opcional','back','','date','min="'+day()+'"')+Desk.check('done','Consulta feita',!!x.done||x.date<day()):''),'Salvar',d=>{
+   field('Médico ou local','place',x.place||'','text','maxlength="80"')+area('O que perguntar','ask',x.ask||'','Anote aqui para não esquecer na hora')+(after&&x.done?'':btn('visitAsk',x.visit,icon('spark',17)+'Sugerir perguntas com a Vivi','soft wide'))+
+   (after?area('O que foi dito','said',x.said||'','Orientações, remédios novos, exames pedidos')+btn('visitSort',x.visit,icon('spark',17)+'Transformar em remédios e tarefas','soft wide')+field('Data do retorno · opcional','back','','date','min="'+day()+'"')+Desk.check('done','Consulta feita',!!x.done||x.date<day()):''),'Salvar',d=>{
     change(()=>{
      for(const k of ['place','ask','said'])if(d[k]!==undefined){if(d[k].trim())x[k]=d[k].trim();else delete x[k]}
      if(after)x.done=!!d.done
@@ -684,7 +791,7 @@ const Care=(()=>{
   const text=C.report()
   modal('Resumo para a consulta','<pre class="careReport">'+esc(text)+'</pre>'+
    say('Revise o texto acima. Só ele será copiado ou compartilhado.')+
-   buttons(navigator.share?btn('doctorShare',0,'Compartilhar','action'):'',btn('doctorCopy',0,'Copiar texto','soft'))+
+   buttons(btn('doctorPrint',0,'Salvar em PDF','action'),navigator.share?btn('doctorShare',0,'Compartilhar','soft'):btn('doctorCopy',0,'Copiar texto','soft'))+
    '<div id="localVisit">'+link('vVisitLabs',0,'Ver exames neste aparelho','link wide')+'</div>',null,0)
  })
  on('vVisitLabs',async()=>{
@@ -698,6 +805,17 @@ const Care=(()=>{
  })
  const preview=()=>dlg.querySelector('.careReport')?.textContent
  on('doctorShare',()=>{const text=preview();if(text)navigator.share({title:'Resumo de saúde',text}).catch(e=>{if(e.name!=='AbortError')warn('Não foi possível compartilhar.')})})
+ // O mesmo texto da prévia, em uma folha limpa. Impressora ou PDF, quem escolhe é o aparelho.
+ on('doctorPrint',()=>{
+  const text=preview();if(!text)return
+  document.querySelector('.printSheet')?.remove()
+  const sheet=document.createElement('article');sheet.className='printSheet'
+  sheet.innerHTML=text.split('\n').map((s,i)=>!s.trim()?'':!i?'<h1>'+esc(s)+'</h1>':/^[A-ZÀ-Ú ]{4,}$/.test(s)?'<h2>'+esc(s[0]+s.slice(1).toLowerCase())+'</h2>':s.startsWith('- ')?'<li>'+esc(s.slice(2))+'</li>':'<p>'+esc(s)+'</p>').join('')
+  document.body.append(sheet);document.documentElement.classList.add('printing')
+  const end=()=>{document.documentElement.classList.remove('printing');sheet.remove()}
+  addEventListener('afterprint',end,{once:true})
+  try{window.print()}catch{end();warn('Este aparelho não abriu a impressão. Use Copiar ou Compartilhar.')}
+ })
  on('doctorCopy',()=>{
   const text=preview()
   if(!text||!navigator.clipboard)return warn('Selecione o texto para copiar.')
@@ -720,7 +838,7 @@ const Care=(()=>{
  on('logSleep',d=>Tracker.sleepForm(/^\d{4}-/.test(d||'')?d:day()))
  on('cupSize',()=>Tracker.cupForm())
  let cycleMonth='',measureKind='',windowDays=30,mealFilter=''
- const cycleSymptoms=['Cólica','Dor de cabeça','Inchaço','Cansaço','Sensibilidade','Alteração de humor']
+ const cycleSymptoms=['Cólica','Dor de cabeça','Inchaço','Cansaço','Sensibilidade','Alteração de humor','Dor nas costas','Enjoo','Espinhas','Insônia','Ansiedade','Mais fome']
  const flows=['Sem fluxo','Leve','Médio','Intenso','Sem intensidade informada']
  const calendarDate=d=>fmt(d,{dateStyle:'medium'})
  function cyclePage(){
@@ -794,7 +912,7 @@ const Care=(()=>{
    })
  })
  const contexts=['Não informado','Em jejum','Antes de comer','Após comer','Outro momento']
- const metricIcons={weight:'scale',pressure:'pulse',glucose:'drop',temp:'thermometer',pulse:'heart'}
+ const metricIcons={weight:'scale',pressure:'pulse',glucose:'drop',temp:'thermometer',pulse:'heart',oxygen:'activity',waist:'scale'}
  function measuredAt(x){
   return (x.date===day()?'Hoje':x.date===shift(day(),-1)?'Ontem':calendarDate(x.date))+' · '+x.time
  }
@@ -898,7 +1016,7 @@ const Care=(()=>{
   if(!max||!weeks.slice(0,3).some(w=>w.done))return ''
   const weekLabel=w=>w.start===Desk.week(day())[0]?'Atual':Desk.short(w.start)
   return panel('Ritmo de treino',line('Minutos registrados por semana. A semana atual ainda está em andamento.')+
-   weeks.map(w=>'<div class="vTraining"><span>'+weekLabel(w)+'</span><i><b style="width:'+w.minutes*100/max+'%"></b></i><strong>'+(w.done?w.minutes+' min':'—')+'</strong></div>').join(''))
+   weeks.map(w=>'<div class="vTraining"><span>'+weekLabel(w)+'</span><i><b style="width:'+w.minutes*100/max+'%"></b></i><strong>'+(w.done?w.minutes+' min':'0 min')+'</strong></div>').join(''))
  }
  function page(){
   const days=Desk.week(date),{items,completed,minutes}=progress(days),goal=state.exerciseGoal||150
@@ -917,6 +1035,7 @@ const Care=(()=>{
  // Último registro de cada exercício, para a pessoa saber de onde partir.
  const lastSet=(name,current)=>state.tasks.filter(t=>t!==current&&t.sets&&t.done&&t.date<=current.date)
   .sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||''))).flatMap(t=>t.sets).find(s=>Desk.plain(s.name)===Desk.plain(name))
+ const best=name=>Math.max(0,...state.tasks.filter(t=>t.sets&&t.done).flatMap(t=>t.sets).filter(s=>Desk.plain(s.name)===Desk.plain(name)).map(s=>s.load||0))
  const setText=s=>s.name+' · '+s.sets+'x'+s.reps+(s.load?' · '+localNum(s.load)+' kg':'')
  on('quickWorkout',()=>form('O que você fez?','<fieldset class="chipset"><legend>Atividade</legend>'+KINDS.map((k,i)=>'<label><input type="radio" name="kind" value="'+i+'" '+(i?'':'checked')+'><span>'+k+'</span></label>').join('')+'<label><input type="radio" name="kind" value="-1"><span>Outra</span></label></fieldset>'+
   '<div class="otherKind" hidden>'+field('Qual?','other','','text','maxlength="60"')+'</div>'+
@@ -940,12 +1059,33 @@ const Care=(()=>{
   const t=state.tasks[i];if(!t)return
   const known=[...new Set(state.tasks.flatMap(x=>x.sets||[]).map(s=>s.name))].slice(-30)
   form(esc(t.name),'<p>'+Desk.short(t.date)+' · '+t.duration+' min</p>'+(t.sets||[]).map((s,j)=>'<div class="careLine"><span>'+esc(setText(s))+'</span>'+btn('setDrop',i+'|'+j,icon('x',16),'round mini','Apagar')+'</div>').join('')+
+   (t.sets?.length?'<div class="workBtns">'+btn('rest',90,icon('clock',17)+'Descansar 90 s','soft')+(t.date<day()?btn('workoutAgain',i,'Repetir hoje','soft'):'')+'</div>':'')+
    field('Exercício','name','','text','required maxlength="50" list="knownSets" placeholder="Ex.: agachamento"')+'<datalist id="knownSets">'+known.map(n=>'<option value="'+esc(n)+'">').join('')+'</datalist><p class="fine lastSet"></p>'+
    '<div class="three">'+field('Séries','sets',3,'number','required min="1" max="20" step="1"')+field('Repetições','reps',12,'number','required min="1" max="200" step="1"')+field('Carga em kg','load','','number','min="0" max="999" step="any" inputmode="decimal"')+'</div>','Adicionar exercício',d=>{
     if(change(()=>{t.strength=true;(t.sets??=[]).push({name:d.name.trim(),sets:+d.sets,reps:+d.reps,...(+d.load?{load:+d.load}:{})})}))Desk.run('workoutSheet',i)
    },btn('close',0,'Pronto','soft wide')+Desk.link('editT',i,'Editar ou excluir treino','link wide'))
   const f=dlg.querySelector('form')
-  f.elements.name.addEventListener('input',e=>{const s=lastSet(e.target.value,t);dlg.querySelector('.lastSet').textContent=s?'Da última vez: '+s.sets+'x'+s.reps+(s.load?' com '+localNum(s.load)+' kg':''):''})
+  f.elements.name.addEventListener('input',e=>{const s=lastSet(e.target.value,t);const top=best(e.target.value);dlg.querySelector('.lastSet').textContent=s?'Da última vez: '+s.sets+'x'+s.reps+(s.load?' com '+localNum(s.load)+' kg':'')+(top?'. Seu recorde: '+localNum(top)+' kg':''):''})
+ })
+ // Mesmo treino de outro dia, com as últimas cargas, pronto para ajustar.
+ on('workoutAgain',i=>{
+  const t=state.tasks[i];if(!t)return
+  const item={agent:0,name:t.name,date:day(),time:'',duration:t.duration,done:true,workout:true,strength:true,sets:structuredClone(t.sets||[])}
+  if(change(()=>state.tasks.push(item)))Desk.run('workoutSheet',state.tasks.indexOf(item))
+ })
+ let resting=0
+ on('rest',n=>{
+  const b=dlg.querySelector('[data-act=rest]');if(!b)return
+  clearInterval(resting)
+  if(b.dataset.on){delete b.dataset.on;b.textContent='Descansar 90 s';return}
+  b.dataset.on=1;const end=Date.now()+n*1000
+  const tick=()=>{
+   if(!b.isConnected)return clearInterval(resting)
+   const s=Math.ceil((end-Date.now())/1000)
+   if(s>0)return b.textContent='Parar · '+s+' s'
+   clearInterval(resting);delete b.dataset.on;b.textContent='Próxima série';navigator.vibrate?.([180,90,180])
+  }
+  resting=setInterval(tick,250);tick()
  })
  on('setDrop',v=>{const [i,j]=v.split('|').map(Number);const undo=checkpoint(['tasks']);if(change(()=>state.tasks[i].sets.splice(j,1))){Desk.run('workoutSheet',i);note('Exercício excluído',undo)}})
  on('workout',()=>Desk.series('training'))
@@ -965,4 +1105,4 @@ const Care=(()=>{
  }})
 })()
 
-Desk.modules[0].tabs.push('Ciclo','Métricas','Exames','Refeições')
+Desk.modules[0].tabs.push('Ciclo','Medidas','Exames','Alimentação')

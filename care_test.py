@@ -233,7 +233,7 @@ with sync_playwright() as p:
    ev("document.querySelector('.swapBtn').click()")
  print("menu ok",flush=True)
  ev("state=fresh('Alex');state.profile={health:{}};state.setup={health:true};Desk.open(0,'replaceState',day(),6);state.dark=true;render(false)")
- test("!document.querySelector('.vDetail')&&document.querySelectorAll('.vMeasure').length===5")
+ test("!document.querySelector('.vDetail')&&document.querySelectorAll('.vMeasure').length===Object.keys(Care.KINDS).length")
  t.locator('.vMeasure.temp button').tap()
  send(v='36,7')
  test("state.measures[0].v===36.7&&!document.querySelector('.careCurve')")

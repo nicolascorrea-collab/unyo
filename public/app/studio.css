@@ -696,3 +696,40 @@ body:has(dialog[open]) :is(header,main) :is(.face,.face g,.face rect,.face>svg>p
   animation-delay:calc(.34s + var(--i)*.07s)
  }
 }
+
+/* Vivi com IA: foto, leitura do mês e teste de 14 dias */
+#inside #viviClean[hidden]{display:none}
+.viviPhoto{margin:10px 0 14px;border-radius:20px;overflow:hidden;background:var(--pale);display:grid;place-items:center}
+.viviPhoto canvas{display:block;max-width:100%;max-height:46dvh;width:auto;height:auto}
+.viviPhoto canvas.paint{touch-action:none;cursor:crosshair}
+.viviWait{display:grid;justify-items:center;gap:14px;padding:34px 0 30px;text-align:center}.viviWait p{margin:0;color:var(--sub)}
+.viviText h3{margin:18px 0 4px;font-size:16px;line-height:1.3}.viviText p{margin:0 0 8px;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.viviText .viviLead{font-size:18px;line-height:1.45;font-weight:500}
+.viviStep{margin:18px 0 6px;padding:16px 18px;border-radius:20px;background:color-mix(in srgb,#00a680 12%,var(--surface))}.viviStep small{display:block;color:var(--sub);font-size:13px;margin-bottom:5px}.viviStep b{font-weight:550;font-size:16px;line-height:1.4}
+.viviList{margin:6px 0 12px;padding-left:20px;line-height:1.5}.viviList li{margin:5px 0}
+.viviRead>small{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:13px}.viviRead h2{margin:8px 0 10px;font-size:19px;line-height:1.35}
+.viviDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0}.viviDays>*{display:grid;place-items:center;min-height:44px;padding:0;border-radius:14px;background:var(--pale);font-size:15px;font-variant-numeric:tabular-nums}.viviDays span{color:var(--sub);opacity:.55}.viviDays .on{background:#00806a;color:#fff}
+.printSheet{display:none}
+@media print{
+ html.printing body>:not(.printSheet){display:none!important}
+ html.printing,html.printing body{background:#fff!important;height:auto!important;overflow:visible!important;position:static!important}
+ html.printing .printSheet{display:block;color:#111;background:#fff;font-size:12pt;line-height:1.45;padding:0}
+ .printSheet h1{font-size:18pt;margin:0 0 4pt}.printSheet h2{font-size:13pt;margin:14pt 0 4pt;border-bottom:1pt solid #bbb;padding-bottom:3pt}.printSheet p{margin:2pt 0}.printSheet li{margin:3pt 0 3pt 14pt;break-inside:avoid}
+}
+
+/* Saúde: ajustes da revisão de 02/01/2027 */
+#inside input[type=file][hidden]{display:none}
+.dark .workspace[data-id="0"] :is(.vTodayTitle .link,.vWeightHint svg,.vCount b,.vTraining strong,.labHistory summary strong){color:var(--tint)}
+.dark .vBmi{background:color-mix(in srgb,#00a680 18%,var(--surface));color:#d6f6e9}
+@media print{html.printing body{padding:0!important}.printSheet p{font-size:12pt;color:#111;letter-spacing:0}}
+.careEmpty>.ic{display:block;margin-inline:auto}
+.vReport .workRow{padding:14px 0!important}
+.careCurve .second{stroke-dasharray:5 4}
+.workspace :is(.vAverages,#localLabs)>h2{font-size:20px}
+#inside .viviText p{margin:0 0 8px}
+.vTarget:not(:has(.round)){padding-right:0}
+#inside .careAsk .link{margin:0;padding:8px 10px;min-height:42px}
+#inside .careWhen{flex-wrap:nowrap}
+@media(max-width:350px){.workspace[data-id="0"] .subnav button{min-width:62px}}
+.vMeasure.oxygen{--vColor:#2184e8}.vMeasure.waist{--vColor:#e07a2f}
+#inside .recordActions [data-act=care-ok]{background:#19191e;color:#fff}
