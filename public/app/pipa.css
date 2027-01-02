@@ -185,3 +185,4 @@
 #inside.pipaSheet .link.wide{display:flex}
 #inside.pipaSheet .pBlock .link{padding-left:14px}
 #inside.entrySheet .pAmount .chipset span,#inside.entrySheet .chipset label span{min-height:44px;min-width:44px}
+#inside.pipaSheet [hidden]{display:none!important}

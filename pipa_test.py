@@ -24,7 +24,7 @@ with sync_playwright() as p:
 
     # Cartões antigos continuam de onde estavam; revisão em uma folha só
     open_(0, "state.cards=[{topic:'Bio',question:'P1',answer:'R1',next:shift(day(),-2),step:3},{topic:'Bio',question:'P2',answer:'R2',next:day(),step:0},{topic:'Bio',question:'P3',answer:'R3',next:shift(day(),9),step:4}]")
-    test("Pipa.due().length===2&&Pipa.due()[0].question==='P1'"); run('reviewCard'); test("document.querySelector('.pFront strong').textContent==='P1'"); test("document.querySelectorAll('.pGrade button:disabled').length===4")
+    test("Pipa.due().length===2&&Pipa.due()[0].question==='P1'"); run('reviewCard'); test("document.querySelector('.pFront strong').textContent==='P1'"); test("document.querySelectorAll('.pGrade button:disabled').length===4&&!$('#pUndo').offsetParent&&!$('#pWhy').offsetParent")
     grade(0); test("state.cards[0].next===day()&&state.cards[0].miss===1&&state.cards[0].s>0"); test("document.querySelector('.pFront strong').textContent==='P2'")
     grade(2); test("state.reviews[day()].join()==='1,0,1,0,1'"); test("document.querySelector('.pFront strong').textContent==='P1'", 'errado volta na mesma sessão')
     t.locator('#pUndo').click(); test("document.querySelector('.pFront strong').textContent==='P2'&&state.reviews[day()].join()==='1,0,0,0,0'&&!state.cards[1].s")
