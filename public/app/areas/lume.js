@@ -57,12 +57,14 @@
  function finish(){
   const t=state.timer
   if(!t||remaining()>0)return
-  if(!t.rest&&!(state.sessions||[]).some(x=>x.end===t.end))(state.sessions??=[]).push({date:day(t.end),end:t.end,minutes:t.minutes,name:t.name})
+  if(!t.rest&&!(state.sessions||[]).some(x=>x.end===t.end))(state.sessions??=[]).push({date:day(t.end),end:t.end,minutes:t.minutes,name:t.name,...(t.study!=null?{study:t.study,...(t.examId?{examId:t.examId,step:t.step}:{})}:{})})
+  const session=state.sessions?.at(-1)
   delete state.timer
   save();render(false);chime()
   const title=t.rest?'Pausa concluída':'Foco concluído · '+t.minutes+' min registrados'
-  note(title)
-  if(document.hidden&&window.Notification?.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?.showNotification('Lume',{body:title,tag:'focus',data:{url:'./#produtividade/2'}})).catch(()=>{})
+  // Sessão de matéria termina na Pipa, com três perguntas. Só se nada estiver aberto por cima.
+  if(t.study!=null&&session&&(!dlg.open||$('#pTimer'))&&!document.body.classList.contains('introActive'))Desk.modules[4].finished(session);else note(title)
+  if(document.hidden&&window.Notification?.permission==='granted')navigator.serviceWorker?.getRegistration().then(r=>r?.showNotification(t.study!=null?'Pipa':'Lume',{body:title,tag:'focus',data:{url:t.study!=null?'./#estudos':'./#produtividade/2'}})).catch(()=>{})
  }
  function tick(){
   finish()
@@ -73,8 +75,9 @@
   if(t)$('[data-act=timerToggle]').textContent=!s?'Registrar sessão':t.end?'Pausar':'Continuar'
  }
  setInterval(tick,500)
+ const prime=()=>{try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}}
  function start(n,name='Sessão livre',rest=false){
-  try{audio??=new AudioContext();audio.resume().catch(()=>{})}catch{}
+  prime()
   if(state.timer)return note('Já existe uma sessão de foco.')
   change(()=>{state.timer={name,rest,minutes:n,end:Date.now()+60000*n}})
   if(Desk.index===2)Desk.select(2)
@@ -105,7 +108,7 @@
  })
  on('chooseDay',d=>Continuity.changeDay(d))
  on('lumeDate',v=>Continuity.changeDay(+v?shift(date,+v):day()))
- Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,
+ Desk.register(2,{tabs:['Agenda','Prioridades','Foco'],page,summary,busy,suggest,pendingTasks,prime,
   before:tab=>tab===0?'<div class="period">'+link('lumeDate',-1,icon('left'),'')+link('lumeDate',0,date===day()?'Hoje':short(date),'')+link('lumeDate',1,icon('right'),'')+'</div>':'',
   query:q=>/horario livre|tempo livre|preciso de foco|prioridades|pendencias/.test(q)?(n=>response(2,(n?'Você tem '+n+(n>1?' pendências':' pendência')+' até hoje. ':'Agenda em dia! ')+(suggest(day())?'Tem um horário livre às '+suggest(day())+' para focar no mais importante.':'Hoje não sobrou janela livre até as 20h. Amanhã cedo é uma boa hora para começar.')))(pendingTasks().length):null})
 })()

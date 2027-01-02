@@ -7,7 +7,7 @@ const Desk=(()=>{
  const symbols=[
   ['heart','pill','chart','date','activity','drop','pulse','folder','food'],['chart','list','date','wallet','credit'],
   ['date','list','clock','folder'],['funnel','team','chart','wallet'],
-  ['date','book','stack','circle','quiz'],['sun','pin','team','arrows'],
+  ['date','book','stack','circle','quiz','folder','chart'],['sun','pin','team','arrows'],
   ['home','date','list','chart']
  ]
  function addTool(i,tool){
@@ -16,8 +16,9 @@ const Desk=(()=>{
   tool.tab=m.tabs.push(tool.label)-1
  }
  function nav(m,i){
-  if(i===0)requestAnimationFrame(()=>{
-   const active=document.querySelector('.workspace[data-id="0"] .subnav .active')
+  // Saúde e Estudos têm mais abas do que cabem: a barra rola e a aba escolhida fica à vista.
+  if(i===0||i===4)requestAnimationFrame(()=>{
+   const active=document.querySelector('.workspace:is([data-id="0"],[data-id="4"]) .subnav .active')
    if(!active)return
    const bar=active.parentElement
    if(active.offsetLeft<bar.scrollLeft||active.offsetLeft+active.offsetWidth>bar.scrollLeft+bar.clientWidth)
@@ -117,7 +118,7 @@ const Desk=(()=>{
  let swipeStart
  document.addEventListener('touchstart',e=>{
   swipeStart=null
-  if(current!==0||e.touches.length!==1||!e.target.closest('.workspace .workGrid')||e.target.closest('button,input,select,a,textarea,.swipeTrack,.carePick,.careLine,.careDose,.workRow'))return
+  if(![0,4].includes(current)||e.touches.length!==1||!e.target.closest('.workspace .workGrid')||e.target.closest('button,input,select,a,textarea,.swipeTrack,.carePick,.careLine,.careDose,.workRow'))return
   const t=e.touches[0]
   if(t.clientX<28||innerWidth-t.clientX<28)return
   for(let el=e.target;el&&!el.matches('.workGrid');el=el.parentElement){
@@ -129,7 +130,7 @@ const Desk=(()=>{
  document.addEventListener('touchend',e=>{
   const start=swipeStart
   swipeStart=null
-  if(!start||current!==0||start.tab!==tab||dlg.open||e.touches.length)return
+  if(!start||![0,4].includes(current)||start.tab!==tab||dlg.open||e.touches.length)return
   const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y
   if(Math.abs(dx)>68&&Math.abs(dx)>Math.abs(dy)*2.5)select(tab-Math.sign(dx))
  },{passive:true})

@@ -78,3 +78,12 @@ O Claude tirou a versão dele. A ideia é o ChatGPT construir do jeito dele, no 
 ## Saúde: próximas rodadas (pesquisa de concorrentes de 02/01/2027)
 
 Feito em 02/01/2027: adiar dose, pessoas de quem cuido, treino guiado com evolução de carga, código de barras, medidas próprias, rodízio da injeção, link temporário para o médico e gestação. Detalhes em `SOL_VIVI.md`. Falta, e exige app nativo: Apple Health, Health Connect e relógio. Por decisão, o app não confere interação entre remédios, não calcula dose, não mostra janela fértil, não monta jejum e não dá nota única de saúde.
+
+## Estudos: próximas rodadas (pesquisa de concorrentes de 02/01/2027)
+
+Feito em 02/01/2027: memória FSRS-6, plano de prova que se refaz, caderno de erros com motivo, sessão de estudo com perguntas no fim, criação por foto, PDF e texto, dúvida por pista, explicação de cabeça, simulado, redação, notas, faltas, grade por foto e conversa. Detalhes em `ESTUDOS.md`.
+
+- Conferir com um advogado o alcance do ECA Digital (Lei 15.211/2025) antes de abrir ao público: estudantes menores de idade são público provável.
+- Conferir no iPhone: virar cartão, câmera, teclado na redação e sessão de estudo com a tela bloqueada.
+- Por decisão: sem banco próprio de questões de prova, sem videoaula, sem vidas ou bloqueio por erro, sem promessa de nota.
+- Ideias: gravar aula e transcrever, ajustar os pesos da memória por pessoa, lembrar da véspera da prova.

@@ -56,7 +56,7 @@ const Inbox=(()=>{
    if(!dueOn(x,t)||x.days.includes(t)||!(x.time?x.time<=now():more))continue
    add('habit:'+t+':'+x.name,x.agent??0,'Hábito de hoje',x.name,x.time||'Hoje','jump',t)
   }
-  const count=state.cards?.filter(c=>c.next<=t).length
+  const count=Desk.modules[4].due().length
   if(more&&count)add('study:'+t,4,'Hora de revisar',count+(count===1?' cartão esperando você':' cartões esperando você'),'Hoje','review',4)
   const shown=list.filter(x=>{
    const k=x.id.split(':')[0]

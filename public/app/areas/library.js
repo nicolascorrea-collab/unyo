@@ -110,7 +110,7 @@ const Library=(()=>{
   modal('Material de estudo','<h3 class="wrapText">'+esc(f.name)+'</h3>'+line(f.limit?'Índice parcial. Baixe o original para consultar tudo.':'Neste navegador')+
    '<button class="primary wide" id="downloadDoc">Baixar original</button>'+
    (f.body?'<div class="reading">'+esc(f.body)+'</div>':'')+
-   link('makeCard','', 'Criar cartão','wide soft')+link('library','','Voltar à biblioteca','wide link')+
+   ((f.body||'').trim().length>60?Desk.buttons(link('pipaDoc',id,icon('spark',17)+'Criar cartões'),link('pipaAsk',id,'Perguntar','soft')):'')+link('makeCard','', 'Criar cartão','wide soft')+link('library','','Voltar à biblioteca','wide link')+
    '<button id="erase" class="danger">Excluir deste aparelho</button>')
   const reader=$('.reading')
   if(reader){
@@ -183,5 +183,12 @@ const Library=(()=>{
   modal('Fonte guardada',sourceHTML(item)+link('makeCard',i,'Criar cartão com a fonte','primary wide')+link('library','','Biblioteca','link wide')+link('eraseSource',i,'Remover fonte','danger'))
  })
  on('eraseSource',i=>Desk.remove('Remover fonte?',state.sources[i].title,()=>state.sources.splice(+i,1)))
- return {clearGuest,library}
+ // Usado pela Pipa: lista, leitura e guarda com o texto extraído.
+ const get=async id=>{const f=await store(s=>s.get(id));return f&&mine(f)?f:null}
+ async function add(file){
+  if(!/\.(pdf|txt|md)$/i.test(file.name)||!file.size||file.size>12582912)throw Error('format')
+  const found=await extract(file).catch(()=>({body:''})),doc={file,name:file.name,owner:owner(),id:crypto.randomUUID(),...found}
+  await store(s=>s.put(doc),'readwrite');return doc
+ }
+ return {clearGuest,library,list:files,get,add}
 })()
