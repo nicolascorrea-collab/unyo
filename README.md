@@ -16,7 +16,7 @@ Em **Meu perfil** cada pessoa pode exportar os próprios dados (JSON) e excluir 
 
 ## Backups
 
-`.github/workflows/backup.yml` faz todo dia, às 03:17, um dump das contas e dos dados, criptografado com AES-256, e guarda por 30 dias nos artefatos do GitHub Actions. Precisa dos segredos `SUPABASE_DB_URL` (string *Session pooler* do botão Connect) e `BACKUP_PASSPHRASE`. Para restaurar: baixe o artefato, rode `gpg -d unyo-AAAA-MM-DD.dump.gpg > backup.dump` e `pg_restore --no-owner --data-only -d "$SUPABASE_DB_URL" backup.dump`.
+O backup roda no repositório **privado** `unyo-backup`, nunca neste, porque artefatos de repositório público podem ser baixados por qualquer conta do GitHub. Todo dia, às 03:17, ele faz um dump das contas e dos dados, criptografado com AES-256, e guarda por 30 dias nos artefatos do GitHub Actions. Precisa, no `unyo-backup`, dos segredos `SUPABASE_DB_URL` (string *Session pooler* do botão Connect) e `BACKUP_PASSPHRASE`. Para restaurar: baixe o artefato, rode `gpg -d unyo-AAAA-MM-DD.dump.gpg > backup.dump` e `pg_restore --no-owner --data-only -d "$SUPABASE_DB_URL" backup.dump`.
 
 ## IA nas conversas
 
