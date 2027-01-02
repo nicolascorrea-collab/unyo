@@ -19,7 +19,7 @@ with sync_playwright() as p:
         bad = ev("""[...(dlg.open?dlg:document.querySelector('.workGrid')).querySelectorAll('button,a,input:not([type=checkbox]):not([type=radio]):not([hidden])')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.height<43||r.width<43)}).map(e=>e.className+' '+e.innerText.slice(0,20)+' '+Math.round(e.getBoundingClientRect().width)+'x'+Math.round(e.getBoundingClientRect().height))""")
         assert not bad, 'alvo pequeno: ' + str(bad[:5])
     t.locator('.skipIntro').tap(); t.locator('[data-act="guest"]').last.tap()
-    ev("()=>{state=fresh('Alex');state.setup={leisure:true,finance:true};flush=async()=>{};save()}")
+    ev("()=>{CONVITES=true;state=fresh('Alex');state.setup={leisure:true,finance:true};flush=async()=>{};save()}")
     for i in range(5): open_(i); small()
     test("Desk.modules[5].tabs.join()==='Passeios,Roteiros,Acertos,Listas,Memórias'&&Desk.modules[5].tool.tab===2")
     for a in ['solMine', 'solRoute', 'solRecs', 'solImport', 'solRetro', 'solReceipt', 'inviteNew', 'tableAsk']: run(a, 'Quiz' if a == 'tableAsk' else ''); text('Entre na sua conta')
