@@ -1,5 +1,7 @@
 # Lazer e Saúde na Unyo
 
+O Lazer foi refeito em 02/01/2027. As regras atuais estão em `LAZER.md`.
+
 ## O que orientou o Sol
 
 | Referência consultada | Decisão na Unyo |

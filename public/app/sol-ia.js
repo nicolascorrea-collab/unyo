@@ -5,7 +5,7 @@ const SolListas=(()=>{
  const {form,uid,many,time,sheet,hero,chips,tile,commit,byId,own,fun,KINDS}=Sol
  const LEFT=r=>r.left!=null&&r.left<=5?line(r.left?'Restam '+many(r.left,'pedido','pedidos')+' à IA hoje.':'Esse foi o último pedido à IA de hoje.'):''
  const ask=(mode,body)=>call('/functions/v1/lazer',{body:{mode,today:day(),...body},timeout:body.images?.length?95000:62000})
- const consentText='O que você enviar aqui (fotos de contas e reservas, textos, destinos) e seus gostos, listas, memórias escritas e orçamento de lazer vão para a IA do Google (Gemini). No plano atual, o Google pode usar esse conteúdo para melhorar os produtos dele, inclusive com revisão por pessoas. Nomes dos amigos, chave Pix, dívidas e fotos de memórias nunca vão. Tape documento e cartão antes de fotografar. Se você tem menos de 18 anos, combine antes com um responsável. Dá para desligar em Memória da equipe.'
+ const consentText='O que você enviar aqui (fotos de contas e reservas, textos, destinos) e seus gostos, listas, memórias escritas e orçamento de lazer vão para a IA do Google (Gemini). No plano atual, o Google pode usar esse conteúdo para melhorar os produtos dele, inclusive com revisão por pessoas. A lista dos seus amigos, sua chave Pix, quem deve a quem e as fotos das memórias não vão. Tape documento e cartão antes de fotografar. Se você tem menos de 18 anos, combine antes com um responsável. Dá para desligar em Memória da equipe.'
  const allowed=()=>!!state.memory?.leisureChat
  function ready(then){
   if(!user)return sheet('Entre na sua conta','<p>A IA precisa da sua conta. Sem ela, as ideias prontas, os roteiros, a mala, as listas e a divisão da conta funcionam do mesmo jeito.</p>'+btn('access','login','Entrar na conta','primary wide'))

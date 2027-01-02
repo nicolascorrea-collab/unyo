@@ -64,11 +64,11 @@ const Sol=(()=>{
  }
  on('solCity',()=>{
   if(!user)return note('Entre na sua conta para a Sol ver o tempo.')
-  form('Sua cidade',field('Cidade','name',place()?.name||'','text','required maxlength="60" placeholder="Ex.: Niterói"')+line('Só o nome da cidade é usado, para ver a previsão e achar lugares. Seu GPS não é pedido.')+'<div id="solCities" aria-live="polite"></div>','Procurar',async d=>{
+  form('Sua cidade',field('Cidade','name',place()?.name||'','text','required maxlength="60" placeholder="Ex.: Niterói"')+line('Só o nome da cidade é usado, para ver a previsão e achar lugares. Seu GPS não é pedido.')+'<div id="solCities" aria-live="polite"></div><p class="pFoot">Previsão do <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a> (CC BY 4.0). Busca do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</p>','Procurar',async d=>{
    const box=$('#solCities'),b=dlg.querySelector('form .primary');b.disabled=true;box.innerHTML=line('Procurando…')
    try{
     const r=await call('/functions/v1/lazer',{body:{mode:'cidade',topic:d.name},timeout:14000});if(!box.isConnected)return
-    box.innerHTML=r.cidades.length?r.cidades.map((c,i)=>'<button type="button" class="pSub" data-i="'+i+'" style="--c:var(--pFace)"><span><b>'+esc(c.name)+'</b><small>'+esc(c.where)+'</small></span>'+icon('right',17)+'</button>').join('')+'<p class="pFoot">Mapa © OpenStreetMap</p>':line('Não achei essa cidade. Confira o nome.')
+    box.innerHTML=r.cidades.length?r.cidades.map((c,i)=>'<button type="button" class="pSub" data-i="'+i+'" style="--c:var(--pFace)"><span><b>'+esc(c.name)+'</b><small>'+esc(c.where)+'</small></span>'+icon('right',17)+'</button>').join(''):line('Não achei essa cidade. Confira o nome.')
     for(const el of box.querySelectorAll('[data-i]'))el.onclick=()=>{const c=r.cidades[el.dataset.i];if(change(()=>{own().city={name:c.name,lat:c.lat,lon:c.lon}},'Cidade salva'))setTimeout(()=>{asking=false;refreshSky()},50)}
    }catch{if(box.isConnected)box.innerHTML=line('Não consegui procurar agora. Tente de novo.')}
    finally{b.disabled=false}

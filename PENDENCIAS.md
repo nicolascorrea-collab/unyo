@@ -87,3 +87,12 @@ Feito em 02/01/2027: memória FSRS-6, plano de prova que se refaz, caderno de er
 - Conferir no iPhone: virar cartão, câmera, teclado na redação e sessão de estudo com a tela bloqueada.
 - Por decisão: sem banco próprio de questões de prova, sem videoaula, sem vidas ou bloqueio por erro, sem promessa de nota.
 - Ideias: gravar aula e transcrever, ajustar os pesos da memória por pessoa, lembrar da véspera da prova.
+
+## Lazer: próximas rodadas (pesquisa de concorrentes de 02/01/2027)
+
+Feito em 02/01/2027: ideias com motivo, previsão do tempo, roteiros com mala e reservas, folgas do ano, conta por igual, partes, valor ou item, moeda estrangeira, Pix pronto, convite com votação sem conta, amigo secreto, listas, memórias, jogos de mesa e IA. Detalhes em `LAZER.md`.
+
+- Conferir no iPhone: câmera da conta, teclado nos valores, abrir o convite pelo WhatsApp e foto das memórias.
+- Conferir com a IA de verdade: leitura de contas longas, roteiro de cidade pequena e reserva em outro idioma.
+- Pedir a um advogado a revisão da tela Meus direitos antes de abrir ao público.
+- Próximas ideias: mapa com as paradas, grupo de gastos compartilhado entre contas Unyo e piloto de eventos com os Mapas Culturais dos estados.
