@@ -49,9 +49,9 @@ const PipaIA=(()=>{
    throw 413
   }finally{URL.revokeObjectURL(url)}
  }
- function photos({title,hint,cta,extra='',max=3,then,shots=[]}){
+ function photos({title,hint,cta,extra='',max=3,then,shots=[],open=sheet,after}){
   const draw=()=>{
-   sheet(title,line(hint)+'<input hidden id="pPick" type="file" accept="image/*" '+(max>1?'multiple':'')+'>'+
+   open(title,line(hint)+'<input hidden id="pPick" type="file" accept="image/*" '+(max>1?'multiple':'')+'>'+
     (shots.length?'<div class="pShots">'+shots.map((s,i)=>'<figure><img alt="Página '+(i+1)+'" src="data:image/jpeg;base64,'+s+'"><button type="button" data-i="'+i+'" aria-label="Tirar página '+(i+1)+'">'+icon('x',15)+'</button></figure>').join('')+(shots.length<max?'<button type="button" class="pMore" id="pOpen">'+icon('plus',22)+'<small>Página</small></button>':'')+'</div><form id="pGo">'+extra+submit(cta)+'</form>'
      :'<button type="button" class="pDrop" id="pOpen">'+icon('camera',34)+'<b>Tirar ou escolher foto</b><small>'+(max>1?'Até '+max+' páginas, retas e sem sombra':'Reta e sem sombra')+'</small></button>')+
     '<p class="pFoot">A foto vai para a IA do Google e não fica guardada na Unyo.</p>')
@@ -61,6 +61,7 @@ const PipaIA=(()=>{
     try{for(const f of files)shots.push(await shrink(f,max>1));if(input.isConnected)draw()}catch{warn('Não consegui abrir uma das fotos. Tente outra.');if(input.isConnected&&shots.length)draw()}
    }
    for(const b of dlg.querySelectorAll('.pShots [data-i]'))b.onclick=()=>{shots.splice(+b.dataset.i,1);draw()}
+   after?.(shots)
    if($('#pGo'))$('#pGo').onsubmit=e=>{e.preventDefault();then(shots,Object.fromEntries(new FormData(e.target)))}
   }
   draw()
@@ -472,5 +473,5 @@ const PipaIA=(()=>{
 
  Desk.addTool(4,{label:'Praticar',page:practice,match:/simulados?|\bquiz\b|testar minha memoria|questoes/,describe:()=>{const l=(state.quizzes||[]).at(-1);return l?'Sua última nota foi '+pct(l)+'%. Quer praticar de novo?':'Posso montar um simulado no estilo da sua prova ou com os seus próprios cartões.'}})
  Desk.modules[4].tabs.push('Matérias','Evolução')
- return {ready,materials,explain,syllabus,drill,play,read,context,lines,allowed,practice}
+ return {photos,shrink,failed,ready,materials,explain,syllabus,drill,play,read,context,lines,allowed,practice}
 })()

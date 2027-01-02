@@ -16,7 +16,9 @@ const Search=(()=>{
   state.money.forEach((x,i)=>add(2,1,x.amount<0?'Gasto':'Entrada',x.name,[money(Math.abs(x.amount)),short(x.date),x.category].filter(Boolean).join(' · '),'s-edit','money:'+i,amounts(x.amount),x.date))
   ;(state.goals||[]).forEach(x=>add(3,x.agent??6,'Meta',x.name,names[x.agent],'goal-edit',x.id))
   ;(state.cards||[]).forEach((x,i)=>add(4,4,'Cartão',x.question,x.topic,'s-card',i,x.answer))
-  ;(state.outings||[]).forEach((x,i)=>add(8,5,'Roteiro',x.name,short(x.date),'s-trip',i,'',x.date))
+  ;(state.outings||[]).forEach(x=>add(8,5,x.standalone?'Conta dividida':'Roteiro',x.name,short(x.date),'s-trip',x.id,(x.members||[]).join(' ')+' '+(x.books||[]).map(b=>b.t+' '+b.code).join(' '),x.date))
+  ;(state.shelf||[]).forEach(x=>add(8,5,'Lista',x.t,[{quero:'Quero',indo:'Curtindo',feito:'Já foi'}[x.st],x.by].filter(Boolean).join(' · '),'s-shelf',x.id,x.note||'',x.date))
+  ;(state.moments||[]).forEach(x=>add(8,5,'Memória',x.t,short(x.date),'s-moment',x.id,(x.best||'')+' '+(x.who||''),x.date))
   for(const [key,log] of Object.entries(state.logs||{})){
    if(!names[key])continue
    log.forEach((m,i)=>{
@@ -115,7 +117,9 @@ const Search=(()=>{
    case 's-open':open();break
    case 's-water':Tracker.waterSheet();break
    case 's-card':Desk.run('cardInfo',v);break
-   case 's-trip':Desk.run('trip',v);break
+   case 's-trip':Desk.run('tripOpen',v);break
+   case 's-shelf':Desk.run('shelfOpen',v);break
+   case 's-moment':Desk.run('momentOpen',v);break
    case 's-edit':{const [key,i]=v.split(':');edit(key,+i);break}
    case 's-chat':{
     const [agent,index]=v.split(':')

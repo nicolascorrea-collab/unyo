@@ -1,16 +1,6 @@
-// node tests/sol_vivi.mjs — dados fictícios, sem rede
+// node tests/sol_vivi.mjs: dados fictícios, sem rede. A Sol é testada em passeio.test.mjs e sol_test.py
 import { readFileSync } from 'node:fs'
 const source=name=>readFileSync(new URL('../public/app/'+name,import.meta.url),'utf8')
-new Function(`const noop=()=>'',state={profile:{leisure:{likes:['Comer fora'],budget:40}},money:[{date:'2026-12-10',category:'Lazer',amount:-2000}],outings:[],tasks:[]}
-const Desk=new Proxy({modules:[{}, {shares:(v,n)=>Array.from({length:n},(_,i)=>Math.floor(v/n)+Number(i<v%n))},{suggest:()=> '12:00'}],register(i,m){this.modules[i]=m},addTool(i,x){this.modules[i].tool=x}}, {get:(o,k)=>o[k]||noop})
-const btn=noop,icon=noop,outing=noop,short=noop,esc=String,money=String,day=()=> '2026-12-11',shift=day
-`+source('areas/sol.js')+`const sol=Desk.modules[5],s=sol.tool.split
-if(sol.available().left!==2000||sol.available().options[0].cost!==1500||!sol.page(0).includes('solTicket'))throw Error('discovery')
-for(const [participants,expected] of [[undefined,'6666,-3333,-3333'],[[1,2],'10000,-5000,-5000'],[[0,2],'5000,0,-5000']]){
-const x=s({people:3,expenses:[{amount:10000,from:0,participants}]})
-if(x.balances.join()!==expected)throw Error('split')
-}
-return true`)()
 new Function(`const state={diary:{},profile:{health:{cycle:true}},measures:[],tasks:[]}
 function day(d=new Date('2026-12-27T12:00'),n=0){let a=new Date(d);a.setDate(a.getDate()+n);return a.toISOString().slice(0,10)}
 const shift=(s,n)=>day(s+'T12:00',n),noop=()=>'',localNum=String,fmt=String,pad=n=>String(n).padStart(2,'0'),btn=noop,icon=noop,esc=String,user={id:1},document={addEventListener:noop}
@@ -50,4 +40,4 @@ check(m.page(6).includes('Últimas medições'),'measurement summary')
 state.measures=[]
 check(m.page(6).includes('várias no mesmo dia'),'empty measurements')
 return true`)()
-console.log('OK · Sol e Vivi')
+console.log('OK · Vivi')

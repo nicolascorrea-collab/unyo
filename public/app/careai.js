@@ -1,7 +1,7 @@
 // Ponte entre as conversas e a Saúde: o que a pessoa conta vira um cartão pronto, que ela confirma com um toque.
 // Frases simples são entendidas no aparelho, sem IA. As outras vão para a IA, que devolve os mesmos tipos de cartão.
 const CareAI=(()=>{
- const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu','snoozes','cards','sessions','subjects']
+ const KEYS=['diary','meds','doses','measures','vaccines','tasks','bills','profile','menu','snoozes','cards','sessions','subjects','shelf','outings']
  const snap=()=>JSON.stringify(KEYS.map(k=>state[k]??null))
  const undos=new WeakMap()
  const num=s=>+String(s).replace(',','.')

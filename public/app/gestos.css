@@ -158,10 +158,10 @@ body.quiet details>summary:after,body.quiet details>summary .ic:last-child{trans
 /* A barra interna fica acima das abas, mas sempre atrás do cabeçalho e do rodapé. */
 .workspace .workNav{z-index:3}
 .workspace .subnav{z-index:2}
-.workspace:is([data-id="0"],[data-id="4"]) .subnav{display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:6px;background:var(--surface);border:1px solid var(--line);box-shadow:0 5px 16px #14142708}
-.workspace:is([data-id="0"],[data-id="4"]) .subnav::-webkit-scrollbar{display:none}
-.workspace:is([data-id="0"],[data-id="4"]) .subnav::after,.workspace:is([data-id="0"],[data-id="4"]) .subnav::before{display:none}
-.workspace:is([data-id="0"],[data-id="4"]) .subnav button{flex:1 0 auto;min-width:68px;padding-inline:10px}
+.workspace:is([data-id="0"],[data-id="4"],[data-id="5"]) .subnav{display:flex;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;scroll-padding-inline:6px;background:var(--surface);border:1px solid var(--line);box-shadow:0 5px 16px #14142708}
+.workspace:is([data-id="0"],[data-id="4"],[data-id="5"]) .subnav::-webkit-scrollbar{display:none}
+.workspace:is([data-id="0"],[data-id="4"],[data-id="5"]) .subnav::after,.workspace:is([data-id="0"],[data-id="4"],[data-id="5"]) .subnav::before{display:none}
+.workspace:is([data-id="0"],[data-id="4"],[data-id="5"]) .subnav button{flex:1 0 auto;min-width:68px;padding-inline:10px}
 .solFilters,.metricPick{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .solFilters button,.metricPick button{background:var(--pale);border-radius:30px;min-height:38px;padding:7px 11px;font-size:14px;color:var(--ink);transition:background .22s,color .22s}
 .solFilters [aria-pressed=true],.metricPick .chosen{background:var(--tint);color:var(--tone)}

@@ -22,6 +22,7 @@ trash:'M3 6H21M9 3H15M6 6L7 21H17L18 6M10 10V17M14 10V17',download:'M12 3V15M6 9
 water:'M12 2Q4 12 5 15a7 7 0 0 0 14 0Q20 12 12 2Z',clock:'M12 3a9 9 0 1 0 .1 0M12 7v5l3 2',book:'M12 6Q6 3 2 5V19Q6 17 12 20Q18 17 22 19V5Q18 3 12 6V20',
 spark:'M10 4Q10 13 2 13Q10 13 10 22Q10 13 18 13Q10 13 10 4ZM19 2V8M16 5H22',
 edit:'M4 16L17 3L21 7L8 20L3 21Z',pause:'M8 5V19M16 5V19',send:'M12 20V4M5 11L12 4L19 11'}
+Object.assign(paths,SOL_ICONS)
 function icon(i,w=20){return '<svg class="ic" width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'}
 const names='Vivi Nico Lume Zuri Pipa Sol Juno'.split(' '),roles=['Saúde e bem-estar','Finanças','Produtividade','Negócios','Estudos','Lazer','Coordenação'],colors=['#d6f7e9','#dceaff','#ffe3cf','#eee3ff','#ffdfef','#fff0cb','#e6e0ff'],order=[6,0,1,2,4,5,3]
 const greetings=['Como você está se sentindo? Vamos começar com algo leve.','Vamos olhar os números juntos?','Vamos tirar uma coisa da frente?','Qual ideia você quer testar?','O que desperta sua curiosidade hoje?','Bora abrir espaço pra diversão?','Sou Juno. Conte seu objetivo e eu reúno a equipe.']
@@ -439,7 +440,7 @@ function modal(title,html,submit,agent,panelClass=''){
  const backToProfile=dlg.open&&(dlg.classList.contains('profileSheet')||dlg.hasAttribute('data-from-profile'))&&title!=='Meu perfil'
  dlg.toggleAttribute('data-from-profile',backToProfile)
  const replacing=dlg.open
- $('#inside').classList.remove('entrySheet','viviSheet','pipaSheet','pReview','pLive','pQuiz')
+ $('#inside').classList.remove('entrySheet','viviSheet','pipaSheet','pReview','pLive','pQuiz','solSheet','sTrip','sPlay')
  play.pause();talk=-1;summaryDay=null;dlg.className=panelClass
  $('#inside').onchange=null;$('#inside').onclick=null
  $('#inside').innerHTML='<div class="between top">'+(backToProfile?btn('profile',0,icon('left',18),'round','Voltar ao perfil'):'')+'<h2 id="title">'+title+'</h2>'+btn('close',0,icon('x'),'round','Fechar')+'</div>'+html
@@ -926,7 +927,7 @@ function send(s){
  // Pedidos para a família ou a empresa ("coloca leite na lista da família") vão para a IA mesmo curtos.
  const toGroup=typeof Shared!=='undefined'&&Shared.groupLines().length&&/fam[ií]lia|family|casa|lista de compra|empresa|equipe|business|pra (a |o )?[A-ZÁÉÍÓÚ]/i.test(text)
  // Estudo dito em uma frase (“estudei 40 min de história”, “prova de química dia 20”) vira cartão sem gastar a IA.
- const school=typeof PipaIA!=='undefined'&&!window.chatScope&&PipaIA.read(text)
+ const school=!window.chatScope&&(typeof PipaIA!=='undefined'&&PipaIA.read(text)||typeof SolListas!=='undefined'&&SolListas.read(text))
  if(!school&&user&&typeof askAI==='function'&&(toGroup||text.split(/\s+/).length>=10)&&!/^planejar consulta/i.test(text))return aiReply(text,log,Voice.spoken)
  const known=school||(!user||/^planejar consulta|dor forte|dor intensa|falta de ar|mão fria|não consigo mexer/i.test(text)?careRequest(text):null)||CareAI.read(text)||Tracker.read(text)||savingsRequest(text)||interpret(text)||
   ((!user||/^(?:minh[ao]s? |meu[s]? |quanto |ver |abrir |pesquis|buscar artigos|procurar artigos|como esta (?:a minha |meu ))/i.test(Desk.plain(text))||text.split(' ').length<3)&&Desk.interpretArea(text,talk))||
@@ -952,7 +953,7 @@ async function aiReply(text,log,voice=false){
  const area=$('.history');area.insertAdjacentHTML('beforeend','<div class="bubble ag'+agent+' typing"><b>'+face(agent,40)+names[agent]+'</b><span>Pensando…</span></div>');area.scrollTop=area.scrollHeight
  let replies
  try{
-  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],[...cards,...CareAI.context(agent),...PipaIA.context(agent),...aiContext(agent)].slice(0,28)),now=Date.now()
+  const r=await askAI(agent,text,history,state.memory?.share?state.memory.notes:[],[...cards,...CareAI.context(agent),...PipaIA.context(agent),...SolListas.context(agent),...aiContext(agent)].slice(0,28)),now=Date.now()
   replies=r.replies.filter(m=>m.agent!==3||agent===3||typeof Plans==='undefined'||Plans.has('zuri')).map((m,j)=>({agent:m.agent,text:m.text,ts:now+j}))
   // O plano proposto fica na última fala: o botão "Adicionar plano" usa estes itens.
   // Registros que a IA entendeu (gasto, água, sono, movimento) chegam como rascunho com Confirmar, Editar e Descartar.
@@ -1227,10 +1228,11 @@ function memory(){
   '<label class="toggle"><input name="context" type="checkbox" '+(m.context?'checked':'')+'> Compartilhar tarefas, metas e preferências dos assistentes com a IA</label>'+
   '<label class="toggle"><input name="health" type="checkbox" '+(m.health?'checked':'')+'> Incluir água, sono, humor e movimento no resumo</label>'+
   '<label class="toggle"><input name="healthChat" type="checkbox" '+(m.healthChat?'checked':'')+'> Usar a IA na saúde, com '+(m.healthChat&&!CareAI.wide()?'meus registros de hoje':'fotos que eu enviar e meus registros dos últimos 30 dias')+'</label>'+
-  '<label class="toggle"><input name="studyChat" type="checkbox" '+(m.studyChat?'checked':'')+'> Usar a IA nos estudos, com o material que eu enviar e meus números de estudo</label><p class="fine">Ao conversar, o Gemini recebe primeiro nome, data, hora, mensagem e histórico recente. Com o resumo, também recebe suas preferências, incluindo renda e orçamento se preenchidos. Os indicadores de saúde exigem a opção adicional. O Google pode usar essas informações no plano gratuito. Evite documentos e senhas.</p>'+submit()+'</form>',d=>{
+  '<label class="toggle"><input name="studyChat" type="checkbox" '+(m.studyChat?'checked':'')+'> Usar a IA nos estudos, com o material que eu enviar e meus números de estudo</label>'+
+  '<label class="toggle"><input name="leisureChat" type="checkbox" '+(m.leisureChat?'checked':'')+'> Usar a IA no lazer, com fotos que eu enviar, meus gostos, listas e memórias escritas</label><p class="fine">Ao conversar, o Gemini recebe primeiro nome, data, hora, mensagem e histórico recente. Com o resumo, também recebe suas preferências, incluindo renda e orçamento se preenchidos. Os indicadores de saúde exigem a opção adicional. O Google pode usar essas informações no plano gratuito. Evite documentos e senhas.</p>'+submit()+'</form>',d=>{
   const n=(d.note||'').trim().replace(/\s+/g,' ')
   if(n&&!m.notes.includes(n)){if(m.notes.length>=20)return note('A memória guarda até 20 lembranças.');m.notes.push(n)}
-  m.share=!!d.share;m.context=!!d.context;m.health=!!d.health;if(d.studyChat)m.studyChat??=day();else delete m.studyChat;if(d.healthChat){if(!m.healthChat){m.healthChat=day();m.healthScope=2}}else{delete m.healthChat;delete m.healthScope}if(save())memory();if(n)document.querySelector('.memlist>div:last-child')?.classList.add('arrive');note(n?'Lembrança guardada':'Memória salva')
+  m.share=!!d.share;m.context=!!d.context;m.health=!!d.health;if(d.studyChat)m.studyChat??=day();else delete m.studyChat;if(d.leisureChat)m.leisureChat??=day();else delete m.leisureChat;if(d.healthChat){if(!m.healthChat){m.healthChat=day();m.healthScope=2}}else{delete m.healthChat;delete m.healthScope}if(save())memory();if(n)document.querySelector('.memlist>div:last-child')?.classList.add('arrive');note(n?'Lembrança guardada':'Memória salva')
  })
 }
 async function installApp(){
@@ -1329,7 +1331,7 @@ document.addEventListener('click',e=>{
  for(const [d,x] of Object.entries(state.diary||{}))if(x.sample)delete state.diary[d]
  state.seed=false;update('Exemplos removidos');break
  case 'reset':modal('Começar do zero?','<p>Isso apaga tarefas, hábitos, lançamentos e conversas deste app, inclusive os que você adicionou.</p>'+btn('clean',0,'Apagar e recomeçar','primary wide'));break
- case 'clean':Library.clearGuest().catch(()=>note('Verifique a biblioteca local.'));state={...fresh(state.name),dark:state.dark,quiet:state.quiet};view=0;date=day();update('Dados apagados');profile();break
+ case 'clean':SolListas.Photos.clear('guest');Library.clearGuest().catch(()=>note('Verifique a biblioteca local.'));state={...fresh(state.name),dark:state.dark,quiet:state.quiet};view=0;date=day();update('Dados apagados');profile();break
  case 'summary':chat(6,date);break
  case 'mode':showMode(v==='day'?(summaryDay||day()):null);break
  case 'browse':{
